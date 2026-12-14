@@ -1,0 +1,1835 @@
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap');
+@import "tailwindcss";
+@import "tailwindcss-safe-area";
+
+@theme {
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 14px;
+  --text-sm--line-height: 20px;
+  --text-base: 16px;
+  --text-base--line-height: 24px;
+  --text-lg: 18px;
+  --text-lg--line-height: 28px;
+  --text-xl: 20px;
+  --text-xl--line-height: 28px;
+  --text-2xl: 24px;
+  --text-2xl--line-height: 32px;
+  --text-3xl: 30px;
+  --text-3xl--line-height: 36px;
+  --font-sans: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+}
+
+:root {
+  color-scheme: light dark;
+  --bg: #fff3e4;
+  --surface: #fffaf2;
+  --text: #5b3a2e;
+  --dim: #a07a68;
+  --border: #f3d9c8;
+  --accent: #e5484d;
+  --on-accent: #ffffff;
+  --radius: 20px;
+  --space-surface: var(--surface);
+  --space-surface-alt: #ffe9ee;
+  --space-muted: var(--dim);
+  --space-border: var(--border);
+  --space-accent: var(--accent);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #2a1c22;
+    --surface: #3a2730;
+    --text: #ffe9ee;
+    --dim: #c9a3ad;
+    --border: #553a44;
+    --accent: #f06a8a;
+    --on-accent: #ffffff;
+    --space-surface-alt: #46303a;
+  }
+}
+
+@layer base {
+  button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) {
+    min-height: 2.25rem;
+  }
+  body {
+    font-family: var(--font-sans);
+  }
+}
+
+/* Kita idle life: gentle breathing bob. */
+@keyframes kita-bob {
+  0%, 100% { transform: translateY(0) rotate(-0.6deg); }
+  50% { transform: translateY(-8px) rotate(0.6deg); }
+}
+@keyframes kita-jump {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  30% { transform: translateY(-26px) scale(0.98, 1.04); }
+  55% { transform: translateY(0) scale(1.04, 0.94); }
+  75% { transform: translateY(-12px) scale(1, 1.02); }
+}
+@keyframes kita-sway {
+  0%, 100% { transform: rotate(-2.4deg) translateY(0); }
+  50% { transform: rotate(2.4deg) translateY(-5px); }
+}
+@keyframes kita-sleep {
+  0%, 100% { transform: translateY(2px) rotate(1.2deg); }
+  50% { transform: translateY(-2px) rotate(1.2deg); }
+}
+.kita-idle { animation: kita-bob 3.2s ease-in-out infinite; }
+.kita-jump { animation: kita-jump 0.9s ease-in-out 2; }
+.kita-sway { animation: kita-sway 0.8s ease-in-out 4; }
+.kita-sleep { animation: kita-sleep 3.6s ease-in-out infinite; }
+
+@keyframes sparkle-pop {
+  0%, 100% { opacity: 0; transform: scale(0.4) rotate(0deg); }
+  50% { opacity: 1; transform: scale(1.15) rotate(40deg); }
+}
+.sparkle { animation: sparkle-pop 2.4s ease-in-out infinite; }
+
+@keyframes float-up {
+  0% { opacity: 0; transform: translateY(6px) scale(0.8); }
+  20% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-44px) scale(1.1); }
+}
+.float-up { animation: float-up 2.2s ease-out forwards; }
+
+@keyframes drift-down {
+  0% { transform: translateY(-4%) translateX(0) rotate(0deg); opacity: 0; }
+  12% { opacity: 0.9; }
+  88% { opacity: 0.9; }
+  100% { transform: translateY(46vh) translateX(18px) rotate(160deg); opacity: 0; }
+}
+.season-particle { animation: drift-down linear infinite; }
+
+@keyframes bubble-in {
+  from { opacity: 0; transform: translateY(6px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.bubble-in { animation: bubble-in 0.35s ease-out; }
+
+@media (prefers-reduced-motion: reduce) {
+  .kita-idle, .kita-jump, .kita-sway, .kita-sleep,
+  .sparkle, .season-particle, .bubble-in {
+    animation: none;
+  }
+}
+
+/* Window weather overlays: rain streaks, drifting clouds/fog, lightning,
+   twinkling city lights. Layer sits over the room photo, under Kita. */
+@keyframes rain-fall {
+  from { background-position: 0 -240px; }
+  to { background-position: -60px 240px; }
+}
+.weather-rain {
+  background-image: repeating-linear-gradient(
+    105deg,
+    transparent 0 14px,
+    rgba(210, 230, 255, 0.55) 14px 15px,
+    transparent 15px 30px
+  );
+  background-size: 120px 240px;
+  animation: rain-fall 0.55s linear infinite;
+}
+.weather-rain-heavy {
+  background-image: repeating-linear-gradient(
+    105deg,
+    transparent 0 9px,
+    rgba(200, 225, 255, 0.7) 9px 10.5px,
+    transparent 10.5px 20px
+  );
+  background-size: 100px 220px;
+  animation: rain-fall 0.38s linear infinite;
+}
+@keyframes cloud-drift {
+  from { transform: translateX(-6%); }
+  to { transform: translateX(6%); }
+}
+.weather-cloud { animation: cloud-drift 14s ease-in-out infinite alternate; }
+.weather-fog { animation: cloud-drift 20s ease-in-out infinite alternate; }
+@keyframes lightning-flash {
+  0%, 91%, 94%, 100% { opacity: 0; }
+  92%, 93.2% { opacity: 0.55; }
+}
+.weather-lightning { animation: lightning-flash 7s linear infinite; }
+@keyframes twinkle {
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 1; }
+}
+.weather-twinkle { animation: twinkle 2.6s ease-in-out infinite; }
+@keyframes sun-glow {
+  0%, 100% { opacity: 0.75; }
+  50% { opacity: 1; }
+}
+.weather-sun { animation: sun-glow 5s ease-in-out infinite; }
+@keyframes wind-streak {
+  from { transform: translateX(-12%); opacity: 0; }
+  25% { opacity: 0.7; }
+  to { transform: translateX(12%); opacity: 0; }
+}
+.weather-wind { animation: wind-streak 3.2s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .weather-rain, .weather-rain-heavy, .weather-cloud, .weather-fog,
+  .weather-lightning, .weather-twinkle, .weather-sun, .weather-wind {
+    animation: none;
+  }
+  .weather-lightning { opacity: 0; }
+}
+
+/* ---- Animated outfits (2026-12-12) ----------------------------------
+   Each of the 25 outfits loops a motion that fits the clothes, over
+   the existing transparent art: squash/stretch, tilts, hops, glides
+   and turns pivoting at the feet, plus outfit particles (notes,
+   snow, petals, puddle splashes, confetti…) and a soft aura.
+   Amplitudes are in cqw (1% of the figure's width) so one motion
+   scales from the room figure to wardrobe preview cards.
+   Only transform/opacity animate, keeping phone GPUs happy. */
+.outfit-figure {
+  position: relative;
+  container-type: inline-size;
+}
+.outfit-figure-preview {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  /* Taller than the 5.75rem artwork so the upward hop of each
+     outfit's motion loop never clips the top of the head or hat
+     against the preview's overflow edge (2026-12-13). Feet stay
+     planted on the preview floor via align-items: flex-end. */
+  height: 6.5rem;
+  overflow: hidden;
+  border-radius: 1rem;
+}
+.outfit-figure-img {
+  position: relative;
+  z-index: 2;
+  /* Every outfit art is height-normalized to the school uniform
+     (kita.webp): character bbox = 97.5% of image height, same
+     bottom line, width follows the outfit. Both room and preview
+     size the figure by height, so all 132 sets show the character
+     at the school uniform's size. */
+  object-fit: contain;
+  /* Height-sized artwork must not be capped by the figure box
+     width: preflight's max-width:100% shrank wide outfits and
+     centred them in the box, lifting their feet off the floor. */
+  max-width: none;
+  /* Pivot on the feet line (artwork bbox bottom ≈98% of height) so
+     tilts and squash keep the soles planted on the floor. */
+  transform-origin: 50% 98%;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.outfit-figure-room .outfit-figure-img { will-change: transform; }
+/* Contact shadow under the feet. It lives in the inner box that
+   hugs the artwork width, so these insets centre the ellipse under
+   the soles for narrow and wide outfits alike. */
+.outfit-shadow {
+  position: absolute;
+  z-index: 1;
+  left: 16%;
+  right: 16%;
+  bottom: 0.2%;
+  height: 5cqw;
+  border-radius: 999px;
+  background: radial-gradient(ellipse at center, rgba(80, 38, 28, 0.45), transparent 70%);
+  animation: outfit-shadow-pulse 2.4s ease-in-out infinite;
+}
+@keyframes outfit-shadow-pulse {
+  0%, 100% { transform: scaleX(1); opacity: 0.85; }
+  50% { transform: scaleX(0.82); opacity: 0.55; }
+}
+@keyframes outfit-enter-pop {
+  0% { transform: scale(0.86) rotate(-3deg); }
+  55% { transform: scale(1.05) rotate(1.5deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+.outfit-enter { animation: outfit-enter-pop 0.55s ease-out; transform-origin: 50% 98%; }
+
+/* Auras behind the figure */
+.outfit-aura {
+  position: absolute;
+  z-index: 0;
+  left: 50%;
+  top: 46%;
+  width: 118cqw;
+  height: 118cqw;
+  margin: -59cqw 0 0 -59cqw;
+  border-radius: 999px;
+  pointer-events: none;
+}
+.outfit-aura-pink { background: radial-gradient(circle, rgba(247, 168, 196, 0.4), transparent 65%); animation: outfit-aura-pulse 3s ease-in-out infinite; }
+.outfit-aura-gold { background: radial-gradient(circle, rgba(245, 201, 106, 0.45), transparent 65%); animation: outfit-aura-pulse 3.4s ease-in-out infinite; }
+.outfit-aura-mint { background: radial-gradient(circle, rgba(168, 216, 232, 0.45), transparent 65%); animation: outfit-aura-pulse 3.8s ease-in-out infinite; }
+.outfit-aura-moon { background: radial-gradient(circle, rgba(124, 107, 176, 0.38), transparent 65%); animation: outfit-aura-pulse 4.4s ease-in-out infinite; }
+.outfit-aura-sun { background: radial-gradient(circle, rgba(255, 217, 138, 0.55), transparent 62%); animation: outfit-aura-pulse 2.8s ease-in-out infinite; }
+.outfit-aura-spotlight {
+  background: conic-gradient(from 0deg, transparent 0deg, rgba(255, 217, 138, 0.35) 28deg, transparent 56deg, transparent 180deg, rgba(240, 106, 138, 0.3) 208deg, transparent 236deg);
+  animation: outfit-aura-spin 9s linear infinite;
+}
+@keyframes outfit-aura-pulse {
+  0%, 100% { transform: scale(0.92); opacity: 0.75; }
+  50% { transform: scale(1.05); opacity: 1; }
+}
+@keyframes outfit-aura-spin { to { transform: rotate(360deg); } }
+
+/* Particles */
+.outfit-particle {
+  position: absolute;
+  z-index: 3;
+  line-height: 1;
+  font-weight: 900;
+  pointer-events: none;
+  text-shadow: 0 1px 6px rgba(255, 255, 255, 0.65);
+  opacity: 0;
+}
+.outfit-particle-rise { animation: outfit-particle-rise 2.8s ease-out infinite; }
+@keyframes outfit-particle-rise {
+  0% { opacity: 0; transform: translate(0, 6cqw) scale(0.6) rotate(-8deg); }
+  22% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--drift, 4cqw), -34cqw) scale(1.15) rotate(14deg); }
+}
+.outfit-particle-fall { animation: outfit-particle-fall 3.6s ease-in infinite; }
+@keyframes outfit-particle-fall {
+  0% { opacity: 0; transform: translate(0, -26cqw) rotate(0deg); }
+  18% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--drift, 4cqw), 30cqw) rotate(200deg); }
+}
+.outfit-particle-orbit {
+  left: 50% !important;
+  top: 42% !important;
+  animation: outfit-particle-orbit 4.2s linear infinite;
+}
+@keyframes outfit-particle-orbit {
+  0% { opacity: 0; transform: rotate(0deg) translateX(42cqw) rotate(0deg) scale(0.8); }
+  12% { opacity: 1; }
+  88% { opacity: 1; }
+  100% { opacity: 0; transform: rotate(360deg) translateX(42cqw) rotate(-360deg) scale(0.8); }
+}
+.outfit-particle-drift { animation: outfit-particle-drift 3.2s ease-in-out infinite; }
+@keyframes outfit-particle-drift {
+  0% { opacity: 0; transform: translate(-14cqw, 0) scale(0.8); }
+  25% { opacity: 1; }
+  100% { opacity: 0; transform: translate(20cqw, -8cqw) scale(1.1); }
+}
+.outfit-particle-splash {
+  bottom: 1%;
+  width: 22cqw;
+  height: 6cqw;
+  border: 0.9cqw solid rgba(124, 196, 232, 0.85);
+  border-radius: 999px;
+  animation: outfit-particle-splash 1.5s ease-out infinite;
+}
+@keyframes outfit-particle-splash {
+  0% { opacity: 0.9; transform: scale(0.35); }
+  100% { opacity: 0; transform: scale(1.5); }
+}
+.outfit-particle-confetti {
+  width: 3.4cqw;
+  height: 6cqw;
+  border-radius: 1cqw;
+  animation: outfit-particle-confetti 2.6s ease-in infinite;
+}
+@keyframes outfit-particle-confetti {
+  0% { opacity: 0; transform: translate(0, 0) rotate(0deg); }
+  15% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--drift, 4cqw), 88cqw) rotate(540deg); }
+}
+.outfit-particle-spray {
+  bottom: 2%;
+  animation: outfit-particle-spray 1.1s ease-out infinite;
+}
+@keyframes outfit-particle-spray {
+  0% { opacity: 0; transform: translate(0, 0) scale(0.6); }
+  25% { opacity: 0.95; }
+  100% { opacity: 0; transform: translate(var(--drift, 4cqw), -10cqw) scale(1.25); }
+}
+.outfit-rain {
+  position: absolute;
+  z-index: 3;
+  inset: -6% -8% 0;
+  pointer-events: none;
+  background-image: repeating-linear-gradient(105deg, transparent 0 12px, rgba(160, 210, 245, 0.65) 12px 13px, transparent 13px 26px);
+  background-size: 90px 180px;
+  animation: rain-fall 0.5s linear infinite;
+  mask-image: radial-gradient(ellipse 75% 90% at 50% 45%, black 55%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 75% 90% at 50% 45%, black 55%, transparent 100%);
+}
+
+/* Per-outfit motions. Pivot at the feet (transform-origin above). */
+.motion-school { animation: motion-school 2.2s ease-in-out infinite; }
+@keyframes motion-school {
+  0%, 100% { transform: translateY(0) rotate(-1.6deg) scale(1, 1); }
+  30% { transform: translateY(-5.5cqw) rotate(1.8deg) scale(0.98, 1.03); }
+  55% { transform: translateY(0) rotate(0deg) scale(1.03, 0.96); }
+  75% { transform: translateY(-3cqw) rotate(-1deg); }
+}
+.motion-sport { animation: motion-sport 0.62s ease-in-out infinite; }
+@keyframes motion-sport {
+  0%, 100% { transform: translate(-1.6cqw, 0) rotate(3.5deg) scale(1.02, 0.97); }
+  25% { transform: translate(0, -6.5cqw) rotate(5deg) scale(0.97, 1.04); }
+  50% { transform: translate(1.6cqw, 0) rotate(3.5deg) scale(1.02, 0.97); }
+  75% { transform: translate(0, -6.5cqw) rotate(5deg) scale(0.97, 1.04); }
+}
+.motion-winter { animation: motion-winter 2.6s ease-in-out infinite; }
+@keyframes motion-winter {
+  0%, 100% { transform: translateY(0) rotate(-1deg); }
+  12% { transform: translate(0.9cqw, -1cqw) rotate(1deg); }
+  24% { transform: translate(-0.9cqw, 0) rotate(-1.4deg); }
+  36% { transform: translate(0.9cqw, -1cqw) rotate(1deg); }
+  55% { transform: translateY(-2.4cqw) rotate(0.6deg) scale(1, 1.02); }
+  75% { transform: translateY(0) rotate(-0.6deg) scale(1.015, 0.985); }
+}
+.motion-autumn { animation: motion-autumn 3.4s ease-in-out infinite; }
+@keyframes motion-autumn {
+  0%, 100% { transform: translate(-4cqw, 0) rotate(-2.2deg); }
+  25% { transform: translate(-1.5cqw, -3.4cqw) rotate(0.5deg); }
+  50% { transform: translate(4cqw, 0) rotate(2.2deg); }
+  75% { transform: translate(1.5cqw, -3.4cqw) rotate(-0.5deg); }
+}
+.motion-yukata { animation: motion-yukata 4.4s ease-in-out infinite; }
+@keyframes motion-yukata {
+  0%, 100% { transform: translateY(0) rotate(-1.5deg) scaleX(1); }
+  28% { transform: translateY(-2.6cqw) rotate(1deg) scaleX(0.42); }
+  50% { transform: translateY(-1cqw) rotate(1.5deg) scaleX(-0.92); }
+  76% { transform: translateY(-2.6cqw) rotate(-1deg) scaleX(-0.42); }
+}
+.motion-punk { animation: motion-punk 0.9s ease-in-out infinite; }
+@keyframes motion-punk {
+  0%, 100% { transform: translateY(0) rotate(-3deg); }
+  30% { transform: translate(1.5cqw, 2.2cqw) rotate(4.5deg) scale(1.02, 0.95); }
+  55% { transform: translateY(-4.5cqw) rotate(-4deg) scale(0.98, 1.03); }
+  80% { transform: translate(-1.5cqw, 1.6cqw) rotate(3deg); }
+}
+.motion-kimono { animation: motion-kimono 5.2s ease-in-out infinite; }
+@keyframes motion-kimono {
+  0%, 100% { transform: translateY(0) rotate(-1.2deg) scaleX(1); }
+  30% { transform: translateY(1.8cqw) rotate(0.8deg) scale(1.01, 0.97); }
+  55% { transform: translateY(-1.6cqw) rotate(1.2deg) scaleX(0.55); }
+  80% { transform: translateY(0) rotate(-0.6deg) scaleX(0.96); }
+}
+.motion-stage { animation: motion-stage 1.5s ease-in-out infinite; }
+@keyframes motion-stage {
+  0%, 100% { transform: translate(-2.5cqw, 0) rotate(-3.4deg); }
+  25% { transform: translate(0, -5cqw) rotate(0deg) scale(0.98, 1.03); }
+  50% { transform: translate(2.5cqw, 0) rotate(3.4deg); }
+  75% { transform: translate(0, -6.5cqw) rotate(-1.5deg) scale(0.97, 1.04); }
+}
+.motion-raincoat { animation: motion-raincoat 1.5s ease-in-out infinite; }
+@keyframes motion-raincoat {
+  0%, 100% { transform: translateY(0) rotate(-1.5deg) scale(1.04, 0.94); }
+  35% { transform: translateY(-8cqw) rotate(2deg) scale(0.97, 1.05); }
+  60% { transform: translateY(0) rotate(1deg) scale(1.05, 0.93); }
+  80% { transform: translateY(-3.5cqw) rotate(-1deg); }
+}
+.motion-spring { animation: motion-spring 3.6s ease-in-out infinite; }
+@keyframes motion-spring {
+  0%, 100% { transform: translateY(0) rotate(-2deg) scaleX(1); }
+  25% { transform: translateY(-4.5cqw) rotate(2deg) scaleX(0.35); }
+  50% { transform: translateY(-1.5cqw) rotate(2deg) scaleX(-0.95); }
+  75% { transform: translateY(-4.5cqw) rotate(-2deg) scaleX(-0.35); }
+}
+.motion-pajama { animation: motion-pajama 4.6s ease-in-out infinite; }
+@keyframes motion-pajama {
+  0%, 100% { transform: translateY(1cqw) rotate(3.2deg) scale(1, 0.99); }
+  35% { transform: translateY(-1.5cqw) rotate(-2.6deg) scale(1.01, 1.02); }
+  55% { transform: translateY(-2.2cqw) rotate(-3.4deg) scale(0.99, 1.035); }
+  78% { transform: translateY(0.5cqw) rotate(1.5deg); }
+}
+.motion-korean { animation: motion-korean 2s ease-in-out infinite; }
+@keyframes motion-korean {
+  0%, 100% { transform: translate(-3.5cqw, 0) rotate(-2.4deg); }
+  25% { transform: translate(-1cqw, -3.8cqw) rotate(1deg); }
+  50% { transform: translate(3.5cqw, 0) rotate(2.4deg); }
+  75% { transform: translate(1cqw, -3.8cqw) rotate(-1deg); }
+}
+.motion-beach { animation: motion-beach 2.8s ease-in-out infinite; }
+@keyframes motion-beach {
+  0%, 100% { transform: translate(-1.5cqw, 0) rotate(-2.6deg); }
+  30% { transform: translate(1cqw, -2.8cqw) rotate(1.2deg); }
+  55% { transform: translate(2.5cqw, 0) rotate(3deg) scale(1.01, 0.99); }
+  80% { transform: translate(0, -2cqw) rotate(0.5deg); }
+}
+.motion-coat { animation: motion-coat 2.4s ease-in-out infinite; }
+@keyframes motion-coat {
+  0%, 100% { transform: translate(-4.5cqw, 0) rotate(-2deg); }
+  25% { transform: translate(-1.5cqw, -3.2cqw) rotate(0.8deg); }
+  50% { transform: translate(4.5cqw, 0) rotate(2deg); }
+  75% { transform: translate(1.5cqw, -3.2cqw) rotate(-0.8deg); }
+}
+.motion-french { animation: motion-french 1.8s ease-in-out infinite; }
+@keyframes motion-french {
+  0%, 100% { transform: translateY(0) rotate(-3deg) scale(1.02, 0.97); }
+  30% { transform: translate(2cqw, -6cqw) rotate(2.5deg) scale(0.98, 1.03); }
+  55% { transform: translateY(0) rotate(3deg) scale(1.02, 0.97); }
+  80% { transform: translate(-2cqw, -6cqw) rotate(-2.5deg) scale(0.98, 1.03); }
+}
+.motion-maid { animation: motion-maid 3.2s ease-in-out infinite; }
+@keyframes motion-maid {
+  0%, 100% { transform: translateY(0) rotate(-1deg) scale(1, 1); }
+  30% { transform: translateY(2.8cqw) rotate(1.6deg) scale(1.03, 0.93); }
+  48% { transform: translateY(3.4cqw) rotate(2deg) scale(1.035, 0.925); }
+  72% { transform: translateY(-2.6cqw) rotate(-1.4deg) scale(0.99, 1.02); }
+}
+.motion-starry { animation: motion-starry 1.3s ease-in-out infinite; }
+@keyframes motion-starry {
+  0%, 100% { transform: translate(-3cqw, 0.8cqw) rotate(-2.6deg); }
+  25% { transform: translate(0, -2.2cqw) rotate(0deg); }
+  50% { transform: translate(3cqw, 0.8cqw) rotate(2.6deg); }
+  75% { transform: translate(0, -2.2cqw) rotate(0deg); }
+}
+.motion-culture { animation: motion-culture 1.7s ease-in-out infinite; }
+@keyframes motion-culture {
+  0%, 100% { transform: translateY(0) rotate(-3deg); }
+  30% { transform: translateY(-4.2cqw) rotate(1.5deg) scale(0.99, 1.025); }
+  55% { transform: translateY(0) rotate(3.2deg); }
+  80% { transform: translateY(-5.5cqw) rotate(-1deg) scale(0.98, 1.035); }
+}
+.motion-idol { animation: motion-idol 2.4s ease-in-out infinite; }
+@keyframes motion-idol {
+  0%, 100% { transform: translateY(0) rotate(-2.5deg) scaleX(1); }
+  22% { transform: translateY(-7cqw) rotate(2deg) scale(0.97, 1.04); }
+  45% { transform: translateY(-1cqw) rotate(2.5deg) scaleX(0.3); }
+  65% { transform: translateY(-5cqw) rotate(-2deg) scaleX(-0.95); }
+  85% { transform: translateY(0) rotate(1deg) scale(1.03, 0.96); }
+}
+.motion-qipao { animation: motion-qipao 4s ease-in-out infinite; }
+@keyframes motion-qipao {
+  0%, 100% { transform: translate(-2.5cqw, 0) rotate(-1.8deg); }
+  30% { transform: translate(0, -2.2cqw) rotate(0.6deg) scale(1, 1.015); }
+  55% { transform: translate(2.5cqw, 0) rotate(1.8deg); }
+  80% { transform: translate(0, 1.4cqw) rotate(-0.8deg) scale(1.01, 0.98); }
+}
+.motion-christmas { animation: motion-christmas 2s ease-in-out infinite; }
+@keyframes motion-christmas {
+  0%, 100% { transform: translateY(0) rotate(-2deg); }
+  14% { transform: translate(0.8cqw, -1.5cqw) rotate(2.4deg); }
+  28% { transform: translate(-0.8cqw, 0) rotate(-2.4deg); }
+  42% { transform: translate(0.8cqw, -1.5cqw) rotate(2.4deg); }
+  65% { transform: translateY(-6cqw) rotate(0deg) scale(0.98, 1.035); }
+  85% { transform: translateY(0) rotate(1deg) scale(1.03, 0.96); }
+}
+.motion-hiking { animation: motion-hiking 1.15s ease-in-out infinite; }
+@keyframes motion-hiking {
+  0%, 100% { transform: translate(-2cqw, 0) rotate(-3.2deg) scale(1.02, 0.97); }
+  25% { transform: translate(0, -4cqw) rotate(0deg); }
+  50% { transform: translate(2cqw, 0) rotate(3.2deg) scale(1.02, 0.97); }
+  75% { transform: translate(0, -4cqw) rotate(0deg); }
+}
+.motion-ski { animation: motion-ski 2.6s ease-in-out infinite; }
+@keyframes motion-ski {
+  0%, 100% { transform: translate(-9cqw, 1cqw) rotate(-7deg); }
+  28% { transform: translate(-2cqw, -2.5cqw) rotate(-2deg); }
+  50% { transform: translate(9cqw, 1cqw) rotate(7deg); }
+  78% { transform: translate(2cqw, -2.5cqw) rotate(2deg); }
+}
+.motion-halloween { animation: motion-halloween 1.6s ease-in-out infinite; }
+@keyframes motion-halloween {
+  0%, 100% { transform: translateY(0) rotate(-2.5deg) scale(1.07, 0.9); }
+  35% { transform: translateY(-9cqw) rotate(3deg) scale(0.95, 1.06); }
+  60% { transform: translateY(0) rotate(2.5deg) scale(1.08, 0.89); }
+  82% { transform: translateY(-4.5cqw) rotate(-3deg) scale(0.98, 1.03); }
+}
+.motion-birthday { animation: motion-birthday 2.2s ease-in-out infinite; }
+@keyframes motion-birthday {
+  0%, 100% { transform: translateY(1.5cqw) rotate(-2deg) scale(1.02, 0.97); }
+  30% { transform: translateY(-3cqw) rotate(1.5deg) scale(1, 1.02); }
+  52% { transform: translateY(-7.5cqw) rotate(3deg) scale(0.97, 1.045); }
+  75% { transform: translateY(-1cqw) rotate(-1.5deg); }
+}
+
+/* Static mode (user toggle) + reduced-motion preference stop the
+   outfit loops, particles, auras and shadow pulse. */
+.outfit-static .outfit-figure-img,
+.outfit-static .outfit-shadow { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .outfit-figure-img, .outfit-particle, .outfit-aura,
+  .outfit-shadow, .outfit-rain, .outfit-enter {
+    animation: none !important;
+  }
+  .outfit-particle, .outfit-rain { opacity: 0; }
+}
+
+/* ---- Concert battle cutscene (2026-12-12) ---------------------------
+   Swinging spotlights, VS badge pop, level-up confetti. Transform /
+   opacity only; reduced-motion turns them off. */
+.battle-spotlight {
+  position: absolute;
+  top: -12%;
+  width: 46%;
+  height: 78%;
+  pointer-events: none;
+  clip-path: polygon(42% 0, 58% 0, 100% 100%, 0 100%);
+  transform-origin: 50% 0;
+}
+.battle-spotlight-left {
+  left: 2%;
+  background: linear-gradient(180deg, rgba(255, 217, 138, 0.34), rgba(255, 217, 138, 0.02) 78%);
+  animation: battle-spotlight-swing 3.4s ease-in-out infinite alternate;
+}
+.battle-spotlight-right {
+  right: 2%;
+  background: linear-gradient(180deg, rgba(124, 196, 232, 0.32), rgba(124, 196, 232, 0.02) 78%);
+  animation: battle-spotlight-swing 3.9s ease-in-out infinite alternate-reverse;
+}
+@keyframes battle-spotlight-swing {
+  from { transform: rotate(-11deg); opacity: 0.75; }
+  to { transform: rotate(11deg); opacity: 1; }
+}
+.battle-vs { animation: battle-vs-pop 0.7s ease-out; }
+@keyframes battle-vs-pop {
+  0% { transform: translate(-50%, -50%) scale(2.4) rotate(-14deg); opacity: 0; }
+  60% { transform: translate(-50%, -50%) scale(0.92) rotate(4deg); opacity: 1; }
+  100% { transform: translate(-50%, -50%) scale(1) rotate(0deg); opacity: 1; }
+}
+.battle-confetti {
+  position: absolute;
+  top: -2%;
+  width: 8px;
+  height: 14px;
+  border-radius: 2px;
+  pointer-events: none;
+  animation: battle-confetti-fall 2.6s ease-in infinite;
+}
+@keyframes battle-confetti-fall {
+  0% { transform: translateY(0) rotate(0deg); opacity: 0; }
+  12% { opacity: 1; }
+  100% { transform: translateY(62vh) rotate(620deg); opacity: 0; }
+}
+.battle-levelup { animation: battle-levelup-pulse 1.1s ease-in-out infinite alternate; }
+@keyframes battle-levelup-pulse {
+  from { transform: scale(1); }
+  to { transform: scale(1.035); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .battle-spotlight, .battle-vs, .battle-confetti, .battle-levelup {
+    animation: none !important;
+  }
+  .battle-confetti { opacity: 0; }
+}
+
+/* ---- Battle back-and-forth effects (2026-12-12, ~10s cutscene) -----
+   Panel entrances/bounce/shake, spotlight focus, sound-wave rings,
+   flying notes, callout pops, glow sticks, decider flash and the
+   heat-bar knob. Transform/opacity/filter only. */
+.battle-spotlight { transition: filter 0.5s ease; }
+.battle-spotlight-focus { filter: brightness(2) saturate(1.35); }
+.battle-spotlight-dim { filter: brightness(0.4); }
+
+.battle-panel-in-left { animation: battle-panel-in-left 0.7s ease-out; }
+@keyframes battle-panel-in-left {
+  from { transform: translateX(-52px) rotate(-3deg); opacity: 0; }
+  to { transform: translateX(0) rotate(0deg); opacity: 1; }
+}
+.battle-panel-in-right { animation: battle-panel-in-right 0.7s ease-out; }
+@keyframes battle-panel-in-right {
+  from { transform: translateX(52px) rotate(3deg); opacity: 0; }
+  to { transform: translateX(0) rotate(0deg); opacity: 1; }
+}
+.battle-panel-active { animation: battle-panel-bounce 0.55s ease-in-out infinite alternate; }
+@keyframes battle-panel-bounce {
+  from { transform: translateY(0) scale(1.015); }
+  to { transform: translateY(-5px) scale(1.04); }
+}
+.battle-panel-hit { animation: battle-panel-shake 0.45s ease-in-out infinite; }
+@keyframes battle-panel-shake {
+  0%, 100% { transform: translateX(0) rotate(0deg); }
+  25% { transform: translateX(-3px) rotate(-0.7deg); }
+  75% { transform: translateX(3px) rotate(0.7deg); }
+}
+
+.battle-wave {
+  position: absolute;
+  width: 96px;
+  height: 96px;
+  margin: -48px 0 0 -48px;
+  border: 3px solid;
+  border-radius: 999px;
+  opacity: 0;
+  animation: battle-wave-expand 1.15s ease-out infinite;
+}
+@keyframes battle-wave-expand {
+  from { transform: scale(0.25); opacity: 0.85; }
+  to { transform: scale(1.55); opacity: 0; }
+}
+
+.battle-note-fly {
+  position: absolute;
+  font-weight: 900;
+  line-height: 1;
+  opacity: 0;
+  text-shadow: 0 1px 8px rgba(255, 255, 255, 0.55);
+  animation: battle-note-fly 1.5s ease-out infinite;
+}
+@keyframes battle-note-fly {
+  0% { opacity: 0; transform: translate(0, 12px) scale(0.7) rotate(-10deg); }
+  25% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--fly-x, 64px), -76px) scale(1.3) rotate(16deg); }
+}
+
+.battle-callout { animation: battle-callout-pop 0.55s cubic-bezier(0.2, 1.6, 0.4, 1); }
+@keyframes battle-callout-pop {
+  0% { transform: scale(0.55) rotate(-4deg); opacity: 0; }
+  60% { transform: scale(1.14) rotate(2deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0deg); opacity: 1; }
+}
+
+.battle-stick {
+  transform-origin: 50% 100%;
+  box-shadow: 0 0 6px rgba(255, 255, 255, 0.35);
+  animation: battle-stick-wave 0.55s ease-in-out infinite alternate;
+}
+@keyframes battle-stick-wave {
+  from { transform: rotate(-17deg); }
+  to { transform: rotate(17deg); }
+}
+
+.battle-flash {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 36%, rgba(255, 255, 255, 0.95), rgba(255, 240, 200, 0.55) 45%, transparent 75%);
+  opacity: 0;
+  animation: battle-flash-pop 1.15s ease-out;
+}
+@keyframes battle-flash-pop {
+  0% { opacity: 0; }
+  16% { opacity: 0.92; }
+  100% { opacity: 0; }
+}
+.battle-flash-soft { animation: battle-flash-soft-pop 0.85s ease-out; }
+@keyframes battle-flash-soft-pop {
+  0% { opacity: 0; }
+  20% { opacity: 0.45; }
+  100% { opacity: 0; }
+}
+
+.battle-heat-knob {
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 12px 3px rgba(255, 217, 138, 0.85);
+  animation: battle-heat-pulse 0.7s ease-in-out infinite alternate;
+}
+@keyframes battle-heat-pulse {
+  from { transform: translate(-50%, -50%) scale(1); }
+  to { transform: translate(-50%, -50%) scale(1.35); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .battle-panel-in-left, .battle-panel-in-right, .battle-panel-active,
+  .battle-panel-hit, .battle-wave, .battle-note-fly, .battle-callout,
+  .battle-stick, .battle-flash, .battle-flash-soft, .battle-heat-knob {
+    animation: none !important;
+  }
+  .battle-wave, .battle-note-fly, .battle-flash, .battle-flash-soft {
+    opacity: 0;
+  }
+}
+
+/* ---- Battle 2x speed + denser effects (2026-12-13) -----------------
+   Cutscene halved to ~5s at the user's request: every battle
+   animation runs twice as fast, plus sound-wave collision bursts
+   where the two sides' waves meet, spotlight flicker on the solo /
+   decider phases, and a screen shake on the decider. */
+.battle-spotlight-left { animation-duration: 1.7s; }
+.battle-spotlight-right { animation-duration: 1.95s; }
+.battle-spotlight { transition: filter 0.25s ease; }
+.battle-spotlight-flicker { animation: battle-spotlight-flicker 0.28s steps(2, end) infinite; }
+@keyframes battle-spotlight-flicker {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+.battle-vs { animation-duration: 0.35s; }
+.battle-confetti { animation-duration: 1.3s; }
+.battle-levelup { animation-duration: 0.55s; }
+.battle-panel-in-left, .battle-panel-in-right { animation-duration: 0.35s; }
+.battle-panel-active { animation-duration: 0.28s; }
+.battle-panel-hit { animation-duration: 0.23s; }
+.battle-wave { animation-duration: 0.58s; }
+.battle-wave-counter { border-style: dashed; }
+.battle-note-fly { animation-duration: 0.75s; }
+.battle-callout { animation-duration: 0.28s; }
+.battle-stick { animation-duration: 0.28s; }
+.battle-flash { animation-duration: 0.58s; }
+.battle-flash-soft { animation-duration: 0.43s; }
+.battle-heat-knob { animation-duration: 0.35s; }
+
+/* Collision burst where the two sound waves meet: a glowing core
+   with eight rays, pulsing fast while either side performs. */
+.battle-clash {
+  position: absolute;
+  width: 74px;
+  height: 74px;
+  margin: -37px 0 0 -37px;
+  pointer-events: none;
+  animation: battle-clash-pulse 0.42s ease-in-out infinite alternate;
+}
+.battle-clash::before {
+  content: "";
+  position: absolute;
+  inset: 26px;
+  border-radius: 999px;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.98), rgba(255, 217, 138, 0.85) 55%, transparent 72%);
+  box-shadow: 0 0 22px 8px rgba(255, 217, 138, 0.75);
+}
+.battle-clash-ray {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 34px;
+  height: 4px;
+  margin-top: -2px;
+  border-radius: 999px;
+  transform-origin: 0 50%;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.95), transparent);
+}
+@keyframes battle-clash-pulse {
+  from { transform: scale(0.82) rotate(0deg); opacity: 0.85; }
+  to { transform: scale(1.22) rotate(24deg); opacity: 1; }
+}
+.battle-shake { animation: battle-shake 0.4s ease-in-out; }
+@keyframes battle-shake {
+  0%, 100% { transform: translate(0, 0); }
+  20% { transform: translate(-4px, 2px); }
+  40% { transform: translate(4px, -2px); }
+  60% { transform: translate(-3px, -1px); }
+  80% { transform: translate(3px, 1px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .battle-spotlight-flicker, .battle-clash, .battle-shake {
+    animation: none !important;
+  }
+  .battle-clash { opacity: 0; }
+}
+
+/* ---- Battle position duels (2026-12-13) ----------------------------
+   50 rival bands with emblems; five duels （主唱/吉他手/貝斯手/鼓手/
+   支持者） against black-silhouette counterparts wearing the band
+   emblem, then the three-song decider. Silhouettes sway to the
+   beat, panel art swaps with a quick zoom, duel scores pop in,
+   the VS emblem stamps in, song-round rows stagger in. */
+.battle-silhouette {
+  transform-origin: 50% 92%;
+  animation: battle-silhouette-sway 0.56s ease-in-out infinite alternate;
+}
+@keyframes battle-silhouette-sway {
+  from { transform: rotate(-2.2deg) translateY(0); }
+  to { transform: rotate(2.2deg) translateY(-3px); }
+}
+.battle-panel-img { animation: battle-panel-img-in 0.38s ease-out; }
+@keyframes battle-panel-img-in {
+  from { opacity: 0.25; transform: scale(1.14); }
+  to { opacity: 1; transform: scale(1); }
+}
+.battle-score-pop { animation: battle-score-pop 0.45s cubic-bezier(0.2, 1.7, 0.4, 1) 0.32s both; }
+@keyframes battle-score-pop {
+  from { opacity: 0; transform: scale(2.1) rotate(-10deg); }
+  to { opacity: 1; transform: scale(1) rotate(0deg); }
+}
+.battle-emblem-pop { animation: battle-emblem-pop 0.55s cubic-bezier(0.2, 1.5, 0.4, 1); }
+@keyframes battle-emblem-pop {
+  0% { opacity: 0; transform: scale(1.9) rotate(-8deg); }
+  60% { opacity: 1; transform: scale(0.94) rotate(2deg); }
+  100% { opacity: 1; transform: scale(1) rotate(0deg); }
+}
+.battle-round-in { animation: battle-round-in 0.4s ease-out both; }
+@keyframes battle-round-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .battle-silhouette, .battle-panel-img, .battle-score-pop,
+  .battle-emblem-pop, .battle-round-in {
+    animation: none !important;
+  }
+}
+
+/* ---- Tarot fortune-telling (2026-12-12) ------------------------------
+   Card backs wiggle while Kita shuffles; the flip itself is a CSS
+   3D rotateY transition in tarotUi.tsx. Transform only. */
+.tarot-shuffle { animation: tarot-shuffle-wiggle 0.45s ease-in-out infinite; }
+@keyframes tarot-shuffle-wiggle {
+  0%, 100% { transform: rotate(-2.5deg) translateY(0); }
+  50% { transform: rotate(2.5deg) translateY(-5px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tarot-shuffle { animation: none; }
+}
+
+/* ---- Outfit expansion to 99 (2026-12-12) ----------------------------
+   New motion archetypes (float / waddle / march / glide / bow / wave)
+   plus one .motion-<id> class per new outfit, reusing the existing
+   25 keyframe sets with outfit-appropriate durations. Transform only. */
+@keyframes motion-arch-float {
+  0%, 100% { transform: translateY(2cqw) rotate(-1.6deg); }
+  50% { transform: translateY(-6.5cqw) rotate(1.6deg); }
+}
+@keyframes motion-arch-waddle {
+  0%, 100% { transform: translate(-2.5cqw, 0) rotate(-4.5deg); }
+  25% { transform: translate(0, -2.5cqw) rotate(0deg) scale(1.02, 0.97); }
+  50% { transform: translate(2.5cqw, 0) rotate(4.5deg); }
+  75% { transform: translate(0, -2.5cqw) rotate(0deg) scale(1.02, 0.97); }
+}
+@keyframes motion-arch-march {
+  0%, 100% { transform: translate(-1.8cqw, 0) rotate(-2deg) scale(1.02, 0.97); }
+  25% { transform: translate(0, -5cqw) rotate(0.5deg) scale(0.98, 1.03); }
+  50% { transform: translate(1.8cqw, 0) rotate(2deg) scale(1.02, 0.97); }
+  75% { transform: translate(0, -5cqw) rotate(-0.5deg) scale(0.98, 1.03); }
+}
+@keyframes motion-arch-glide {
+  0%, 100% { transform: translate(-8cqw, 0.5cqw) rotate(-4deg); }
+  30% { transform: translate(-2cqw, -2cqw) rotate(-1deg) scaleX(0.94); }
+  55% { transform: translate(8cqw, 0.5cqw) rotate(4deg); }
+  80% { transform: translate(2cqw, -2cqw) rotate(1deg) scaleX(0.94); }
+}
+@keyframes motion-arch-bow {
+  0%, 100% { transform: translateY(0) rotate(-1deg) scale(1, 1); }
+  35% { transform: translateY(3.2cqw) rotate(1.4deg) scale(1.03, 0.92); }
+  55% { transform: translateY(3.8cqw) rotate(1.8deg) scale(1.035, 0.915); }
+  78% { transform: translateY(-2.2cqw) rotate(-1.2deg) scale(0.99, 1.02); }
+}
+@keyframes motion-arch-wave {
+  0%, 100% { transform: translateY(0) rotate(-3.4deg); }
+  25% { transform: translateY(-3.5cqw) rotate(2.6deg); }
+  50% { transform: translateY(0) rotate(-3.4deg) scale(1.02, 0.97); }
+  75% { transform: translateY(-3.5cqw) rotate(2.6deg); }
+}
+.motion-denim { animation: motion-french 1.9s ease-in-out infinite; }
+.motion-hoodie { animation: motion-korean 2.1s ease-in-out infinite; }
+.motion-gingham { animation: motion-spring 3.4s ease-in-out infinite; }
+.motion-sailor { animation: motion-school 2.2s ease-in-out infinite; }
+.motion-trench { animation: motion-coat 2.5s ease-in-out infinite; }
+.motion-overalls { animation: motion-halloween 1.7s ease-in-out infinite; }
+.motion-floral_long { animation: motion-yukata 4.2s ease-in-out infinite; }
+.motion-turtleneck { animation: motion-winter 2.8s ease-in-out infinite; }
+.motion-shorts_summer { animation: motion-beach 2.4s ease-in-out infinite; }
+.motion-hanbok { animation: motion-kimono 5.0s ease-in-out infinite; }
+.motion-thai { animation: motion-arch-bow 3.6s ease-in-out infinite; }
+.motion-india { animation: motion-qipao 4.0s ease-in-out infinite; }
+.motion-mexico { animation: motion-stage 1.6s ease-in-out infinite; }
+.motion-british { animation: motion-korean 2.0s ease-in-out infinite; }
+.motion-italy { animation: motion-yukata 4.4s ease-in-out infinite; }
+.motion-spain { animation: motion-stage 1.5s ease-in-out infinite; }
+.motion-dutch { animation: motion-arch-march 1.8s ease-in-out infinite; }
+.motion-egypt { animation: motion-qipao 4.2s ease-in-out infinite; }
+.motion-greek { animation: motion-spring 3.8s ease-in-out infinite; }
+.motion-nordic { animation: motion-winter 2.6s ease-in-out infinite; }
+.motion-hawaii { animation: motion-beach 2.8s ease-in-out infinite; }
+.motion-vietnam { animation: motion-kimono 4.8s ease-in-out infinite; }
+.motion-hanfu { animation: motion-yukata 4.6s ease-in-out infinite; }
+.motion-miko { animation: motion-arch-bow 3.4s ease-in-out infinite; }
+.motion-nurse { animation: motion-maid 3.2s ease-in-out infinite; }
+.motion-chef { animation: motion-french 1.9s ease-in-out infinite; }
+.motion-astronaut { animation: motion-arch-float 3.8s ease-in-out infinite; }
+.motion-firefighter { animation: motion-arch-march 1.7s ease-in-out infinite; }
+.motion-police { animation: motion-arch-march 1.8s ease-in-out infinite; }
+.motion-mail { animation: motion-hiking 1.4s ease-in-out infinite; }
+.motion-painter { animation: motion-spring 3.2s ease-in-out infinite; }
+.motion-scientist { animation: motion-halloween 1.8s ease-in-out infinite; }
+.motion-librarian { animation: motion-autumn 3.4s ease-in-out infinite; }
+.motion-gardener { animation: motion-autumn 3.0s ease-in-out infinite; }
+.motion-baker { animation: motion-french 1.8s ease-in-out infinite; }
+.motion-pilot { animation: motion-arch-float 3.0s ease-in-out infinite; }
+.motion-conductor_train { animation: motion-arch-march 2.0s ease-in-out infinite; }
+.motion-idol_star { animation: motion-idol 2.4s ease-in-out infinite; }
+.motion-classical { animation: motion-arch-bow 3.8s ease-in-out infinite; }
+.motion-jazz { animation: motion-stage 1.7s ease-in-out infinite; }
+.motion-hiphop { animation: motion-sport 0.9s ease-in-out infinite; }
+.motion-country { animation: motion-hiking 1.5s ease-in-out infinite; }
+.motion-enka { animation: motion-kimono 4.6s ease-in-out infinite; }
+.motion-conductor_music { animation: motion-arch-wave 2.2s ease-in-out infinite; }
+.motion-dj { animation: motion-punk 1.0s ease-in-out infinite; }
+.motion-metal { animation: motion-punk 0.9s ease-in-out infinite; }
+.motion-acoustic { animation: motion-autumn 3.2s ease-in-out infinite; }
+.motion-marching { animation: motion-arch-march 1.6s ease-in-out infinite; }
+.motion-opera { animation: motion-yukata 4.8s ease-in-out infinite; }
+.motion-cheerleader { animation: motion-idol 2.0s ease-in-out infinite; }
+.motion-ballet { animation: motion-spring 3.6s ease-in-out infinite; }
+.motion-judo { animation: motion-arch-march 1.9s ease-in-out infinite; }
+.motion-kendo { animation: motion-arch-march 2.1s ease-in-out infinite; }
+.motion-kyudo { animation: motion-arch-bow 4.0s ease-in-out infinite; }
+.motion-tennis { animation: motion-sport 1.0s ease-in-out infinite; }
+.motion-baseball { animation: motion-arch-march 1.7s ease-in-out infinite; }
+.motion-soccer { animation: motion-sport 0.95s ease-in-out infinite; }
+.motion-figure_skating { animation: motion-arch-glide 2.8s ease-in-out infinite; }
+.motion-magical_girl { animation: motion-idol 2.4s ease-in-out infinite; }
+.motion-elf { animation: motion-arch-float 3.6s ease-in-out infinite; }
+.motion-catmaid { animation: motion-maid 3.0s ease-in-out infinite; }
+.motion-bear { animation: motion-arch-waddle 2.2s ease-in-out infinite; }
+.motion-dino { animation: motion-arch-waddle 1.9s ease-in-out infinite; }
+.motion-penguin { animation: motion-arch-waddle 2.0s ease-in-out infinite; }
+.motion-steampunk { animation: motion-spring 3.4s ease-in-out infinite; }
+.motion-cyberpunk { animation: motion-punk 1.1s ease-in-out infinite; }
+.motion-furisode_newyear { animation: motion-kimono 4.4s ease-in-out infinite; }
+.motion-valentine_choco { animation: motion-maid 3.0s ease-in-out infinite; }
+.motion-easter_bunny { animation: motion-halloween 1.7s ease-in-out infinite; }
+.motion-dragonboat { animation: motion-arch-march 1.9s ease-in-out infinite; }
+.motion-tanabata { animation: motion-yukata 4.4s ease-in-out infinite; }
+.motion-midautumn { animation: motion-arch-float 3.6s ease-in-out infinite; }
+.motion-thanksgiving { animation: motion-autumn 3.0s ease-in-out infinite; }
+.motion-countdown_gown { animation: motion-birthday 2.2s ease-in-out infinite; }
+.motion-swiss_alpine { animation: motion-arch-march 1.9s ease-in-out infinite; }
+.motion-iceland_knit { animation: motion-winter 3.0s ease-in-out infinite; }
+.motion-norway_bunad { animation: motion-kimono 4.8s ease-in-out infinite; }
+.motion-prague_folk { animation: motion-french 1.9s ease-in-out infinite; }
+.motion-santorini_dress { animation: motion-spring 3.6s ease-in-out infinite; }
+.motion-barcelona_mosaic { animation: motion-halloween 1.8s ease-in-out infinite; }
+.motion-canada_maple { animation: motion-autumn 3.2s ease-in-out infinite; }
+.motion-peru_andean { animation: motion-arch-waddle 2.1s ease-in-out infinite; }
+.motion-rio_carnival { animation: motion-stage 1.4s ease-in-out infinite; }
+.motion-bali_kebaya { animation: motion-arch-bow 3.8s ease-in-out infinite; }
+.motion-peranakan { animation: motion-qipao 4.2s ease-in-out infinite; }
+.motion-cambodia_sampot { animation: motion-arch-bow 4.0s ease-in-out infinite; }
+.motion-turkey_kaftan { animation: motion-yukata 4.6s ease-in-out infinite; }
+.motion-morocco_kaftan { animation: motion-qipao 4.4s ease-in-out infinite; }
+.motion-manila_terno { animation: motion-kimono 5.0s ease-in-out infinite; }
+.motion-taipei_arena { animation: motion-stage 1.5s ease-in-out infinite; }
+.motion-taichung_stage { animation: motion-stage 1.4s ease-in-out infinite; }
+.motion-kaohsiung_stage { animation: motion-stage 1.6s ease-in-out infinite; }
+.motion-tokyo_dome { animation: motion-punk 1.0s ease-in-out infinite; }
+.motion-osaka_stage { animation: motion-halloween 1.5s ease-in-out infinite; }
+.motion-seoul_kpop { animation: motion-idol 2.2s ease-in-out infinite; }
+.motion-hongkong_coliseum { animation: motion-stage 1.5s ease-in-out infinite; }
+.motion-sydney_opera { animation: motion-yukata 4.8s ease-in-out infinite; }
+.motion-broadway { animation: motion-arch-march 1.5s ease-in-out infinite; }
+.motion-paris_fashion { animation: motion-arch-march 2.0s ease-in-out infinite; }
+.motion-hollywood_redcarpet { animation: motion-birthday 2.4s ease-in-out infinite; }
+.motion-stockholm_aurora { animation: motion-stage 1.7s ease-in-out infinite; }
+.motion-vienna_waltz { animation: motion-spring 3.8s ease-in-out infinite; }
+.motion-sapporo_snow { animation: motion-winter 2.6s ease-in-out infinite; }
+.motion-songkran { animation: motion-beach 1.6s ease-in-out infinite; }
+.motion-kiwi_onesie { animation: motion-arch-waddle 2.0s ease-in-out infinite; }
+.motion-cablecar_conductor { animation: motion-arch-march 1.8s ease-in-out infinite; }
+.motion-toronto_hockey { animation: motion-arch-glide 2.4s ease-in-out infinite; }
+
+/* Wardrobe cards: skip rendering/animation work off-screen so the
+   99-outfit grid stays smooth on phones. */
+.outfit-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 15rem;
+}
+
+/* ---- 結束樂團老虎機＋刮刮樂 ---------------------------------------
+   Casino cabinet, marquee bulbs, reel win flash, payline glow, reach
+   banner, coin burst, 777 / scratch big-win confetti celebration.
+   Transform / opacity / filter only; reduced-motion turns everything
+   off (the components also jump straight to results). */
+.casino-cabinet {
+  background: linear-gradient(165deg, #3a1030 0%, #5b1a3e 45%, #2a0f2e 100%);
+  box-shadow: 0 18px 50px rgba(60, 10, 40, 0.55), inset 0 0 0 2px rgba(255, 217, 138, 0.35);
+}
+.casino-bulb {
+  width: 9px; height: 9px; border-radius: 999px;
+  background: #ffd98a;
+  box-shadow: 0 0 8px 2px rgba(255, 217, 138, 0.8);
+  animation: casino-bulb-blink 0.9s ease-in-out infinite alternate;
+}
+.casino-bulb-blue {
+  background: #9fd8ff;
+  box-shadow: 0 0 8px 2px rgba(159, 216, 255, 0.8);
+}
+@keyframes casino-bulb-blink {
+  from { opacity: 0.35; transform: scale(0.8); }
+  to { opacity: 1; transform: scale(1.15); }
+}
+.casino-seven {
+  color: #e5484d;
+  text-shadow: 0 2px 0 #ffd98a, 0 4px 10px rgba(229, 72, 77, 0.45);
+}
+.casino-cell-win {
+  background: radial-gradient(circle, rgba(255, 217, 138, 0.85), rgba(255, 217, 138, 0.15) 72%);
+  animation: casino-cell-win-pulse 0.55s ease-in-out infinite alternate;
+}
+@keyframes casino-cell-win-pulse {
+  from { filter: brightness(1); }
+  to { filter: brightness(1.35); }
+}
+.casino-payline {
+  filter: drop-shadow(0 0 6px rgba(255, 217, 138, 0.95));
+  animation: casino-payline-blink 0.5s ease-in-out infinite alternate;
+}
+@keyframes casino-payline-blink {
+  from { opacity: 0.45; }
+  to { opacity: 1; }
+}
+.casino-reel-reach {
+  box-shadow: 0 0 0 3px #ffe95c, 0 0 26px 6px rgba(255, 233, 92, 0.75);
+  animation: casino-reach-shake 0.32s ease-in-out infinite;
+}
+@keyframes casino-reach-shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-1.5px); }
+  75% { transform: translateX(1.5px); }
+}
+.casino-reach-banner {
+  position: absolute; left: 50%; top: 8px; z-index: 20;
+  transform: translateX(-50%);
+  padding: 4px 16px; border-radius: 999px;
+  background: linear-gradient(90deg, #e5484d, #e8a33d);
+  color: #fff; font-weight: 900; font-size: 15px; white-space: nowrap;
+  box-shadow: 0 6px 20px rgba(229, 72, 77, 0.6);
+  animation: casino-banner-pop 0.45s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+@keyframes casino-banner-pop {
+  from { transform: translateX(-50%) scale(0.5); opacity: 0; }
+  to { transform: translateX(-50%) scale(1); opacity: 1; }
+}
+.casino-bonus-chip {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 3px 12px; border-radius: 999px;
+  background: linear-gradient(90deg, #e8a33d, #f06a8a);
+  color: #fff; font-size: 13px; font-weight: 900;
+  animation: casino-banner-pop 0.45s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+.casino-spin-btn {
+  background: linear-gradient(180deg, #f2708f, #e5484d);
+  box-shadow: 0 8px 22px rgba(229, 72, 77, 0.55), inset 0 -3px 0 rgba(0, 0, 0, 0.25);
+}
+.casino-coin-burst {
+  position: absolute; bottom: 0;
+  animation: casino-coin-burst 1.15s ease-out forwards;
+}
+@keyframes casino-coin-burst {
+  0% { opacity: 0; transform: translate(0, 0) scale(0.6); }
+  18% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--dx, 0px), -120px) scale(1.25) rotate(160deg); }
+}
+.casino-celebrate {
+  position: absolute; inset: 0; z-index: 30;
+  overflow: hidden; border-radius: 24px;
+  pointer-events: none;
+}
+.casino-celebrate-img {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: cover; opacity: 0.92;
+  animation: casino-celebrate-zoom 3.2s ease-out forwards;
+}
+@keyframes casino-celebrate-zoom {
+  from { transform: scale(1.16); }
+  to { transform: scale(1.02); }
+}
+.casino-celebrate-text {
+  position: absolute; left: 50%; bottom: 14px;
+  transform: translateX(-50%);
+  padding: 6px 20px; border-radius: 999px;
+  background: linear-gradient(90deg, #e8a33d, #e5484d);
+  color: #fff; font-size: 20px; font-weight: 900; white-space: nowrap;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  animation: casino-banner-pop 0.55s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+.casino-confetti {
+  position: absolute; top: -4%;
+  width: 8px; height: 14px; border-radius: 2px;
+  animation: casino-confetti-fall 2.4s ease-in infinite;
+}
+@keyframes casino-confetti-fall {
+  0% { transform: translateY(0) rotate(0deg); opacity: 0; }
+  12% { opacity: 1; }
+  100% { transform: translateY(46vh) rotate(620deg); opacity: 0; }
+}
+
+/* ---- Machine polish (2026-12-12): metal cabinets, marquee plate,
+   coin LCD, enamel symbol medallions, chrome reel window. ---- */
+.casino-cabinet {
+  box-shadow:
+    0 22px 55px rgba(20, 5, 25, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    inset 0 0 0 2px rgba(255, 255, 255, 0.14),
+    inset 0 -18px 34px rgba(0, 0, 0, 0.45);
+}
+.casino-cabinet-slot {
+  background:
+    repeating-linear-gradient(115deg, rgba(255, 255, 255, 0.025) 0 2px, transparent 2px 5px),
+    linear-gradient(165deg, #57193d 0%, #7c2150 42%, #3d1030 78%, #2a0c26 100%);
+  box-shadow:
+    0 22px 55px rgba(40, 5, 30, 0.65),
+    inset 0 1px 0 rgba(255, 233, 200, 0.5),
+    inset 0 0 0 2px rgba(255, 217, 138, 0.45),
+    inset 0 0 0 5px rgba(60, 16, 44, 0.9),
+    inset 0 -18px 34px rgba(0, 0, 0, 0.5);
+}
+.casino-marquee {
+  display: flex; align-items: center; gap: 6px;
+  padding: 8px 9px; border-radius: 18px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(0, 0, 0, 0.28));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), inset 0 -1px 0 rgba(0, 0, 0, 0.4), 0 4px 14px rgba(0, 0, 0, 0.3);
+}
+.casino-title-badge {
+  display: flex; flex: none; align-items: center; justify-content: center;
+  width: 33px; height: 33px; border-radius: 11px;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.32), rgba(0, 0, 0, 0.3));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), inset 0 0 0 1px rgba(255, 255, 255, 0.25), 0 3px 8px rgba(0, 0, 0, 0.35);
+}
+.casino-title-text {
+  font-size: 16.5px; letter-spacing: 0.01em;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.45), 0 0 18px rgba(255, 217, 138, 0.35);
+}
+.casino-coin-lcd {
+  display: flex; flex: none; align-items: center; gap: 5px;
+  padding: 5px 10px; border-radius: 999px;
+  background: linear-gradient(180deg, #0a0a14, #1c1626);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.9), inset 0 0 0 1px rgba(255, 217, 138, 0.4), 0 1px 0 rgba(255, 255, 255, 0.2);
+  color: #ffd98a; font-size: 14px; font-weight: 900;
+}
+.casino-coin-lcd-num {
+  font-variant-numeric: tabular-nums; letter-spacing: 0.04em;
+  text-shadow: 0 0 8px rgba(255, 200, 80, 0.85);
+}
+.casino-close-btn {
+  display: flex; flex: none; align-items: center; justify-content: center;
+  width: 36px; height: 36px; border-radius: 999px; color: #fff;
+  background: radial-gradient(circle at 35% 28%, rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0.08) 55%, rgba(0, 0, 0, 0.35));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), inset 0 -2px 4px rgba(0, 0, 0, 0.45), 0 3px 8px rgba(0, 0, 0, 0.35);
+}
+.casino-close-btn:active { transform: scale(0.94); }
+.casino-light-strip {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 7px 12px; border-radius: 999px;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0.3));
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.8), inset 0 0 0 1px rgba(255, 255, 255, 0.14), 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+.casino-bulb {
+  width: 10px; height: 10px;
+  background: radial-gradient(circle at 35% 30%, #fffbe8, #ffd98a 55%, #d98a1f);
+  box-shadow: 0 0 9px 2px rgba(255, 217, 138, 0.85), inset 0 -1px 2px rgba(120, 70, 0, 0.55);
+}
+.casino-bulb-blue {
+  background: radial-gradient(circle at 35% 30%, #ffffff, #9fd8ff 55%, #3a7bd5);
+  box-shadow: 0 0 9px 2px rgba(159, 216, 255, 0.85), inset 0 -1px 2px rgba(20, 60, 130, 0.55);
+}
+
+/* Reel symbol medallions */
+.casino-symbol {
+  position: relative; display: inline-flex; flex: none;
+  align-items: center; justify-content: center; overflow: hidden;
+  border-radius: 999px; color: #fff;
+  box-shadow: 0 4px 10px rgba(70, 25, 50, 0.35), inset 0 -3px 6px rgba(0, 0, 0, 0.28), inset 0 2px 3px rgba(255, 255, 255, 0.45);
+}
+.casino-symbol svg { filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.4)); }
+.casino-symbol-gloss {
+  position: absolute; left: 14%; top: 5%; width: 56%; height: 30%;
+  border-radius: 999px; pointer-events: none; z-index: 2;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0));
+}
+.casino-face { padding: 3px; }
+.casino-face-img {
+  width: 100%; height: 100%; border-radius: 999px; object-fit: cover;
+  border: 2px solid rgba(255, 255, 255, 0.92);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15);
+}
+.casino-face-kita { background: linear-gradient(145deg, #ffe29a, #f2708f 48%, #b81f47); }
+.casino-face-bocchi { background: linear-gradient(145deg, #ffe3f0, #f49ac1 48%, #c95b92); }
+.casino-face-nijika { background: linear-gradient(145deg, #fff6c9, #f5c542 48%, #c77f14); }
+.casino-face-ryo { background: linear-gradient(145deg, #d8ecff, #5b8dd9 48%, #274b96); }
+.casino-seven-disc {
+  font-weight: 900; line-height: 1; color: #fff7d6;
+  background: radial-gradient(circle at 35% 28%, #ff9a86, #d92b3a 55%, #8f1220);
+  box-shadow: 0 4px 10px rgba(120, 20, 35, 0.45), inset 0 0 0 3px #ffd98a, inset 0 0 0 5px rgba(120, 60, 0, 0.45), inset 0 -4px 8px rgba(0, 0, 0, 0.35);
+  text-shadow: 0 2px 0 rgba(90, 10, 20, 0.65), 0 0 12px rgba(255, 217, 138, 0.7);
+}
+.casino-tile { border-radius: 30%; }
+.casino-tile-guitar { background: linear-gradient(155deg, #ff9a7a, #e5484d 55%, #9e1b30); }
+.casino-tile-bass { background: linear-gradient(155deg, #8ec9ff, #3a7bd5 55%, #1d4390); }
+.casino-tile-sticks { background: linear-gradient(155deg, #ffd98a, #e8a33d 55%, #a86414); }
+.casino-tile-mic { background: linear-gradient(155deg, #c9a8ff, #8c5cff 55%, #5327b8); }
+.casino-star-disc {
+  color: #b97a12;
+  background: radial-gradient(circle at 35% 28%, #fff6c9, #f5c542 58%, #c77f14);
+  box-shadow: 0 4px 10px rgba(140, 90, 10, 0.4), inset 0 0 0 2px rgba(255, 247, 214, 0.8), inset 0 -4px 8px rgba(120, 70, 0, 0.35);
+}
+
+/* Slot reel window: chrome frame, ivory reels, glass shading */
+.casino-reel-window {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(0, 0, 0, 0.25)),
+    linear-gradient(160deg, #4a1236, #2c0d2c);
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 217, 138, 0.55),
+    inset 0 0 0 5px rgba(30, 8, 28, 0.85),
+    inset 0 10px 26px rgba(0, 0, 0, 0.55),
+    0 6px 18px rgba(0, 0, 0, 0.35);
+}
+.casino-reel {
+  background: linear-gradient(180deg, #f3e3d3 0%, #fffaf0 22%, #ffffff 50%, #fff1f4 78%, #ecd9c8 100%);
+  box-shadow:
+    inset 0 0 0 2px rgba(120, 80, 40, 0.35),
+    inset 6px 0 12px rgba(120, 80, 60, 0.18),
+    inset -6px 0 12px rgba(120, 80, 60, 0.18),
+    0 3px 10px rgba(0, 0, 0, 0.4);
+}
+.casino-reel-band {
+  position: absolute; left: 0; right: 0; top: 33.333%; height: 33.333%;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(255, 217, 138, 0.16), rgba(255, 217, 138, 0.05));
+  border-top: 1px solid rgba(200, 150, 60, 0.4);
+  border-bottom: 1px solid rgba(200, 150, 60, 0.4);
+}
+.casino-reel-shade {
+  position: absolute; inset: 0; pointer-events: none;
+  background:
+    linear-gradient(115deg, rgba(255, 255, 255, 0.22) 0%, transparent 32%),
+    linear-gradient(180deg, rgba(40, 18, 30, 0.34), transparent 26%, transparent 74%, rgba(40, 18, 30, 0.34));
+}
+.casino-line-marker {
+  position: absolute; top: 50%; z-index: 5; pointer-events: none;
+  width: 0; height: 0; transform: translateY(-50%);
+  filter: drop-shadow(0 0 5px rgba(255, 217, 138, 0.9));
+}
+.casino-line-marker-l {
+  left: -7px;
+  border-top: 7px solid transparent; border-bottom: 7px solid transparent;
+  border-left: 10px solid #ffd98a;
+}
+.casino-line-marker-r {
+  right: -7px;
+  border-top: 7px solid transparent; border-bottom: 7px solid transparent;
+  border-right: 10px solid #ffd98a;
+}
+.casino-readout {
+  display: flex; align-items: center; justify-content: center; gap: 12px;
+  min-height: 48px; padding: 8px 12px; border-radius: 16px; text-align: center;
+  background: linear-gradient(180deg, #120a18, #241126);
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.9), inset 0 0 0 1px rgba(255, 217, 138, 0.35), 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+.casino-mood-chip {
+  display: inline-flex; align-items: center; gap: 3px; vertical-align: middle;
+  padding: 2px 10px; border-radius: 999px;
+  font-size: 12px; font-weight: 900; font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.casino-mood-chip-up {
+  color: #0d3d28; background: linear-gradient(180deg, #b8f4d8, #6fe0ae);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 2px 8px rgba(60, 220, 150, 0.35);
+}
+.casino-mood-chip-down {
+  color: #57122c; background: linear-gradient(180deg, #ffd3e0, #ff9db8);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 2px 8px rgba(240, 106, 138, 0.35);
+}
+
+/* Chips, main buttons, rules panel */
+.casino-chip {
+  padding: 7px 14px; border-radius: 999px;
+  font-size: 14px; font-weight: 900; font-variant-numeric: tabular-nums; color: #fff;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.07) 55%, rgba(0, 0, 0, 0.28));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), inset 0 0 0 1px rgba(255, 255, 255, 0.22), inset 0 -2px 4px rgba(0, 0, 0, 0.4), 0 3px 8px rgba(0, 0, 0, 0.3);
+  transition: transform 0.08s ease;
+}
+.casino-chip:active { transform: scale(0.94); }
+.casino-chip:disabled { opacity: 0.4; }
+.casino-chip-gold.casino-chip-active {
+  color: #5c2e04;
+  background: radial-gradient(circle at 35% 28%, #fff6c9, #ffd98a 52%, #d99a2b);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), inset 0 0 0 2px rgba(150, 95, 10, 0.55), inset 0 -3px 6px rgba(140, 85, 0, 0.45), 0 4px 14px rgba(255, 200, 80, 0.5);
+}
+.casino-chip-blue.casino-chip-active {
+  color: #0e2a52;
+  background: radial-gradient(circle at 35% 28%, #ffffff, #9fd8ff 52%, #4a8fd5);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), inset 0 0 0 2px rgba(25, 80, 150, 0.5), inset 0 -3px 6px rgba(25, 80, 150, 0.45), 0 4px 14px rgba(120, 190, 255, 0.5);
+}
+.casino-spin-btn, .casino-utility-btn {
+  border-radius: 999px; font-weight: 900; color: #fff; white-space: nowrap;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  transition: transform 0.08s ease;
+}
+.casino-spin-btn:active:active, .casino-utility-btn:active { transform: scale(0.95); }
+.casino-spin-btn:disabled:disabled { opacity: 0.5; }
+.casino-spin-btn {
+  background: linear-gradient(180deg, #ff9db8 0%, #f2708f 38%, #d92b4d 72%, #a81636 100%);
+  box-shadow: 0 10px 24px rgba(229, 72, 77, 0.55), inset 0 2px 0 rgba(255, 255, 255, 0.55), inset 0 0 0 2px rgba(255, 217, 138, 0.65), inset 0 -4px 7px rgba(80, 5, 25, 0.55);
+}
+.casino-utility-btn {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0.1) 55%, rgba(0, 0, 0, 0.3));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), inset 0 0 0 1px rgba(255, 255, 255, 0.25), inset 0 -3px 6px rgba(0, 0, 0, 0.4), 0 4px 12px rgba(0, 0, 0, 0.3);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .casino-bulb, .casino-cell-win, .casino-payline, .casino-reel-reach,
+  .casino-reach-banner, .casino-bonus-chip, .casino-coin-burst,
+  .casino-celebrate-img, .casino-celebrate-text, .casino-confetti {
+    animation: none !important;
+  }
+  .casino-confetti, .casino-coin-burst { opacity: 0; }
+}
+
+/* ---- Casino retune (2026-12-12 evening): pixel-dancer big-win
+   stage, four member-colour lamps (slot + scratch). Night perf pass: reels
+   move by WAAPI transform only (will-change while spinning), the
+   scrolling filler cells are flat lite discs with a baked-in streak
+   instead of a blur filter over the whole tall strip. ---- */
+.casino-reel-strip {
+  will-change: transform;
+  backface-visibility: hidden;
+}
+.casino-lite {
+  position: relative; display: inline-flex; flex: none;
+  align-items: center; justify-content: center;
+  width: 48px; height: 48px; border-radius: 999px;
+  color: #fff; font-size: 19px; font-weight: 900; line-height: 1;
+  opacity: 0.92; transform: scaleY(1.12);
+}
+.casino-lite::after {
+  content: ""; position: absolute; inset: 0; border-radius: 999px;
+  background: linear-gradient(180deg, rgba(255,255,255,0.5), transparent 38%, transparent 62%, rgba(255,255,255,0.35));
+}
+.casino-lite-seven { background: radial-gradient(circle at 35% 28%, #ff9a86, #d92b3a 60%, #8f1220); }
+.casino-lite-kita { background: linear-gradient(145deg, #f2708f, #b81f47); }
+.casino-lite-bocchi { background: linear-gradient(145deg, #f49ac1, #c95b92); }
+.casino-lite-nijika { background: linear-gradient(145deg, #f5c542, #c77f14); }
+.casino-lite-ryo { background: linear-gradient(145deg, #5b8dd9, #274b96); }
+.casino-lite-guitar { background: linear-gradient(155deg, #ff9a7a, #9e1b30); border-radius: 30%; }
+.casino-lite-bass { background: linear-gradient(155deg, #8ec9ff, #1d4390); border-radius: 30%; }
+.casino-lite-sticks { background: linear-gradient(155deg, #ffd98a, #a86414); border-radius: 30%; }
+.casino-lite-mic { background: linear-gradient(155deg, #c9a8ff, #5327b8); border-radius: 30%; }
+.casino-lite-star { background: radial-gradient(circle at 35% 28%, #fff6c9, #f5c542 60%, #c77f14); color: #b97a12; }
+/* Blank cell = muted lavender music-note medallion (2026-12-12: the
+   old pale disc + centre dot looked like a broken image). Deliberately
+   desaturated next to the paying symbols so it reads as filler. */
+.casino-lite-blank {
+  background: radial-gradient(circle at 35% 28%, #d9d2ee, #9a8fc4 58%, #6f639e);
+  color: #f4f1ff; font-size: 24px;
+  box-shadow: inset 0 0 0 2px rgba(244, 241, 255, 0.65);
+}
+.casino-blank-disc {
+  color: #f4f1ff;
+  background: radial-gradient(circle at 35% 28%, #ddd6f2, #9a8fc4 58%, #6f639e);
+  box-shadow: 0 4px 10px rgba(80, 70, 130, 0.32), inset 0 0 0 2px rgba(244, 241, 255, 0.7), inset 0 -4px 8px rgba(60, 50, 110, 0.35);
+}
+.casino-blank-disc::after {
+  content: ""; position: absolute; inset: 4px; border-radius: 999px;
+  border: 1.5px dashed rgba(244, 241, 255, 0.55); pointer-events: none;
+}
+.casino-celebrate {
+  background:
+    radial-gradient(ellipse 90% 55% at 50% 108%, rgba(255, 217, 138, 0.4), transparent 65%),
+    linear-gradient(180deg, rgba(24, 8, 38, 0.88), rgba(46, 14, 54, 0.82) 58%, rgba(24, 8, 38, 0.9));
+}
+.casino-pixel-stage {
+  position: absolute; inset: 0;
+  display: flex; align-items: flex-end; justify-content: center;
+  padding-bottom: 62px;
+}
+.casino-pixel-spot {
+  position: absolute; top: -6%; width: 46%; height: 88%;
+  pointer-events: none; opacity: 0.5;
+  background: linear-gradient(180deg, rgba(255, 233, 92, 0.4), rgba(255, 233, 92, 0) 78%);
+  clip-path: polygon(42% 0, 58% 0, 100% 100%, 0 100%);
+  animation: casino-pixel-spot-sway 1.6s ease-in-out infinite alternate;
+}
+.casino-pixel-spot-l { left: 2%; transform-origin: 50% 0; }
+.casino-pixel-spot-r { right: 2%; transform-origin: 50% 0; animation-delay: 0.8s; }
+@keyframes casino-pixel-spot-sway {
+  from { transform: rotate(-7deg); }
+  to { transform: rotate(7deg); }
+}
+.casino-pixel-row {
+  position: relative; z-index: 2;
+  display: flex; align-items: flex-end; justify-content: center; gap: 6px;
+}
+.casino-pixel-dancer {
+  position: relative; display: block;
+  width: 68px; height: 85px;
+  animation: casino-pixel-bob 0.5s ease-in-out infinite alternate;
+}
+@keyframes casino-pixel-bob {
+  from { transform: translateY(0) rotate(-3deg); }
+  to { transform: translateY(-9px) rotate(3deg); }
+}
+.casino-pixel-frame { position: absolute; inset: 0; display: block; }
+.casino-pixel-frame-a { animation: casino-pixel-frame-a 0.5s steps(1, end) infinite; }
+.casino-pixel-frame-b { animation: casino-pixel-frame-b 0.5s steps(1, end) infinite; }
+@keyframes casino-pixel-frame-a {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+@keyframes casino-pixel-frame-b {
+  0%, 49% { opacity: 0; }
+  50%, 100% { opacity: 1; }
+}
+.casino-pixel-svg {
+  width: 100%; height: 100%; display: block;
+  filter: drop-shadow(0 3px 0 rgba(0, 0, 0, 0.35));
+}
+.casino-pixel-shadow {
+  position: absolute; left: 12%; right: 12%; bottom: -7px; height: 8px;
+  border-radius: 999px; background: rgba(0, 0, 0, 0.45);
+  filter: blur(2px);
+}
+.casino-pixel-floor {
+  position: absolute; left: 4%; right: 4%; bottom: 40px; height: 12px;
+  border-radius: 999px;
+  background: radial-gradient(ellipse at 50% 50%, rgba(255, 217, 138, 0.55), rgba(255, 217, 138, 0) 72%);
+}
+/* Lamps in the four member colours （喜多紅/小孤獨粉/虹夏黃/涼藍） */
+.casino-bulb-kita {
+  background: radial-gradient(circle at 35% 30%, #ffe3e3, #e5484d 55%, #9e1b30);
+  box-shadow: 0 0 9px 2px rgba(229, 72, 77, 0.85), inset 0 -1px 2px rgba(90, 10, 25, 0.55);
+}
+.casino-bulb-bocchi {
+  background: radial-gradient(circle at 35% 30%, #ffffff, #f49ac1 55%, #c95b92);
+  box-shadow: 0 0 9px 2px rgba(244, 154, 193, 0.85), inset 0 -1px 2px rgba(120, 40, 80, 0.55);
+}
+.casino-bulb-nijika {
+  background: radial-gradient(circle at 35% 30%, #fffbe8, #f5c542 55%, #c77f14);
+  box-shadow: 0 0 9px 2px rgba(245, 197, 66, 0.85), inset 0 -1px 2px rgba(120, 75, 5, 0.55);
+}
+.casino-bulb-ryo {
+  background: radial-gradient(circle at 35% 30%, #ffffff, #5b8dd9 55%, #274b96);
+  box-shadow: 0 0 9px 2px rgba(91, 141, 217, 0.85), inset 0 -1px 2px rgba(20, 45, 100, 0.55);
+}
+@media (prefers-reduced-motion: reduce) {
+  .casino-pixel-dancer, .casino-pixel-spot,
+  .casino-pixel-frame-a, .casino-pixel-frame-b {
+    animation: none !important;
+  }
+  .casino-pixel-frame-b { opacity: 0; }
+}
+
+/* ---- 刮刮樂 (2026-12-13, replaces 柏青哥) ---------------------------
+   Gold cabinet, theme-picker cards, printed-ticket face (paper zones
+   under a canvas scratch coating), win-cell glow, scratch progress.
+   The coating itself is painted/erased on canvas in casinoUi.tsx. */
+.casino-cabinet-scratch {
+  background:
+    repeating-linear-gradient(115deg, rgba(255, 255, 255, 0.025) 0 2px, transparent 2px 5px),
+    linear-gradient(165deg, #4a2c10 0%, #6e4214 42%, #3d2408 78%, #2a1806 100%);
+  box-shadow:
+    0 22px 55px rgba(50, 30, 5, 0.65),
+    inset 0 1px 0 rgba(255, 240, 200, 0.55),
+    inset 0 0 0 2px rgba(255, 217, 138, 0.5),
+    inset 0 0 0 5px rgba(60, 38, 10, 0.9),
+    inset 0 -18px 34px rgba(0, 0, 0, 0.5);
+}
+.casino-scratch-btn {
+  border-radius: 999px; font-weight: 900; color: #fff; white-space: nowrap;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  transition: transform 0.08s ease;
+  background: linear-gradient(180deg, #ffd98a 0%, #e8a33d 38%, #c97a14 72%, #8a5208 100%);
+  box-shadow: 0 10px 24px rgba(232, 163, 61, 0.5), inset 0 2px 0 rgba(255, 255, 255, 0.6), inset 0 0 0 2px rgba(255, 240, 200, 0.65), inset 0 -4px 7px rgba(80, 45, 5, 0.55);
+}
+.casino-scratch-btn:active { transform: scale(0.97); }
+.casino-scratch-btn:disabled { opacity: 0.5; }
+.scratch-jackpot-banner {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 10px 14px; border-radius: 18px;
+  background: linear-gradient(90deg, #e5484d, #e8a33d);
+  color: #fff; font-size: 19px; font-weight: 900; font-variant-numeric: tabular-nums;
+  text-shadow: 0 2px 0 rgba(90, 20, 10, 0.45);
+  box-shadow: 0 8px 22px rgba(229, 72, 77, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+.scratch-jackpot-sub {
+  padding: 2px 10px; border-radius: 999px; font-size: 12px;
+  background: rgba(60, 20, 5, 0.45);
+}
+.scratch-theme-card {
+  position: relative; display: block; height: 76px; overflow: hidden;
+  border-radius: 18px; text-align: left; color: #fff;
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.25), 0 4px 12px rgba(0, 0, 0, 0.35);
+  transition: transform 0.08s ease;
+}
+.scratch-theme-card:active { transform: scale(0.98); }
+.scratch-theme-card-on {
+  box-shadow: inset 0 0 0 3px #ffd98a, 0 0 0 2px rgba(255, 217, 138, 0.55), 0 6px 18px rgba(255, 200, 80, 0.45);
+}
+.scratch-theme-img {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: cover; object-position: 50% 30%;
+}
+.scratch-theme-shade {
+  position: absolute; inset: 0;
+  background: linear-gradient(90deg, rgba(30, 12, 20, 0.78) 0%, rgba(30, 12, 20, 0.35) 60%, transparent 100%);
+}
+.scratch-theme-text {
+  position: relative; display: flex; flex-direction: column;
+  justify-content: center; height: 100%; padding: 8px 12px;
+}
+.scratch-theme-name { font-size: 16px; font-weight: 900; line-height: 1.2; text-shadow: 0 2px 4px rgba(0,0,0,0.6); }
+.scratch-theme-tag { font-size: 11px; font-weight: 700; color: rgba(255, 255, 255, 0.88); text-shadow: 0 1px 3px rgba(0,0,0,0.6); }
+
+/* Printed ticket face */
+.scratch-ticket {
+  background: #fffaf0; color: #5b3a2e;
+  box-shadow: 0 14px 34px rgba(30, 15, 5, 0.5), inset 0 0 0 2px rgba(201, 122, 20, 0.45);
+}
+.scratch-face {
+  display: flex; flex-direction: column; gap: 7px; padding: 9px;
+  background:
+    repeating-linear-gradient(0deg, rgba(201, 122, 20, 0.05) 0 1px, transparent 1px 26px),
+    linear-gradient(180deg, #fffdf6, #fff3e0);
+}
+.scratch-zone {
+  padding: 7px 10px 8px; border-radius: 16px;
+  background: rgba(255, 255, 255, 0.75);
+  box-shadow: inset 0 0 0 1.5px rgba(201, 122, 20, 0.35);
+}
+.scratch-zone-head {
+  display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px;
+}
+.scratch-zone-title { font-size: 14px; font-weight: 900; color: #9e5b10; }
+.scratch-zone-rule { font-size: 11px; font-weight: 700; color: #a07a68; font-variant-numeric: tabular-nums; }
+.scratch-lucky-label { font-size: 12px; font-weight: 900; color: #a07a68; }
+.scratch-lucky-ball {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 38px; height: 38px; border-radius: 999px;
+  background: radial-gradient(circle at 35% 28%, #ff9a86, #d92b3a 58%, #8f1220);
+  color: #fff7d6; font-size: 17px; font-weight: 900; font-variant-numeric: tabular-nums;
+  box-shadow: inset 0 0 0 2.5px #ffd98a, 0 3px 8px rgba(160, 40, 40, 0.4);
+}
+.scratch-number-cell {
+  display: flex; flex-direction: column; align-items: center; gap: 0;
+  padding: 5px 2px 6px; border-radius: 12px;
+  background: linear-gradient(180deg, #ffffff, #fdf0dd);
+  box-shadow: inset 0 0 0 1.5px rgba(201, 122, 20, 0.3);
+}
+.scratch-number { font-size: 21px; font-weight: 900; line-height: 1.15; color: #5b3a2e; font-variant-numeric: tabular-nums; }
+.scratch-number-prize { font-size: 10.5px; font-weight: 900; color: #c97a14; font-variant-numeric: tabular-nums; }
+.scratch-grid-cell {
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  width: 76px; padding: 5px 2px 4px; border-radius: 14px;
+  background: linear-gradient(180deg, #ffffff, #fdf0dd);
+  box-shadow: inset 0 0 0 1.5px rgba(201, 122, 20, 0.3);
+}
+.scratch-grid-label { font-size: 10.5px; font-weight: 900; color: #a07a68; }
+.scratch-bonus-cell {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  min-height: 66px; margin-top: 5px; padding: 6px 2px; border-radius: 14px;
+  background: linear-gradient(180deg, #ffffff, #fdf0dd);
+  box-shadow: inset 0 0 0 1.5px rgba(201, 122, 20, 0.3);
+}
+.scratch-bonus-prize { font-size: 13px; font-weight: 900; color: #c97a14; font-variant-numeric: tabular-nums; }
+.scratch-multiplier {
+  font-size: 34px; font-weight: 900; line-height: 1; color: #d92b3a;
+  text-shadow: 0 2px 0 #ffd98a;
+}
+.scratch-cell-win {
+  background: radial-gradient(circle, rgba(255, 233, 150, 0.95), rgba(255, 217, 138, 0.35) 78%);
+  box-shadow: inset 0 0 0 2.5px #e8a33d, 0 0 14px 2px rgba(255, 200, 80, 0.65);
+  animation: casino-cell-win-pulse 0.55s ease-in-out infinite alternate;
+}
+.scratch-canvas {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  touch-action: none; cursor: crosshair;
+  transition: opacity 0.45s ease;
+}
+.scratch-canvas-gone { opacity: 0; pointer-events: none; }
+.scratch-progress {
+  height: 10px; border-radius: 999px; overflow: hidden;
+  background: rgba(0, 0, 0, 0.45);
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.8), inset 0 0 0 1px rgba(255, 217, 138, 0.35);
+}
+.scratch-progress-fill {
+  display: block; height: 100%; border-radius: 999px;
+  background: linear-gradient(90deg, #e8a33d, #ffd98a);
+  transition: width 0.15s ease;
+}
+.scratch-win-chip {
+  padding: 3px 11px; border-radius: 999px;
+  background: linear-gradient(180deg, rgba(255, 240, 200, 0.28), rgba(255, 217, 138, 0.12));
+  box-shadow: inset 0 0 0 1px rgba(255, 217, 138, 0.55);
+  color: #ffe9a8; font-size: 12.5px; font-weight: 900; font-variant-numeric: tabular-nums;
+}
+/* Scratch symbol tiles (theme pools beyond the slot medallions) */
+.scratch-sym-gold { background: radial-gradient(circle at 35% 28%, #fff6c9, #f5c542 58%, #c77f14); color: #8a5a10; }
+.scratch-sym-amber { background: linear-gradient(155deg, #ffd98a, #e8a33d 55%, #a86414); }
+.scratch-sym-red { background: linear-gradient(155deg, #ff9a7a, #e5484d 55%, #9e1b30); }
+.scratch-sym-pink { background: linear-gradient(155deg, #ffc4da, #f2708f 55%, #c2436b); }
+.scratch-sym-violet { background: linear-gradient(155deg, #c9a8ff, #8c5cff 55%, #5327b8); }
+.scratch-sym-lavender { background: linear-gradient(155deg, #ddd6f2, #9a8fc4 58%, #6f639e); }
+.scratch-sym-blue { background: linear-gradient(155deg, #8ec9ff, #3a7bd5 55%, #1d4390); }
+.scratch-sym-navy { background: linear-gradient(155deg, #7a8fd5, #2c3a7c 58%, #141d47); }
+.scratch-sym-teal { background: linear-gradient(155deg, #8fe0d4, #2ea89a 55%, #14665c); }
+.scratch-sym-green { background: linear-gradient(155deg, #b8e6a8, #5aa84d 55%, #2e6b24); }
+@media (prefers-reduced-motion: reduce) {
+  .scratch-cell-win { animation: none !important; }
+  .scratch-canvas, .scratch-progress-fill { transition: none; }
+}
+
+/* Scratch controls stay thumb-reachable while the ticket scrolls */
+.scratch-sticky {
+  position: sticky; bottom: 0; z-index: 6;
+  padding: 10px 2px 4px;
+  background: linear-gradient(180deg, transparent, rgba(42, 24, 6, 0.94) 32%);
+}
+
+/* ---- 抽卡收藏 (2026-12-13): rarity frames, holo shine, flip reveal.
+   Frame richness scales with rarity (R plain silver … LR animated
+   prismatic); the art itself also escalates (see DATA-PLAN.md). */
+.card-frame-lr {
+  background: linear-gradient(135deg, #ff8fb2, #ffd98a, #9be3b8, #8ec9ff, #c9a8ff, #ff8fb2);
+  background-size: 300% 300%;
+  animation: card-frame-flow 4s ease infinite;
+}
+@keyframes card-frame-flow {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+.card-holo {
+  position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(115deg, transparent 30%, rgba(255,255,255,.38) 48%, rgba(160,220,255,.28) 52%, transparent 70%);
+  background-size: 250% 250%;
+  animation: card-holo-sweep 2.8s ease-in-out infinite;
+}
+@keyframes card-holo-sweep {
+  0% { background-position: 120% 0; }
+  55%, 100% { background-position: -120% 0; }
+}
+.card-flip-scene { perspective: 900px; }
+.card-flip {
+  position: relative; transform-style: preserve-3d;
+  animation: card-flip-in 0.95s cubic-bezier(.2,.7,.3,1) forwards;
+}
+@keyframes card-flip-in {
+  0% { transform: rotateY(0deg) scale(.92); }
+  55% { transform: rotateY(196deg) scale(1.05); }
+  100% { transform: rotateY(180deg) scale(1); }
+}
+.card-face {
+  position: absolute; inset: 0;
+  backface-visibility: hidden; -webkit-backface-visibility: hidden;
+}
+.card-face-front { transform: rotateY(180deg); }
+.card-burst { animation: card-burst-in 0.8s ease-out 0.35s both; }
+@keyframes card-burst-in {
+  from { opacity: 0; transform: scale(.55); }
+  to { opacity: 1; transform: scale(1); }
+}
+.card-result-in { animation: card-result-in 0.45s ease-out 0.6s both; }
+@keyframes card-result-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card-frame-lr, .card-holo, .card-burst, .card-result-in { animation: none !important; }
+  .card-flip { animation: none !important; transform: rotateY(180deg); }
+}
+
+/* ---- 抽卡演出 (2026-12-13): ~3s gacha sequence — ring of card
+   backs spins around an orb, converges into a rarity cue (SSR gold
+   rays + 1 surprised avatar; UR/LR light pillar + several avatars +
+   confetti, LR rainbow + shake), then the card shoots out flipping.
+   Transforms/opacity only for phone smoothness. */
+.draw-ring-spin {
+  animation: draw-ring-spin 1.35s linear infinite;
+  will-change: transform;
+}
+@keyframes draw-ring-spin { to { transform: rotate(360deg); } }
+.draw-ring-enter { animation: draw-ring-enter .55s cubic-bezier(.2,1.2,.4,1) both; }
+@keyframes draw-ring-enter {
+  from { transform: scale(.7); opacity: .4; }
+  to { transform: scale(1); opacity: 1; }
+}
+.draw-card-pop { animation: draw-card-pop .38s cubic-bezier(.2,1.4,.4,1) both; }
+@keyframes draw-card-pop {
+  from { opacity: 0; transform: scale(.2) rotate(-24deg); }
+  to { opacity: 1; transform: scale(1) rotate(0deg); }
+}
+.draw-converge {
+  animation: draw-converge .5s cubic-bezier(.55,0,.85,.4) forwards;
+  will-change: transform, opacity;
+}
+@keyframes draw-converge {
+  from { transform: scale(1); opacity: 1; }
+  to { transform: scale(.08); opacity: 0; }
+}
+.draw-orb { animation: draw-orb-pulse .58s ease-in-out infinite alternate; }
+@keyframes draw-orb-pulse {
+  from { transform: scale(.92); filter: brightness(1); }
+  to { transform: scale(1.06); filter: brightness(1.18); }
+}
+.draw-orb-flare { animation: draw-orb-flare .55s ease-out both; }
+@keyframes draw-orb-flare {
+  0% { transform: scale(1); filter: brightness(1.1); }
+  40% { transform: scale(1.85); filter: brightness(1.7); }
+  100% { transform: scale(1.25); filter: brightness(1.3); }
+}
+.draw-flash { animation: draw-flash .6s ease-out both; }
+@keyframes draw-flash {
+  0% { opacity: 0; transform: scale(.5); }
+  25% { opacity: 1; }
+  100% { opacity: 0; transform: scale(1.25); }
+}
+.draw-rays {
+  -webkit-mask-image: radial-gradient(circle, #000 0%, transparent 68%);
+  mask-image: radial-gradient(circle, #000 0%, transparent 68%);
+  animation: draw-rays-spin 7s linear infinite;
+  will-change: transform;
+}
+.draw-rays-gold {
+  background: repeating-conic-gradient(from 0deg, rgba(255,217,138,.5) 0deg 9deg, transparent 9deg 22deg);
+}
+.draw-rays-rainbow {
+  background: repeating-conic-gradient(from 0deg,
+    rgba(242,112,143,.45) 0deg 8deg, rgba(255,217,138,.45) 8deg 16deg,
+    rgba(155,227,184,.45) 16deg 24deg, rgba(142,201,255,.45) 24deg 32deg,
+    rgba(201,168,255,.45) 32deg 40deg, transparent 40deg 48deg);
+}
+@keyframes draw-rays-spin { to { transform: rotate(360deg); } }
+.draw-pillar {
+  -webkit-mask-image: linear-gradient(180deg, transparent, #000 22%, #000 78%, transparent);
+  mask-image: linear-gradient(180deg, transparent, #000 22%, #000 78%, transparent);
+  animation: draw-pillar-in .5s cubic-bezier(.2,.9,.3,1) both;
+  mix-blend-mode: screen;
+  will-change: transform, opacity;
+}
+.draw-pillar-gold {
+  background: linear-gradient(90deg, transparent, rgba(255,233,168,.85) 30%, #fff 50%, rgba(255,233,168,.85) 70%, transparent);
+}
+.draw-pillar-rainbow {
+  background: linear-gradient(90deg, transparent,
+    rgba(242,112,143,.8) 18%, rgba(255,217,138,.85) 36%, #fff 50%,
+    rgba(155,227,184,.85) 64%, rgba(142,201,255,.8) 80%, rgba(201,168,255,.8) 92%, transparent);
+}
+@keyframes draw-pillar-in {
+  from { opacity: 0; transform: translate(-50%,-50%) scaleX(.15) scaleY(.4); }
+  55% { opacity: 1; }
+  to { opacity: .92; transform: translate(-50%,-50%) scaleX(1) scaleY(1); }
+}
+.draw-avatar-pop { animation: draw-avatar-pop .5s cubic-bezier(.2,1.6,.4,1) both; }
+@keyframes draw-avatar-pop {
+  0% { opacity: 0; transform: scale(.2) translateY(16px) rotate(-10deg); }
+  60% { opacity: 1; transform: scale(1.18) translateY(-4px) rotate(4deg); }
+  100% { opacity: 1; transform: scale(1) translateY(0) rotate(0deg); }
+}
+.draw-avatar-float { animation: draw-avatar-float 1.6s ease-in-out infinite alternate; }
+@keyframes draw-avatar-float {
+  from { transform: translateY(0) rotate(-2deg); }
+  to { transform: translateY(-6px) rotate(2deg); }
+}
+.draw-avatar-marks { animation: draw-avatar-marks .45s ease-in-out infinite alternate; }
+@keyframes draw-avatar-marks {
+  from { transform: rotate(8deg) scale(1); }
+  to { transform: rotate(16deg) scale(1.22); }
+}
+.draw-confetti-piece {
+  position: absolute; top: -4%;
+  animation-name: draw-confetti-fall;
+  animation-timing-function: cubic-bezier(.3,.6,.6,1);
+  animation-fill-mode: both;
+  will-change: transform, opacity;
+}
+@keyframes draw-confetti-fall {
+  0% { opacity: 0; transform: translate(0,-10px) rotate(0deg); }
+  12% { opacity: 1; }
+  85% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--drift, 0px), 430px) rotate(var(--spin, 540deg)); }
+}
+.draw-shake { animation: draw-shake .45s ease-in-out; }
+@keyframes draw-shake {
+  0%, 100% { transform: translate(0,0); }
+  20% { transform: translate(-5px,2px); }
+  40% { transform: translate(5px,-2px); }
+  60% { transform: translate(-4px,-1px); }
+  80% { transform: translate(4px,1px); }
+}
+.draw-shoot { animation: draw-shoot .55s cubic-bezier(.2,1.25,.35,1) both; }
+@keyframes draw-shoot {
+  from { transform: scale(.35) translateY(46px); }
+  60% { transform: scale(1.07) translateY(-6px); }
+  to { transform: scale(1) translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .draw-ring-spin, .draw-ring-enter, .draw-card-pop, .draw-converge, .draw-orb,
+  .draw-orb-flare, .draw-flash, .draw-rays, .draw-pillar,
+  .draw-avatar-pop, .draw-avatar-float, .draw-avatar-marks,
+  .draw-confetti-piece, .draw-shake, .draw-shoot {
+    animation: none !important;
+  }
+}

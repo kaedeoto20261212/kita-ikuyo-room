@@ -1,0 +1,2285 @@
+import { useEffect, useRef, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+BatteryCharging, BookOpen,
+CalendarCheck, ChefHat, Cherry, Coins,
+Crown, Gift, Lock,
+Gem, Images, Layers, Shirt,
+ShoppingBag, Ticket, Trophy,
+CakeSlice,
+ChevronDown,
+Footprints,
+Guitar,
+Heart,
+MessagesSquare,
+Mic,
+MoonStar,
+Music2,
+RefreshCw,
+Save,
+Sparkles,
+Star,
+Swords,
+TrendingDown,
+TrendingUp,
+Users, Volume2, VolumeX, X
+} from "lucide-react";
+import { api, type ApiResponse } from "./api";
+import { PublicPanel, WelcomeModal } from "./publicUi";
+import { getPlayerName, hasPlayerName, saveRecoveryNotice } from "./localSave";
+import { EV_IMAGES } from "./eventImages";
+import { OUTFIT_MOTIONS, OutfitFigure } from "./outfitMotion";
+import { TarotDialog } from "./tarotUi";
+import { ScratchDialog, SlotDialog } from "./casinoUi";
+import { CardCollection, DrawCardDialog } from "./cardUi";
+import { primeCardAudio } from "./cardAudio";
+import { primeBattleAudio } from "./battleAudio";
+import { BattleOverlay } from "./battleUi";
+import {
+initialVoiceEnabled, persistVoiceEnabled, playVoice, stopVoice,
+} from "./voice";
+import roomImg from "./assets/room-realistic.webp";
+import kitaImg from "./assets/kita.webp";
+import eventKitaImg from "./assets/event2-kita.webp";
+import eventGuitarImg from "./assets/event2-guitar.webp";
+import eventSnackImg from "./assets/event2-snack.webp";
+import eventGroupImg from "./assets/event2-group.webp";
+import eventCozyImg from "./assets/event2-cozy.webp";
+import eventConcertImg from "./assets/event2-concert.webp";
+import eventShoppingImg from "./assets/event2-shopping.webp";
+import eventStreamImg from "./assets/event2-stream.webp";
+import eventBocchiImg from "./assets/event2-bocchi.webp";
+import eventNijikaImg from "./assets/event2-nijika.webp";
+import eventRyoImg from "./assets/event2-ryo.webp";
+import eventKitaBocchiImg from "./assets/event2-kita-bocchi.webp";
+import eventKitaNijikaImg from "./assets/event2-kita-nijika.webp";
+import eventKitaRyoImg from "./assets/event2-kita-ryo.webp";
+import eventFestivalImg from "./assets/event2-festival.webp";
+import eventWorkImg from "./assets/event2-work.webp";
+import twTaipeiImg from "./assets/tw-taipei.webp";
+import twTaichungImg from "./assets/tw-taichung.webp";
+import twTainanImg from "./assets/tw-tainan.webp";
+import twKaohsiungImg from "./assets/tw-kaohsiung.webp";
+import twHualienImg from "./assets/tw-hualien.webp";
+import twTaitungImg from "./assets/tw-taitung.webp";
+import twPingtungImg from "./assets/tw-pingtung.webp";
+import twChiayiImg from "./assets/tw-chiayi.webp";
+import twFenqihuImg from "./assets/tw-fenqihu.webp";
+import twShifenFallsImg from "./assets/tw-shifen-falls.webp";
+import twLanyuImg from "./assets/tw-lanyu.webp";
+import twLighthouseImg from "./assets/tw-lighthouse.webp";
+import twJingtongImg from "./assets/tw-jingtong.webp";
+import twLongdongImg from "./assets/tw-longdong.webp";
+import twSaltImg from "./assets/tw-salt.webp";
+import twSmagusImg from "./assets/tw-smagus.webp";
+import jpShimokitazawaImg from "./assets/jp-shimokitazawa.webp";
+import jpArashiyamaImg from "./assets/jp-arashiyama.webp";
+import jpHokkaidoSnowImg from "./assets/jp-hokkaido-snow.webp";
+import jpOkinawaImg from "./assets/jp-okinawa.webp";
+import jpOsakaImg from "./assets/jp-osaka.webp";
+import jpOnsenHakoneImg from "./assets/jp-onsen-hakone.webp";
+import jpOnsenKusatsuImg from "./assets/jp-onsen-kusatsu.webp";
+import jpOnsenYufuinImg from "./assets/jp-onsen-yufuin.webp";
+import memberBocchiImg from "./assets/member-bocchi.webp";
+import memberNijikaImg from "./assets/member-nijika.webp";
+import memberRyoImg from "./assets/member-ryo.webp";
+import { OUTFIT_IMAGES } from "./outfitImages";
+type Room = ApiResponse<typeof api, "getRoom">;
+type Kind = "feed" | "guitar" | "rest" | "chat" | "walk" | "visit";
+type CooldownKind = "feed" | "guitar" | "rest" | "chat" | "walk" | "visit" | "battle";
+type Friend = "後藤一里" | "伊地知虹夏" | "山田涼";
+
+const FRIENDS: { name: Friend; short: string; color: string; role: string }[] = [
+  { name: "後藤一里", short: "小孤獨", color: "#e58bb1", role: "吉他手" },
+  { name: "伊地知虹夏", short: "虹夏", color: "#e8a33d", role: "鼓手" },
+  { name: "山田涼", short: "涼", color: "#6f9fd8", role: "貝斯手" },
+];
+
+// 2D transition art in the reference anime style (clean lines, bright
+// cel shading, normal proportions): Kita solo, each bandmate, pairs,
+// the full band, and four-person Taiwan travel scenes. The card shows
+// the image full-width on top so characters are never covered by text.
+const EVENT_IMAGES: Record<string, { src: string; alt: string }> = {
+  kita: { src: eventKitaImg, alt: "喜多郁代在房間裡揮手，紅髮綠眼、水手服與粉紅蝴蝶結" },
+  guitar: { src: eventGuitarImg, alt: "喜多郁代在練團室彈紅色電吉他" },
+  snack: { src: eventSnackImg, alt: "喜多郁代在咖啡廳捧著草莓蛋糕和聖代" },
+  group: { src: eventGroupImg, alt: "結束樂團四人在Live House拿著樂器合照" },
+  cozy: { src: eventCozyImg, alt: "喜多郁代抱著星星抱枕靠在窗邊，窗外是夕陽" },
+  concert: { src: eventConcertImg, alt: "結束樂團四人在舞台上開演唱會，燈光閃爍" },
+  shopping: { src: eventShoppingImg, alt: "喜多郁代提著購物袋走在商店街" },
+  live: { src: eventStreamImg, alt: "喜多郁代對著環形燈和手機直播揮手" },
+  stream: { src: eventStreamImg, alt: "喜多郁代對著環形燈和手機直播揮手" },
+  bocchi: { src: eventBocchiImg, alt: "後藤一里穿粉紅運動外套，害羞地抱著吉他" },
+  nijika: { src: eventNijikaImg, alt: "伊地知虹夏拿著鼓棒站在鼓組前開朗笑著" },
+  ryo: { src: eventRyoImg, alt: "山田涼抱著藍色貝斯，表情冷淡帥氣" },
+  kita_bocchi: { src: eventKitaBocchiImg, alt: "喜多郁代和後藤一里一起練吉他" },
+  kita_nijika: { src: eventKitaNijikaImg, alt: "喜多郁代和伊地知虹夏在咖啡廳聊天吃蛋糕" },
+  kita_ryo: { src: eventKitaRyoImg, alt: "喜多郁代和山田涼一起吃拉麵" },
+  festival: { src: eventFestivalImg, alt: "喜多郁代和後藤一里在文化祭教室舞台表演" },
+  work: { src: eventWorkImg, alt: "喜多郁代和伊地知虹夏在Live House櫃檯打工" },
+  tw_taipei: { src: twTaipeiImg, alt: "結束樂團四人在臺北101前合照，夜景閃爍" },
+  tw_taichung: { src: twTaichungImg, alt: "結束樂團四人在臺中高美濕地木棧道，夕陽與風車" },
+  tw_tainan: { src: twTainanImg, alt: "結束樂團四人逛臺南老街，喝珍珠奶茶" },
+  tw_kaohsiung: { src: twKaohsiungImg, alt: "結束樂團四人在高雄愛河邊，夜晚燈光倒映河面" },
+  tw_hualien: { src: twHualienImg, alt: "結束樂團四人戴安全帽走在花蓮太魯閣峽谷" },
+  tw_taitung: { src: twTaitungImg, alt: "結束樂團四人走在臺東三仙台跨海拱橋上" },
+  tw_pingtung: { src: twPingtungImg, alt: "結束樂團四人在屏東墾丁沙灘，海水湛藍" },
+  tw_chiayi: { src: twChiayiImg, alt: "結束樂團四人搭嘉義阿里山森林小火車" },
+  tw_fenqihu: { src: twFenqihuImg, alt: "結束樂團四人在奮起湖老街鐵道旁吃鐵路便當" },
+  tw_shifen_falls: { src: twShifenFallsImg, alt: "喜多郁代和後藤一里在十分瀑布前的吊橋" },
+  tw_lanyu: { src: twLanyuImg, alt: "結束樂團四人在蘭嶼海邊與拼板舟合照" },
+  tw_lighthouse: { src: twLighthouseImg, alt: "伊地知虹夏和山田涼在三貂角燈塔前的海岸草原" },
+  tw_jingtong: { src: twJingtongImg, alt: "結束樂團四人在菁桐車站月台，竹筒許願卡隨風搖" },
+  tw_longdong: { src: twLongdongImg, alt: "喜多郁代背著吉他站在龍洞岬峭壁海岸" },
+  tw_salt: { src: twSaltImg, alt: "結束樂團四人在井仔腳鹽田看夕陽倒映鹽格" },
+  tw_smagus: { src: twSmagusImg, alt: "喜多郁代和伊地知虹夏在司馬庫斯巨木森林" },
+  jp_shimokitazawa: { src: jpShimokitazawaImg, alt: "結束樂團四人走在東京下北澤古著與Live House街道" },
+  jp_arashiyama: { src: jpArashiyamaImg, alt: "喜多郁代和後藤一里在京都嵐山竹林小徑" },
+  jp_hokkaido_snow: { src: jpHokkaidoSnowImg, alt: "結束樂團四人穿冬衣在北海道雪原與雪人合照" },
+  jp_okinawa: { src: jpOkinawaImg, alt: "伊地知虹夏和山田涼在沖繩白沙灘，海水湛藍" },
+  jp_osaka: { src: jpOsakaImg, alt: "喜多郁代、伊地知虹夏和山田涼在大阪道頓堀運河邊吃章魚燒" },
+  jp_onsen_hakone: { src: jpOnsenHakoneImg, alt: "結束樂團四人穿正確浴衣、頭上放小毛巾，在箱根溫泉街泡足湯拿溫泉蛋" },
+  jp_onsen_kusatsu: { src: jpOnsenKusatsuImg, alt: "喜多郁代和伊地知虹夏穿正確浴衣、頭上放小毛巾，在草津湯畑吃溫泉饅頭" },
+  jp_onsen_yufuin: { src: jpOnsenYufuinImg, alt: "後藤一里和山田涼穿正確浴衣、頭上放小毛巾、踩木屐逛由布院溫泉街，背後是由布岳" },
+};
+
+// Resolve an event's illustration: dedicated local-scenery / scene art
+// from eventImages.ts first, then the original shared illustrations.
+function eventImage(key: string, title: string): { src: string; alt: string } {
+  const dedicated = EV_IMAGES[key];
+  if (dedicated) return { src: dedicated, alt: `${title}的2D插圖` };
+  return EVENT_IMAGES[key] ?? EVENT_IMAGES.kita!;
+}
+
+const MEMBER_IMAGES: Record<string, { src: string; alt: string }> = {
+  後藤一里: { src: memberBocchiImg, alt: "後藤一里穿粉紅運動外套，害羞地抱著吉他" },
+  伊地知虹夏: { src: memberNijikaImg, alt: "伊地知虹夏拿著鼓棒站在鼓組前開朗笑著" },
+  山田涼: { src: memberRyoImg, alt: "山田涼抱著藍色貝斯，表情冷淡帥氣" },
+};
+
+function useTaipeiNow() {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const t = setInterval(() => setNow(new Date()), 30_000);
+    return () => clearInterval(t);
+  }, []);
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Taipei",
+    hour: "2-digit",
+    minute: "2-digit",
+    month: "numeric",
+    hour12: false,
+  }).formatToParts(now);
+  const get = (type: string) =>
+    Number(parts.find((p) => p.type === type)?.value ?? 0);
+  return { hour: get("hour") % 24, minute: get("minute"), month: get("month") };
+}
+
+function phaseOf(hour: number) {
+  if (hour >= 5 && hour < 8)
+    return { tint: "linear-gradient(180deg, rgba(255,183,140,.28), rgba(255,214,190,.05) 55%)", dim: undefined };
+  if (hour >= 8 && hour < 17)
+    return { tint: "linear-gradient(180deg, rgba(255,255,255,0), rgba(255,240,214,.08))", dim: undefined };
+  if (hour >= 17 && hour < 19)
+    return { tint: "linear-gradient(180deg, rgba(255,140,90,.42), rgba(190,90,140,.24) 70%)", dim: "brightness(.88) saturate(1.05)" };
+  return { tint: "radial-gradient(ellipse 70% 55% at 78% 68%, rgba(255,196,110,.34), transparent 65%), linear-gradient(180deg, rgba(24,30,78,.58), rgba(52,40,96,.4) 75%)", dim: "brightness(.66) saturate(.92)" };
+}
+
+function seasonOf(month: number) {
+  if (month >= 3 && month <= 5)
+    return { particle: "#f7b8cd", shape: "50% 0 50% 0" };
+  if (month >= 6 && month <= 8)
+    return { particle: "#ffd98a", shape: "50%" };
+  if (month >= 9 && month <= 11)
+    return { particle: "#e8a05c", shape: "50% 0 50% 0" };
+  return { particle: "#ffffff", shape: "50%" };
+}
+
+function moodLabel(room: Room): string {
+  if (room.hunger < 30) return "肚子餓了";
+  if (room.energy < 30) return "有點累了";
+  if (room.mood >= 85) return "閃閃發亮";
+  if (room.mood >= 65) return "元氣滿滿";
+  if (room.mood >= 45) return "心情不錯";
+  return "想被陪陪";
+}
+
+type WeatherCondition =
+  | "sunny" | "partly" | "cloudy" | "overcast"
+  | "rain" | "storm" | "fog" | "snow" | "wind" | "none";
+
+// Map the server's Traditional Chinese weather description to the visual
+// condition painted over the window, so text and scene always agree.
+function conditionOf(desc: string | undefined): WeatherCondition {
+  if (!desc) return "none";
+  if (desc.includes("雷")) return "storm";
+  if (desc.includes("雨")) return "rain";
+  if (desc.includes("雪")) return "snow";
+  if (desc.includes("霧") || desc.includes("霾")) return "fog";
+  if (desc.includes("陰")) return "overcast";
+  if (desc.includes("晴時多雲")) return "partly";
+  if (desc.includes("多雲")) return "cloudy";
+  if (desc.includes("晴")) return "sunny";
+  if (desc.includes("風")) return "wind";
+  return "none";
+}
+
+const WINDOW_MASK =
+  "linear-gradient(180deg, black 52%, transparent 90%)";
+
+function WeatherLayer({
+  condition,
+  hour,
+}: {
+  condition: WeatherCondition;
+  hour: number;
+}) {
+  const night = hour >= 19 || hour < 5;
+  const day = hour >= 6 && hour < 18;
+  const clouds = (count: number, color: string, opacity: number) => (
+    <div
+      className="weather-cloud absolute inset-x-0 top-0 h-[46%]"
+      style={{ maskImage: WINDOW_MASK, WebkitMaskImage: WINDOW_MASK }}
+      aria-hidden
+    >
+      {Array.from({ length: count }, (_, i) => (
+        <span
+          key={i}
+          className="absolute rounded-full blur-md"
+          style={{
+            left: `${(i * 23 + 4) % 82}%`,
+            top: `${6 + (i % 3) * 13}%`,
+            width: `${34 + (i % 3) * 14}%`,
+            height: "34%",
+            background: color,
+            opacity,
+          }}
+        />
+      ))}
+    </div>
+  );
+  return (
+    <div className="pointer-events-none absolute inset-0 z-[1]" aria-hidden>
+      {condition === "sunny" && day && (
+        <>
+          <div
+            className="weather-sun absolute inset-0"
+            style={{
+              background:
+                "radial-gradient(circle at 22% 12%, rgba(255,236,170,.75), rgba(255,214,120,.28) 34%, transparent 62%), linear-gradient(180deg, rgba(120,190,255,.34), transparent 55%)",
+            }}
+          />
+        </>
+      )}
+      {condition === "partly" && (
+        <>
+          {day && (
+            <div
+              className="weather-sun absolute inset-0"
+              style={{
+                background:
+                  "radial-gradient(circle at 24% 12%, rgba(255,236,170,.5), transparent 48%), linear-gradient(180deg, rgba(130,195,255,.2), transparent 55%)",
+              }}
+            />
+          )}
+          {clouds(4, "#ffffff", 0.55)}
+        </>
+      )}
+      {condition === "cloudy" && (
+        <>
+          <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(148,168,196,.34),transparent_62%)]" />
+          {clouds(6, "#eef2f7", 0.7)}
+        </>
+      )}
+      {condition === "overcast" && (
+        <>
+          <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(96,110,132,.5),rgba(96,110,132,.14)_68%)]" />
+          {clouds(6, "#c7d0dc", 0.8)}
+        </>
+      )}
+      {(condition === "rain" || condition === "storm") && (
+        <>
+          <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(70,92,128,.48),rgba(70,92,128,.16)_70%)]" />
+          {clouds(5, "#aebdd0", 0.75)}
+          <div
+            className={`absolute inset-0 ${condition === "storm" ? "weather-rain-heavy" : "weather-rain"}`}
+            style={{ maskImage: WINDOW_MASK, WebkitMaskImage: WINDOW_MASK }}
+          />
+          {/* Droplets on the glass */}
+          <div
+            className="absolute inset-0"
+            style={{ maskImage: WINDOW_MASK, WebkitMaskImage: WINDOW_MASK }}
+          >
+            {[6, 15, 24, 33, 44, 53, 62, 71, 80, 89, 12, 38, 58, 76, 95].map(
+              (left, i) => (
+                <span
+                  key={left}
+                  className="absolute rounded-full bg-white/50 blur-[1px]"
+                  style={{
+                    left: `${left}%`,
+                    top: `${(i * 11) % 52}%`,
+                    width: 5 + (i % 3) * 3,
+                    height: 7 + (i % 3) * 4,
+                  }}
+                />
+              ),
+            )}
+          </div>
+          {condition === "storm" && (
+            <div className="weather-lightning absolute inset-0 bg-[#eaf2ff]" />
+          )}
+        </>
+      )}
+      {condition === "fog" && (
+        <>
+          <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(226,232,238,.62),rgba(226,232,238,.3)_75%)]" />
+          <div className="weather-fog absolute inset-x-0 top-[8%] h-[52%]">
+            {[0, 1, 2].map((i) => (
+              <span
+                key={i}
+                className="absolute inset-x-[-10%] rounded-full bg-white/60 blur-xl"
+                style={{ top: `${i * 30}%`, height: "38%" }}
+              />
+            ))}
+          </div>
+        </>
+      )}
+      {condition === "snow" && (
+        <div
+          className="absolute inset-0 overflow-hidden"
+          style={{ maskImage: WINDOW_MASK, WebkitMaskImage: WINDOW_MASK }}
+        >
+          {[5, 14, 23, 34, 45, 56, 67, 78, 88, 95].map((left, i) => (
+            <span
+              key={left}
+              className="season-particle absolute top-0 block rounded-full bg-white"
+              style={{
+                left: `${left}%`,
+                width: 6 + (i % 3) * 3,
+                height: 6 + (i % 3) * 3,
+                animationDuration: `${6 + i * 1.1}s`,
+                animationDelay: `${i * 0.9}s`,
+              }}
+            />
+          ))}
+        </div>
+      )}
+      {condition === "wind" && (
+        <div className="absolute inset-x-0 top-[6%] h-[44%] overflow-hidden">
+          {[0, 1, 2, 3].map((i) => (
+            <span
+              key={i}
+              className="weather-wind absolute left-[6%] h-[3px] w-[52%] rounded-full bg-white/60 blur-[1px]"
+              style={{ top: `${12 + i * 20}%`, animationDelay: `${i * 0.7}s` }}
+            />
+          ))}
+        </div>
+      )}
+      {night && (
+        <>
+          {/* City lights twinkling through the high-rise window */}
+          <div
+            className="absolute inset-0"
+            style={{ maskImage: WINDOW_MASK, WebkitMaskImage: WINDOW_MASK }}
+          >
+            {[8, 18, 29, 41, 52, 63, 74, 85, 93, 13, 35, 57, 79].map(
+              (left, i) => (
+                <span
+                  key={left}
+                  className="weather-twinkle absolute rounded-full bg-[#ffd98a]"
+                  style={{
+                    left: `${left}%`,
+                    top: `${18 + ((i * 13) % 44)}%`,
+                    width: 4,
+                    height: 4,
+                    animationDelay: `${(i % 5) * 0.5}s`,
+                    boxShadow: "0 0 8px 2px rgba(255,205,110,.8)",
+                  }}
+                />
+              ),
+            )}
+          </div>
+          {(condition === "sunny" || condition === "partly" || condition === "none") && (
+            <div
+              className="absolute right-[10%] top-[5%] h-10 w-10 rounded-full"
+              style={{
+                background:
+                  "radial-gradient(circle at 38% 36%, #fffbe8, #f5e3ae 62%, rgba(245,227,174,0) 72%)",
+                boxShadow: "0 0 26px 8px rgba(255,240,190,.45)",
+              }}
+            />
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+// Numeric stat chip (the old 精神/心情/肚子 bars are gone; every stat
+// is shown as a number, abilities with their 9,999 cap on its own
+// line so four-digit values fit the phone-width chip).
+function StatChip({
+  icon,
+  label,
+  value,
+  cap,
+  color,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  value: number;
+  cap?: number;
+  color: string;
+}) {
+  return (
+    <div
+      className="flex items-center gap-1.5 rounded-2xl bg-black/[0.04] px-2.5 py-2 dark:bg-white/[0.07]"
+      aria-label={cap ? `${label} ${value.toLocaleString("zh-TW")}，上限 ${cap.toLocaleString("zh-TW")}` : `${label} ${value}`}
+    >
+      <span
+        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-white"
+        style={{ background: color }}
+        aria-hidden
+      >
+        {icon}
+      </span>
+      <span className="min-w-0">
+        <span className="block text-[11px] font-black leading-none text-[var(--dim)]">
+          {label}
+        </span>
+        <span className="block text-base font-black leading-tight tabular-nums">
+          {value.toLocaleString("zh-TW")}
+        </span>
+        {cap ? (
+          <span className="block text-[10px] font-bold leading-tight text-[var(--dim)] tabular-nums">
+            / {cap.toLocaleString("zh-TW")}
+          </span>
+        ) : null}
+      </span>
+    </div>
+  );
+}
+
+// Cooldowns display as remaining whole minutes only (2026-12-12):
+// 「剩 83 分」/「冷卻 83 分」; under a minute still reads 1 分.
+function formatCountdown(ms: number): string {
+  return `${Math.max(1, Math.ceil(ms / 60_000))} 分`;
+}
+
+// 聲望／粉絲數 display in 萬 with one decimal (2026-12-13; fans
+// unit changed 萬人 → 萬 later the same day):
+// 14,207 聲望 → 「1.4萬」; 1,000 粉絲 → 「0.1萬」, 12,050 → 「1.2萬」.
+function formatWan(value: number, unit: string): string {
+  return `${(value / 10_000).toFixed(1)}${unit}`;
+}
+
+// Daily affection decay settlement line (2026-12-13): all four
+// members each dropped a random 1~3 levels on first entry today
+// (floored at LV1); already-unlocked outfits are kept.
+function affectionDecayText(d: NonNullable<Room["affectionDecay"]>): string {
+  return `今日好感度衰減：喜多 LV${d.kita.from}→LV${d.kita.to}（-${d.kita.drop}）、小孤獨 LV${d.bocchi.from}→LV${d.bocchi.to}（-${d.bocchi.drop}）、虹夏 LV${d.nijika.from}→LV${d.nijika.to}（-${d.nijika.drop}）、涼 LV${d.ryo.from}→LV${d.ryo.to}（-${d.ryo.drop}）（已解鎖換裝保留，互動可以補回來）`;
+}
+
+const ACTIONS: {
+  kind: Exclude<Kind, "visit">;
+  label: string;
+  icon: React.ReactNode;
+  bg: string;
+  cooldown?: CooldownKind;
+  hint: string;
+}[] = [
+  { kind: "feed", label: "餵食", icon: <CakeSlice size={22} />, bg: "#22a06b", cooldown: "feed", hint: "每1小時" },
+  { kind: "guitar", label: "陪練", icon: <Guitar size={22} />, bg: "#2e7d8c", cooldown: "guitar", hint: "每1小時" },
+  { kind: "rest", label: "休息", icon: <MoonStar size={22} />, bg: "#7c6bb0", cooldown: "rest", hint: "每1小時" },
+  { kind: "chat", label: "聊天", icon: <MessagesSquare size={22} />, bg: "#e5484d", cooldown: "chat", hint: "每1小時" },
+  { kind: "walk", label: "散步", icon: <Footprints size={22} />, bg: "#e8833a", cooldown: "walk", hint: "台中海線・每1小時" },
+];
+
+// 轉蛋 / 抽卡 / 對戰 / 商店 / 塔羅 share one button shape: same
+// height, title and subtitle type scale, so the five-button row
+// reads as a balanced set and still fits phone width (subtitles
+// stay short: 10金幣 / 10鑽石 / ×N / N分後更新 / 每日占卜).
+const FEATURE_BTN =
+  "flex h-[62px] min-w-0 flex-col items-center justify-center gap-1 rounded-3xl px-1 text-white shadow-md transition-transform active:scale-[0.97] disabled:opacity-55";
+const FEATURE_BTN_TITLE =
+  "flex items-center gap-1 whitespace-nowrap text-[15px] font-black leading-none tracking-[0.04em] sm:gap-1.5 sm:text-base";
+const FEATURE_BTN_SUB =
+  "whitespace-nowrap text-[10px] font-bold leading-none tabular-nums text-white/85 sm:text-[11px]";
+
+// Shared shell for event / walk / visit cards: the 2D character image
+// sits full-width on top, text below it, so the UI never covers the
+// characters (important for four-person travel scenes).
+function CardShell({
+  chip,
+  chipColor,
+  title,
+  image,
+  onClose,
+  children,
+  footer,
+}: {
+  chip: string;
+  chipColor: string;
+  title: string;
+  image: { src: string; alt: string };
+  onClose: () => void;
+  children: React.ReactNode;
+  footer: React.ReactNode;
+}) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center p-3 pb-safe-offset-4 sm:items-center">
+      <button
+        type="button"
+        aria-label="關閉卡片"
+        onClick={onClose}
+        className="absolute inset-0 bg-black/45 backdrop-blur-[2px]"
+      />
+      <div
+        role="dialog"
+        aria-label={title}
+        className="bubble-in relative max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-[28px] bg-[var(--surface)] shadow-2xl"
+      >
+        <div className="relative aspect-[16/10] w-full shrink-0 overflow-hidden">
+          <img
+            src={image.src}
+            alt={image.alt}
+            className="absolute inset-0 h-full w-full object-cover object-[50%_28%]"
+          />
+          <span
+            className="absolute left-3 top-3 rounded-full px-3 py-1 text-[11px] font-black leading-[1.4] tracking-[0.14em] text-white shadow"
+            style={{ background: chipColor }}
+          >
+            {chip}
+          </span>
+          <button
+            type="button"
+            aria-label="先關閉"
+            onClick={onClose}
+            className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full bg-black/35 text-white backdrop-blur-sm"
+          >
+            <X size={16} aria-hidden />
+          </button>
+        </div>
+        <div className="px-5 pt-4">
+          <h2 className="text-[19px] font-black leading-[1.35] tracking-wide">{title}</h2>
+          {children}
+        </div>
+        <div className="px-5 pb-5 pt-4">{footer}</div>
+      </div>
+    </div>
+  );
+}
+
+
+type CardResult = {
+  type: "visit";
+  friend: string;
+  line: string;
+  reply: string;
+  replyVoiceKey: string;
+};
+
+export function App() {
+  const queryClient = useQueryClient();
+  const { hour, month } = useTaipeiNow();
+  const phase = phaseOf(hour);
+  const season = seasonOf(month);
+  const [expanded, setExpanded] = useState(false);
+  const [showWelcome, setShowWelcome] = useState(() => !hasPlayerName());
+  const [anim, setAnim] = useState<"idle" | "jump" | "sway" | "sleep">("idle");
+  const [deltas, setDeltas] = useState<{ label: string; value: number }[]>([]);
+  const [floatKind, setFloatKind] = useState<Kind | "event" | null>(null);
+  const [notice, setNotice] = useState(() => saveRecoveryNotice ?? "");
+  const [presentFriend, setPresentFriend] = useState<Friend | null>(null);
+  const [eventOpen, setEventOpen] = useState(false);
+  const [cardResult, setCardResult] = useState<CardResult | null>(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [tab, setTab] = useState<"album" | "achieve" | "outfit" | "tasks" | "postcard" | "group" | "cards">("tasks");
+  // Animated outfits: each set loops its own motion; the toggle is a
+  // static mode for anyone who prefers still figures (the CSS also
+  // honours prefers-reduced-motion regardless of this switch).
+  const [motionOn, setMotionOn] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem("kita-outfit-motion") !== "off";
+    } catch {
+      return true;
+    }
+  });
+  const toggleMotion = () => {
+    setMotionOn((prev) => {
+      try {
+        localStorage.setItem("kita-outfit-motion", prev ? "off" : "on");
+      } catch {
+        // Storage unavailable; the toggle still applies this session.
+      }
+      return !prev;
+    });
+  };
+  // Auto outfit (2026-12-13): when on, Kita changes into a random
+  // UNLOCKED outfit once an hour. Locked outfits are never picked —
+  // the candidate list is filtered to `unlocked` only, and the
+  // server's setOutfit independently rejects locked outfits too.
+  // The toggle and the last-change stamp persist in localStorage, so
+  // coming back after an hour away triggers one change on entry.
+  const [autoOutfitOn, setAutoOutfitOn] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem("kita-auto-outfit") === "on";
+    } catch {
+      return false;
+    }
+  });
+  const stampAutoOutfit = () => {
+    try {
+      localStorage.setItem("kita-auto-outfit-at", String(Date.now()));
+    } catch {
+      // Storage unavailable; cadence just won't survive a reload.
+    }
+  };
+  const toggleAutoOutfit = () => {
+    setAutoOutfitOn((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem("kita-auto-outfit", next ? "on" : "off");
+      } catch {
+        // Storage unavailable; the toggle still applies this session.
+      }
+      if (next) {
+        // Start the hourly clock from now; the effect below picks it
+        // up once an hour has passed (enabling doesn't force an
+        // immediate change away from a just-chosen outfit).
+        stampAutoOutfit();
+      }
+      return next;
+    });
+  };
+  // Kita's Japanese voice (2026-12-13, irodori-cpu cute voice):
+  // on by default, toggle persists in localStorage. Clips only ever
+  // start from a user gesture (interaction taps, play buttons, the
+  // toggle itself, or tapping the room scene once for the greeting /
+  // sign-in line) — never from timers or room entry.
+  const [voiceOn, setVoiceOn] = useState<boolean>(initialVoiceEnabled);
+  const [voicePlaying, setVoicePlaying] = useState<string | null>(null);
+  const greetedRef = useRef(false);
+  const pendingSigninVoiceRef = useRef(false);
+  const speak = (key: string | null | undefined, category?: string | null) => {
+    if (!voiceOn) return;
+    greetedRef.current = true;
+    const resolved = playVoice(key, {
+      category,
+      onEnded: () => setVoicePlaying(null),
+    });
+    if (resolved) setVoicePlaying(resolved);
+  };
+  const toggleVoice = () => {
+    if (voiceOn) {
+      setVoiceOn(false);
+      persistVoiceEnabled(false);
+      stopVoice();
+      setVoicePlaying(null);
+    } else {
+      setVoiceOn(true);
+      persistVoiceEnabled(true);
+      greetedRef.current = true;
+      const resolved = playVoice(data?.voiceKey ?? "signin", {
+        onEnded: () => setVoicePlaying(null),
+      });
+      if (resolved) setVoicePlaying(resolved);
+    }
+  };
+  const [albumCat, setAlbumCat] = useState("all");
+  const [outfitCat, setOutfitCat] = useState("all");
+  const [outfitOnlyUnlocked, setOutfitOnlyUnlocked] = useState(false);
+  const [cookOpen, setCookOpen] = useState(false);
+  const [shopOpen, setShopOpen] = useState(false);
+  const [tarotOpen, setTarotOpen] = useState(false);
+  const [slotOpen, setSlotOpen] = useState(false);
+  const [scratchOpen, setScratchOpen] = useState(false);
+  const [toast, setToast] = useState("");
+  const [groupData, setGroupData] = useState<Room["groupChat"]>(null);
+  const [drawOpen, setDrawOpen] = useState(false);
+  const [drawResult, setDrawResult] = useState<Room["cardResult"]>(null);
+  const [dreamData, setDreamData] = useState<Room["dream"]>(null);
+  const [battleData, setBattleData] = useState<Room["battleResult"]>(null);
+  const animTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const weatherTriedAt = useRef(0);
+  const lastEventId = useRef<string | null>(null);
+
+  const room = useQuery({
+    queryKey: ["room"],
+    queryFn: () => api.getRoom({}),
+    // Periodic refresh: stats drift, weather staleness, and a chance for
+    // a random event to appear while the room is open.
+    refetchInterval: 90_000,
+  });
+  const data = room.data;
+  const condition = conditionOf(data?.weather?.desc);
+
+  // Countdown ticker for cooldown buttons.
+  useEffect(() => {
+    const t = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+
+  // Shop shelf refreshes every 300 minutes; when the boundary passes while
+  // the room is open, refetch once so the new stock shows right away.
+  const shopRefreshTried = useRef<string | null>(null);
+  useEffect(() => {
+    const next = data?.shop.nextRefreshAt;
+    if (!next || shopRefreshTried.current === next) return;
+    if (nowMs >= new Date(next).getTime()) {
+      shopRefreshTried.current = next;
+      void room.refetch();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nowMs, data?.shop.nextRefreshAt]);
+
+  const refresh = useMutation({
+    mutationFn: (force: boolean) => api.refreshRoom({ force }),
+    onSuccess: (next) => queryClient.setQueryData(["room"], next),
+    onError: () => setNotice("天氣暫時抓不到，先用上次的紀錄喔。"),
+  });
+
+  // Weather is cached ~3h: the room renders the cached reading
+  // immediately and refreshes in the background only when stale
+  // (retry at most every 15 minutes if a fetch fails). No waiting
+  // on a weather read when entering the room.
+  useEffect(() => {
+    if (
+      data?.weatherStale &&
+      !refresh.isPending &&
+      Date.now() - weatherTriedAt.current > 15 * 60 * 1000
+    ) {
+      weatherTriedAt.current = Date.now();
+      refresh.mutate(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data?.weatherStale, data?.weather?.at, nowMs]);
+
+  // Daily settlements on first entry (signin coins, ability
+  // weakening, affection decay) share one toast so none overwrites
+  // another.
+  useEffect(() => {
+    const parts: string[] = [];
+    if (data && data.signinReward > 0) {
+      pendingSigninVoiceRef.current = true;
+      parts.push(`每日簽到 +${data.signinReward} 金幣（連續 ${data.signinStreak} 天）`);
+    }
+    const d = data?.statDecay;
+    if (d) {
+      parts.push(`今日能力削弱：樂團 -${d.band}（-${d.bandPct}%）、唱功 -${d.vocal}（-${d.vocalPct}%）、吉他 -${d.guitar}（-${d.guitarPct}%）（陪練／演唱會／商店道具可以補回來）`);
+    }
+    if (data?.affectionDecay) parts.push(affectionDecayText(data.affectionDecay));
+    if (parts.length) {
+      setToast(parts.join("　"));
+      const t = setTimeout(() => setToast(""), parts.length > 1 ? 8000 : 6000);
+      return () => clearTimeout(t);
+    }
+  }, [data?.statDecay, data?.affectionDecay, data?.signinReward, data?.signinStreak]);
+
+  // Open the event card when a new event appears (entry / timer / action).
+  useEffect(() => {
+    const id = data?.event?.id ?? null;
+    if (id && id !== lastEventId.current) {
+      lastEventId.current = id;
+      setEventOpen(true);
+    }
+    if (!id) {
+      lastEventId.current = null;
+      setEventOpen(false);
+    }
+  }, [data?.event?.id]);
+
+  const showDeltas = (prev: Room | undefined, next: Room) => {
+    if (!prev) return;
+    setDeltas(
+      [
+        { label: "精神", value: next.energy - prev.energy },
+        { label: "心情", value: next.mood - prev.mood },
+        { label: "肚子", value: next.hunger - prev.hunger },
+        { label: "樂團", value: next.stats.band - prev.stats.band },
+        { label: "唱功", value: next.stats.vocal - prev.stats.vocal },
+        { label: "吉他", value: next.stats.guitar - prev.stats.guitar },
+      ].filter((d) => d.value !== 0),
+    );
+  };
+
+  const playAnim = (
+    nextAnim: "jump" | "sway" | "sleep",
+    kind: Kind | "event",
+    ms = 2600,
+  ) => {
+    setAnim(nextAnim);
+    setFloatKind(kind);
+    if (animTimer.current) clearTimeout(animTimer.current);
+    animTimer.current = setTimeout(() => {
+      setAnim("idle");
+      setDeltas([]);
+      setFloatKind(null);
+    }, ms);
+  };
+
+  const interact = useMutation({
+    mutationFn: (args: { kind: Kind; friend?: Friend; recipeId?: string }) => api.interact(args),
+    onSuccess: (next, args) => {
+      const prev = queryClient.getQueryData<Room>(["room"]);
+      showDeltas(prev, next);
+      queryClient.setQueryData(["room"], next);
+      setNotice(""); handleExtras(next);
+      if (next.visitResult) speak(next.visitResult.replyVoiceKey);
+      else if (args.kind === "walk" && next.event) speak(next.event.voiceKey, next.event.category);
+      else speak(next.voiceKey);
+      setPresentFriend(args.kind === "visit" ? (args.friend ?? null) : null);
+      if (args.kind === "walk" && next.event) {
+        // Coastal walk: the drawn 海線散步 event card carries the
+        // scenery illustration, impressions and choices.
+        setEventOpen(true);
+      } else if (next.visitResult) {
+        setCardResult({ type: "visit", ...next.visitResult });
+      }
+      playAnim(
+        args.kind === "guitar"
+          ? "sway"
+          : args.kind === "rest"
+            ? "sleep"
+            : "jump",
+        args.kind,
+        args.kind === "rest" ? 6000 : 2600,
+      );
+    },
+    onError: (error) =>
+      setNotice(
+        error instanceof Error && error.message
+          ? error.message
+          : "哎呀，剛剛沒傳成功，再點一次試試看？",
+      ),
+  });
+
+  const triggerEvent = useMutation({
+    mutationFn: () => api.spinGacha({}),
+    onSuccess: (next) => {
+      queryClient.setQueryData(["room"], next);
+      setNotice(""); handleExtras(next);
+      if (next.event) speak(next.event.voiceKey, next.event.category);
+      setEventOpen(true);
+    },
+    onError: (error) => setNotice(error instanceof Error && error.message ? error.message : "轉蛋機卡住了，再點一次試試看？"),
+  });
+
+  const battle = useMutation({
+    mutationFn: () => api.battle({}),
+    onSuccess: (next) => {
+      queryClient.setQueryData(["room"], next);
+      setNotice(""); handleExtras(next);
+      if (next.battleResult) setBattleData(next.battleResult);
+    },
+    onError: (error) => setNotice(error instanceof Error && error.message ? error.message : "對戰舞台還沒準備好，再點一次試試看？"),
+  });
+
+  const tarot = useMutation({
+    mutationFn: () => api.drawTarot({}),
+    onSuccess: (next) => {
+      queryClient.setQueryData(["room"], next);
+      setNotice("");
+      if (next.tarotFresh) speak("tarot_generic");
+    },
+    onError: (error) => setNotice(error instanceof Error && error.message ? error.message : "水晶球霧霧的，再點一次試試看？"),
+  });
+
+  const chooseEvent = useMutation({
+    mutationFn: (choice: 0 | 1) => api.chooseEvent({ choice }),
+    onSuccess: (next, choice) => {
+      const prev = queryClient.getQueryData<Room>(["room"]);
+      const eventId = prev?.event?.id;
+      showDeltas(prev, next);
+      queryClient.setQueryData(["room"], next);
+      setNotice(""); handleExtras(next);
+      speak(next.voiceKey);
+      setEventOpen(false);
+      playAnim(
+        eventId === "sleepy" && choice === 0
+          ? "sleep"
+          : eventId === "guitar_inspiration" || eventId === "livestream_prep"
+            ? "sway"
+            : "jump",
+        "event",
+        eventId === "sleepy" && choice === 0 ? 6000 : 2600,
+      );
+    },
+    onError: (error) =>
+      setNotice(
+        error instanceof Error && error.message
+          ? error.message
+          : "哎呀，剛剛沒傳成功，再點一次試試看？",
+      ),
+  });
+
+  const handleExtras = (next: Room) => {
+    const notes: string[] = [];
+    if (next.signinReward > 0) notes.push(`每日簽到 +${next.signinReward} 金幣（連續 ${next.signinStreak} 天）`);
+    if (next.coinGain > 0) notes.push(`+${next.coinGain} 金幣`);
+    const g = next.growth;
+    const gains = [
+      g.band > 0 ? `樂團 +${g.band}` : "",
+      g.vocal > 0 ? `唱功 +${g.vocal}` : "",
+      g.guitar > 0 ? `吉他 +${g.guitar}` : "",
+    ].filter(Boolean);
+    if (gains.length) notes.push(`♪ ${gains.join("、")}`);
+    if (next.shopResult) notes.push(`使用「${next.shopResult.name}」：${next.shopResult.text}`);
+    const d = next.statDecay;
+    if (d) notes.push(`今日能力削弱：樂團 -${d.band}（-${d.bandPct}%）、唱功 -${d.vocal}（-${d.vocalPct}%）、吉他 -${d.guitar}（-${d.guitarPct}%）`);
+    if (next.affectionDecay) notes.push(affectionDecayText(next.affectionDecay));
+    for (const a of next.newAchievements) notes.push(`成就達成：${a}！`);
+    if (notes.length) { setToast(notes.join("　")); setTimeout(() => setToast(""), 5000); }
+    if (next.dream) setDreamData(next.dream);
+  };
+  const feature = useMutation({
+    mutationFn: async (arg: (() => Promise<Room>) | { fn: () => Promise<Room>; openEvent?: boolean }) =>
+      typeof arg === "function" ? arg() : arg.fn(),
+    onSuccess: (next, arg) => {
+      const prevRoom = queryClient.getQueryData<Room>(["room"]);
+      showDeltas(prevRoom, next);
+      queryClient.setQueryData(["room"], next);
+      setNotice(""); handleExtras(next);
+      if (next.event && typeof arg !== "function" && arg.openEvent) {
+        speak(next.event.voiceKey, next.event.category);
+      } else if (next.voiceKey && next.voiceKey !== prevRoom?.voiceKey) {
+        speak(next.voiceKey);
+      }
+      if (next.groupChat) setGroupData(next.groupChat);
+      if (next.event && typeof arg !== "function" && arg.openEvent) setEventOpen(true);
+    },
+    onError: (error) => setNotice(error instanceof Error && error.message ? error.message : "哎呀，剛剛沒傳成功，再試一次？"),
+  });
+
+  // 抽卡 (2026-12-13): 10 diamonds a draw; the result drives the
+  // flip reveal in DrawCardDialog. Errors (not enough diamonds)
+  // surface in the room notice like other features.
+  const drawCard = useMutation({
+    mutationFn: () => api.drawCard({}),
+    onSuccess: (next) => {
+      const prevRoom = queryClient.getQueryData<Room>(["room"]);
+      showDeltas(prevRoom, next);
+      queryClient.setQueryData(["room"], next);
+      setNotice(""); handleExtras(next);
+      setDrawResult(next.cardResult);
+      if (next.voiceKey && next.voiceKey !== prevRoom?.voiceKey) {
+        speak(next.voiceKey);
+      }
+    },
+    onError: (error) => setNotice(error instanceof Error && error.message ? error.message : "抽卡機卡住了，再點一次試試看？"),
+  });
+
+  const busy = interact.isPending || triggerEvent.isPending || chooseEvent.isPending || feature.isPending || battle.isPending || tarot.isPending || drawCard.isPending;
+
+  // Auto outfit hourly change: checked on entry, on each room
+  // refetch, and once a minute while the room stays open. Only
+  // outfits flagged `unlocked` are candidates (never locked ones),
+  // excluding the one already worn. The stamp is written before the
+  // request so a failure waits for the next hour instead of looping.
+  const autoOutfitMinute = Math.floor(nowMs / 60_000);
+  useEffect(() => {
+    if (!autoOutfitOn || !data || busy || battleData) return;
+    let last = 0;
+    try {
+      last = Number(localStorage.getItem("kita-auto-outfit-at") ?? 0) || 0;
+    } catch {
+      last = 0;
+    }
+    if (last === 0) {
+      // Enabled in a previous session but no stamp survived: start
+      // the clock now rather than changing immediately.
+      stampAutoOutfit();
+      return;
+    }
+    if (Date.now() - last < 60 * 60 * 1000) return;
+    const candidates = data.outfits.filter((o) => o.unlocked && o.id !== data.outfit);
+    if (candidates.length === 0) {
+      // Only one unlocked outfit (the one worn): nothing to change
+      // into; re-check next hour in case more unlock meanwhile.
+      stampAutoOutfit();
+      return;
+    }
+    const pick = candidates[Math.floor(Math.random() * candidates.length)];
+    if (!pick) return;
+    stampAutoOutfit();
+    feature.mutate(() => api.setOutfit({ outfitId: pick.id }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoOutfitOn, autoOutfitMinute, data?.outfit, busy, battleData]);
+
+  const cooldownRemaining = (kind: CooldownKind): number => {
+    const until = data?.cooldowns[kind];
+    if (!until) return 0;
+    // All room cooldowns are 1 hour (2026-12-12); cap the display so
+    // a stale longer cooldown from before the change reads ≤60 分.
+    const maxMs = 3_600_000;
+    return Math.min(
+      maxMs,
+      Math.max(0, new Date(until).getTime() - nowMs),
+    );
+  };
+  const visitCooling = cooldownRemaining("visit");
+
+  return (
+    <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
+      <main className="mx-auto w-full max-w-md px-3 pb-safe-offset-4 pt-3 sm:max-w-2xl">
+        {/* Header: title, weather, status bars (season/time-of-day and
+            weather update-time text removed 2026-12-13; the window
+            visuals still follow season, phase and weather) */}
+        <section className="rounded-[28px] bg-[var(--surface)] p-4 shadow-[0_10px_30px_rgba(180,90,60,0.14)]">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <h1 className="flex items-center gap-1.5 text-xl font-black tracking-wide">
+              <Sparkles size={22} className="text-[#e8a33d]" aria-hidden />
+              喜多郁代的房間
+            </h1>
+            <span className="rounded-full bg-[#f0f0f0] px-3 py-1 text-sm font-bold text-[#5f5f5f] dark:bg-[#3d3d3d] dark:text-[#e8e8e8]">
+              {data?.weatherPlace ?? "臺中市"}{" "}
+              {data?.weather
+                ? `${Math.round(data.weather.temp)}° ${data.weather.desc}${refresh.isPending ? "・背景更新中" : ""}`
+                : refresh.isPending
+                  ? "天氣確認中…"
+                  : "天氣暫時抓不到"}
+            </span>
+            {data && (
+              <span className="flex items-center gap-1 rounded-full bg-[#fff0c9] px-3 py-1 text-sm font-black tabular-nums text-[#9a6a12] dark:bg-[#57451c] dark:text-[#ffd98a]">
+                <Coins size={15} aria-hidden /> {data.coins} 金幣
+                <span className="text-xs font-bold opacity-80">今日 +{data.coinsToday}</span>
+              </span>
+            )}
+            {data && (
+              <span className="flex items-center gap-1 rounded-full bg-[#e3f2fb] px-3 py-1 text-sm font-black tabular-nums text-[#1d5f8c] dark:bg-[#1d3a52] dark:text-[#bfe6ff]">
+                <Gem size={15} aria-hidden /> {data.diamonds} 鑽石
+              </span>
+            )}
+          </div>
+
+          {room.isPending && (
+            <p className="py-6 text-center text-sm font-bold text-[var(--dim)]">
+              正在打開房門……
+            </p>
+          )}
+          {room.isError && (
+            <div className="py-4 text-center">
+              <p className="text-sm font-bold">房門好像卡住了，再試一次好嗎？</p>
+              <button
+                type="button"
+                onClick={() => room.refetch()}
+                className="mt-2 rounded-full bg-[var(--accent)] px-5 py-2 text-sm font-bold text-white"
+              >
+                重新打開房間
+              </button>
+            </div>
+          )}
+
+          {data && (
+            <>
+              <div className="mt-3 flex items-center gap-2">
+                <span className="shrink-0 rounded-full bg-[#fff0c9] px-3 py-1.5 text-sm font-black text-[#9a6a12] dark:bg-[#57451c] dark:text-[#ffd98a]">
+                  {moodLabel(data)}
+                </span>
+                <span className="text-xs font-bold text-[var(--dim)]">
+                  結束樂團 · 主唱喜多郁代
+                </span>
+              </div>
+
+              {/* Band rank (left, no next-rank subtitle) + reputation
+                  centered in 萬 + fans on the right, also in 萬
+                  (2026-12-13). The 1fr/auto/1fr grid keeps 聲望 at
+                  the bar's true center. */}
+              <div className="mt-2 grid grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-3xl bg-gradient-to-r from-[#3a1630] to-[#6d214f] px-3.5 py-2.5 text-white shadow-md">
+                <span className="flex min-w-0 items-center gap-2.5">
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/15" aria-hidden>
+                    <Crown size={24} className="text-[#ffd98a]" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block whitespace-nowrap text-[11px] font-black tracking-wide text-[#ffb9cc]">
+                      樂團等級
+                    </span>
+                    <span className="block whitespace-nowrap text-2xl font-black leading-none">
+                      {data.rank.label}
+                    </span>
+                  </span>
+                </span>
+                <span className="text-center">
+                  <span className="flex items-center justify-center gap-1 text-[11px] font-black tracking-wide text-[#ffb9cc]">
+                    <Star size={12} className="fill-[#ffd98a] text-[#ffd98a]" aria-hidden /> 聲望
+                  </span>
+                  <span className="block whitespace-nowrap text-xl font-black leading-tight tabular-nums">
+                    {formatWan(data.rank.reputation, "萬")}
+                  </span>
+                </span>
+                <span className="justify-self-end text-right">
+                  <span className="flex items-center justify-end gap-1 text-[11px] font-black tracking-wide text-[#ffb9cc]">
+                    <Users size={12} className="text-[#ffd98a]" aria-hidden /> 粉絲數
+                  </span>
+                  <span className="block whitespace-nowrap text-xl font-black leading-tight tabular-nums">
+                    {formatWan(data.fans, "萬")}
+                  </span>
+                </span>
+              </div>
+              {/* Subtitle under the purple rank bar (2026-12-13):
+                  the next rank's exp/rep requirements with current
+                  progress; at the top rank it falls back to the hint.
+                  Fans show in the bar only — not a rank gate. */}
+              <p className="mt-1.5 text-xs font-bold leading-relaxed tabular-nums text-[var(--dim)]">
+                {data.rank.nextLabel && data.rank.nextExp !== null && data.rank.nextRep !== null
+                  ? `升級 ${data.rank.nextLabel} 需求：經驗 ${data.rank.exp.toLocaleString("zh-TW")} / ${data.rank.nextExp.toLocaleString("zh-TW")} ・ 聲望 ${data.rank.reputation.toLocaleString("zh-TW")} / ${data.rank.nextRep.toLocaleString("zh-TW")}`
+                  : data.rank.hint}
+              </p>
+
+              {/* Numeric stats: condition + abilities (cap 9,999) */}
+              <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-6">
+                <StatChip icon={<BatteryCharging size={15} />} label="精神" value={data.energy} color="#f59e0b" />
+                <StatChip icon={<Heart size={15} />} label="心情" value={data.mood} color="#ec4899" />
+                <StatChip icon={<CakeSlice size={15} />} label="肚子" value={data.hunger} color="#22a06b" />
+                <StatChip icon={<Users size={15} />} label="樂團" value={data.stats.band} cap={data.stats.cap} color="#7c6bb0" />
+                <StatChip icon={<Mic size={15} />} label="唱功" value={data.stats.vocal} cap={data.stats.cap} color="#e5484d" />
+                <StatChip icon={<Guitar size={15} />} label="吉他" value={data.stats.guitar} cap={data.stats.cap} color="#2e7d8c" />
+              </div>
+
+              <div className="mt-3 grid grid-cols-[1.15fr_1fr_1fr_0.85fr] items-center gap-1.5">
+                <button
+                  type="button"
+                  aria-expanded={expanded}
+                  onClick={() => setExpanded((v) => !v)}
+                  className="flex items-center justify-center gap-1 whitespace-nowrap rounded-full bg-black/5 px-2 py-1.5 text-sm font-bold dark:bg-white/10"
+                >
+                  {expanded ? "收起資訊" : "展開資訊"}
+                  <ChevronDown
+                    size={16}
+                    className={`transition-transform ${expanded ? "rotate-180" : ""}`}
+                    aria-hidden
+                  />
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={voiceOn}
+                  aria-label={voiceOn ? "關閉喜多語音" : "開啟喜多語音"}
+                  onClick={toggleVoice}
+                  className={`flex items-center gap-1 rounded-full px-3 py-1.5 text-sm font-black shadow-sm transition-transform active:scale-95 ${
+                    voiceOn
+                      ? "bg-[#f06a8a] text-white"
+                      : "bg-black/[0.06] text-[var(--dim)] dark:bg-white/10"
+                  }`}
+                >
+                  {voiceOn ? <Volume2 size={15} aria-hidden /> : <VolumeX size={15} aria-hidden />}
+                  語音{voiceOn ? "開" : "關"}
+                </button>
+                <button
+                  type="button"
+                  aria-label="玩家與存檔設定"
+                  onClick={() => {
+                    setExpanded(true);
+                    setTimeout(() => {
+                      document
+                        .getElementById("public-panel")
+                        ?.scrollIntoView({ behavior: "smooth", block: "center" });
+                    }, 80);
+                  }}
+                  className="flex items-center justify-center gap-1 whitespace-nowrap rounded-full bg-black/[0.06] px-2 py-1.5 text-sm font-black text-[var(--dim)] shadow-sm transition-transform active:scale-95 dark:bg-white/10"
+                >
+                  <Save size={15} aria-hidden />
+                  存檔
+                </button>
+              </div>
+
+              {expanded && (
+                <div className="mt-3 space-y-3 text-sm">
+                  <PublicPanel />
+                  <div className="grid grid-cols-5 gap-2 text-center sm:grid-cols-10">
+                    {(
+                      [
+                        ["餵食", data.counts.feed],
+                        ["陪練", data.counts.guitar],
+                        ["休息", data.counts.rest],
+                        ["聊天", data.counts.chat],
+                        ["散步", data.counts.walk],
+                        ["團員串門", data.counts.visit],
+                        ["隨機事件", data.counts.event],
+                        ["對戰", data.counts.battle],
+                        ["對戰勝利", data.counts.battleWins],
+                        ["塔羅占卜", data.counts.tarot],
+                        ["抽卡", data.counts.cardDraws],
+                        ["卡片收藏", data.cards.collectedCount],
+                        ["老虎機", data.casino.slot.plays],
+                        ["刮刮樂", data.casino.scratch.plays],
+                        ["刮刮樂大獎", data.casino.scratch.jackpots],
+                      ] as const
+                    ).map(([label, n]) => (
+                      <div
+                        key={label}
+                        className="rounded-2xl bg-black/[0.04] px-1 py-2 dark:bg-white/[0.07]"
+                      >
+                        <div className="text-lg font-black tabular-nums">{n}</div>
+                        <div className="text-xs font-bold text-[var(--dim)]">
+                          {label}次數
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="font-medium leading-relaxed text-[var(--dim)]">
+                    語音：喜多會用日文可愛語音說話，畫面上的繁體中文就是字幕。進房問候、簽到、餵食／料理、陪練、休息、聊天、團員來訪時喜多的回應、對戰勝敗都是逐句配音；轉蛋與散步的事件卡依分類播放代表語音（四人演唱會特別事件逐句配音），換裝／商店／抽卡／塔羅各有一句代表台詞。所有聲音（語音、對戰與抽卡的音樂音效）統一由展開資訊旁的「語音」大開關控制，預設開啟、設定會保存；點一下房間場景會播問候（或簽到）台詞。團員來訪時只有喜多的回應有語音，團員的台詞以文字呈現。
+                  </p>
+                  <p className="font-medium leading-relaxed text-[var(--dim)]">
+                    餵食／陪練／休息／聊天／散步冷卻統一每1小時（散步改走臺中海線（大甲/大安/外埔/清水/沙鹿/梧棲/龍井/大肚共56個景點111個事件，團員隨機同行，有選項、收圖鑑留回憶），休息精神隨機+50~90（報告顯示實際回復數字）；精神隨時間消耗已放慢為原來的一半，心情與肚子消耗已加快為原來的四倍；精神降到10以下後，精神的持續消耗改由心情與肚子各分攤一半；精神/心情/肚子任兩項低於10、或任一項歸零時，會觸發強制事件「喜多的大爆發：怒吃大喝之夜」——喜多生氣跑去大吃大喝、扣100金幣（金幣不足扣到0為止），吃飽後三項數值回復至安全值）、團員來訪也每1小時；樂團對戰改為每20分鐘累積1次、可累積（離線也累積、無上限），按鈕只顯示可用次數、不顯示冷卻。演唱會事件會提升樂團／唱功，陪練提升吉他（上限9,999；增幅會隨目前數值比例放大，數值越高一次增加越多）；每天首次進房結算一次：樂團／唱功／吉他三項能力各隨機削弱1%～5%（三項各自抽比例、顯示結算提示，不低於初始保底值，數值越高扣的點數越多），靠陪練、演唱會與商店道具維持；四人好感度也每天首次進房各隨機衰減1～3級（不低於LV1、顯示結算提示，已解鎖的換裝保留不會被鎖回去），靠互動、事件與群聊補回來。對戰對手等級在我方等級-30%～+150%內出現（至少上下各1階，範圍內都遇得到），並依勝率調整匹配：以55%勝率為基準，總勝率與近10場勝率偏離基準越高、對手在範圍內越偏強，低於基準則偏弱（偏離越大偏向越明顯），按鈕下方會顯示勝率、55%基準與匹配說明；勝負由確定性多要素戰力評估決定、不擲骰：等級權重、樂團/唱功/吉他能力、三圍均衡、聲望與粉絲、好感羈絆、精神/心情/肚子與團員到場、換裝造型、圖鑑與成就、近期事件氣勢、對戰戰績、舞台經驗、簽到與每日任務累積、塔羅運勢、曲風相性共14項加權（能力超過999的部分以對數壓縮換算戰力，高等級對手三圍也會成長到數千），對手也有對應的聲望/粉絲/狀態/默契等細項，結果會顯示逐項評估明細與優勢劣勢摘要；贏了增加聲望、對戰經驗與粉絲數，粉絲增量依對手等級等比例放大（對手每高一階約多33%、越級挑戰再加成，輸了粉絲不減少），經驗與聲望兩者達標就升級、粉絲數不列入升級門檻（樂團等級紫色列下方副標顯示升級下一級的經驗／聲望需求與目前進度，聲望與右邊粉絲數在列內都以萬為單位）（E-到SSS+，越後面越困難；升級經驗與聲望門檻已全面提高10倍，但對戰勝利獎勵與落敗扣聲望金額都不增加，改版前既有等級保留不降），並額外獲得10金幣、連勝每多1場金幣再多10%（1連勝10、2連勝11、3連勝12枚依此類推，結果與按鈕下方顯示連勝與加成）；對手共50個原創樂團（不同團名、曲風、標誌、配色與口號）；演出先打五場對位對決——主唱對決（喜多）、吉他手對決（小孤獨）、貝斯手對決（涼）、鼓手對決（虹夏）、支持者對決，對手成員是佩戴樂團標誌的黑人影剪影，每個樂團各位置強弱固定不同，五場分數由對應能力、團員好感、當日狀態、粉絲數與總戰力差距推導（單場可輸、不改變勝負），接著三首歌熱度決勝，整段約7.5秒可跳過，結果附五場對決戰績；對戰演出有合成的背景音樂與音效（原創搖滾循環＋五場對決各有專屬樂器音效、勝利金幣聲），由頂部語音大開關統一控制；輸了連勝重置為0且不扣金幣、改依目前樂團等級的聲望門檻隨機比例扣聲望（比例隨等級遞減、金額隨等級增加，結果顯示扣減比例與數字，不扣成負數，跌破門檻時等級會下降、但不低於改版前既有等級），對戰後常會接著出現對戰勝利／敗北事件。對戰勝利另外隨機獲得1~5顆鑽石，轉蛋右邊的「抽卡」10顆鑽石抽一次收藏卡片：孤獨搖滾7位角色（喜多郁代、後藤一里、伊地知虹夏、山田涼、伊地知星歌、廣井菊里、後藤二里）各15張共105張，R每角色1種卡面、SR2種、SSR3種、UR4種、LR5種，越稀有卡面與卡框越華麗，機率R70%、SR25%、SSR4%、UR0.9%、LR0.1%；抽到重複卡另外獲得保底碎片（基礎R1個、SR2個、SSR10個、UR25個、LR100個；同一張卡持有滿100張後重複碎片以200%結算、滿200張300%，每多100張再+100%，例如R卡持有100張時重複+2個、200張時+3個），集滿1000個下次抽卡必出UR或LR並扣除1000個；卡片純收藏沒有能力效果，在「卡片」分頁觀看（可依角色/稀有度篩選、未收集剪影、點開大圖）。轉蛋10金幣一次，事件共1422個：劇情日常252、台灣旅遊260（含原散步10個景點移入轉蛋的散步回憶）、日本旅遊250、溫泉67、演唱會81（含低機率四人演唱會特別事件）、對戰100、世界旅遊152（38處世界景點各4篇：初訪／再訪／黃昏／美食）、巡迴演唱會152（38座巡迴城市各4場：開場曲／新歌首演／安可／壓軸，巡迴場次也會提升樂團／唱功與聲望）、各國節日54（18個節日各3篇：台灣端午龍舟與河岸烤肉、中秋烤肉賞月、春節年貨大街、元宵燈會、大甲媽祖遶境、日本櫻花祭／夏日祭典／札幌雪祭、泰國潑水節、印度排燈節、巴西嘉年華、西班牙番茄節、墨西哥亡靈節、德國慕尼黑啤酒節、越南春節花市、美國獨立日、荷蘭鬱金香節、韓國燃燈會）、特殊活動54（18種活動各3篇：泰國曼谷電音節、高雄大港開唱、富士搖滾、英國草地音樂祭、首爾K-POP音樂祭、台東熱氣球嘉年華、澎湖海上花火、加拿大冰雪節、雪梨燈光節、福隆沙雕、峇里島風箏節、紐約馬拉松應援、黃金海岸衝浪、瑞士滑雪、蒂卡波觀星、印度侯麗節、巴黎時裝週、德島阿波舞，音樂祭活動也會提升樂團／唱功與聲望）；圖鑑另有海線散步111個，只由散步抽取，總計1533個。世界旅遊、巡迴演唱會、各國節日與特殊活動完成後也會留下回憶，收進圖鑑右邊的「回憶」。每日簽到首次進房 +50 金幣，連續簽到有額外獎勵。商店每300分鐘上架8種一次性道具（共50種，其中20種是吉他道具，價格與吉他增幅依道具敘述由便宜小幅到昂貴大幅；原價18～180金幣、現價每日浮動漲跌33%以內且不設金額上下限，介面顯示原價／現價／漲跌，貨架每300分鐘換一次、介面顯示下次更新倒數），買了立刻使用，小幅提升能力（增幅隨目前數值比例放大、貨架顯示實際增加量，上限9,999）、經驗或聲望。商店右邊的「塔羅」每天可占卜一次今日運勢：完整78張牌（22張大阿爾克那＋權杖/聖杯/寶劍/錢幣各14張）洗牌抽過去/現在/未來三張牌陣，含正位/逆位，喜多會逐張講解並給出整體、工作/學業、感情、人際、健康與幸運小物的綜合解讀，結果保存、附歷史紀錄（僅供娛樂參考）。所有冷卻倒數都以剩餘分鐘顯示。轉蛋下方有「老虎機」與「刮刮樂」（純娛樂金幣）：老虎機3轉輪5條賠付線、圖案是四人＋吉他貝斯鼓棒麥克風星星、777與淡紫音符空白格（不賠付），吉他3把進免費旋轉（獎金×2），總勝率約14.8%、還原率約94.5%（2026-12-13 總勝率先加倍到約7.4%再加倍到約14.8%，獎金賠率不變，新增命中主要來自鼓棒/星星小役兩連，還原率不破100%無法刷錢）；刮刮樂每張10金幣，五種票面主題（結束樂團/演唱會之夜/海線夕陽/奇幻冒險/溫泉旅行），一張票四個遊戲區同在一層塗層下（對號碼、圖案3×3連線、找3個主題圖案、金幣獎勵區，再乘倍數區×1/×2/×5/×10），用手指或滑鼠刮開塗層、刮過一半自動結算，也可一鍵刮開，獎金10/20/40/100/200/500/1,000/頭獎2,000金幣，中獎率約42.4%（頭獎約1/2,500）、還原率約93%（2026-12-13 中獎率再加倍，獎金金額不變，新增中獎主要在10/20金幣小獎），買好還沒刮的票會保存、離開再回來繼續刮，中大獎有四人點陣小人跳舞。兩台機器都與房間金幣連動，中獎加喜多的心情與精神；老虎機未中獎、刮刮樂沒中時，一次心情隨機扣1～10（結果會顯示數字），金幣輸光也沒關係、不會負債。
+                  </p>
+                  <div className="flex items-center justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => refresh.mutate(true)}
+                      disabled={refresh.isPending}
+                      className="flex items-center gap-1 rounded-full bg-[#e3eef7] px-3 py-1.5 font-bold text-[#33658a] disabled:opacity-50 dark:bg-[#2c4256] dark:text-[#bcd8ee]"
+                    >
+                      <RefreshCw
+                        size={14}
+                        className={refresh.isPending ? "animate-spin" : ""}
+                        aria-hidden
+                      />
+                      更新天氣
+                    </button>
+                  </div>
+                  {data.log.length > 0 && (
+                    <ul className="space-y-1">
+                      {data.log.slice(0, 6).map((entry, i) => (
+                        <li
+                          key={`${entry.created_at}-${i}`}
+                          className="flex justify-between gap-2 font-medium"
+                        >
+                          <span>{entry.line}</span>
+                          <span className="shrink-0 tabular-nums text-[var(--dim)]">
+                            {new Date(entry.created_at).toLocaleString("zh-TW", {
+                              month: "numeric",
+                              day: "numeric",
+                              hour: "2-digit",
+                              minute: "2-digit",
+                              timeZone: "Asia/Taipei",
+                            })}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
+            </>
+          )}
+        </section>
+
+        {/* Room scene */}
+        <section
+          aria-label={`喜多郁代的房間場景，${data?.weatherPlace ?? "臺中市"}${data?.weather?.desc ?? "天氣確認中"}`}
+          className="relative mt-3 aspect-[4/5] overflow-hidden rounded-[28px] shadow-[0_14px_36px_rgba(180,90,60,0.2)] sm:aspect-[16/11]"
+          onClick={(e) => {
+            // First tap on the scene itself (not a button) plays the
+            // greeting — or the sign-in line when today just signed
+            // in — since entry alone cannot autoplay audio.
+            if (greetedRef.current || !voiceOn || !data) return;
+            if ((e.target as HTMLElement).closest("button")) return;
+            if (pendingSigninVoiceRef.current) {
+              pendingSigninVoiceRef.current = false;
+              speak("signin");
+            } else {
+              speak(data.voiceKey);
+            }
+          }}
+        >
+          <img
+            src={roomImg}
+            alt="寫實風少女樂手房間：高樓層落地窗俯瞰臺中市景，電吉他、唱片架與粉色床鋪"
+            className="absolute inset-0 h-full w-full object-cover object-[50%_54%] sm:object-[50%_84%]"
+            style={{ filter: phase.dim }}
+          />
+          {/* Window weather follows Taichung's real weather + time of day */}
+          <WeatherLayer condition={condition} hour={hour} />
+          <div
+            className="pointer-events-none absolute inset-0 z-[2]"
+            style={{ background: phase.tint }}
+            aria-hidden
+          />
+          {/* Season particles */}
+          <div className="pointer-events-none absolute inset-0 z-[3] overflow-hidden" aria-hidden>
+            {[8, 22, 38, 55, 70, 84, 94].map((left, i) => (
+              <span
+                key={left}
+                className="season-particle absolute top-0 block h-2.5 w-2.5"
+                style={{
+                  left: `${left}%`,
+                  background: season.particle,
+                  borderRadius: season.shape,
+                  animationDuration: `${7 + i * 1.7}s`,
+                  animationDelay: `${i * 1.3}s`,
+                }}
+              />
+            ))}
+          </div>
+
+          {/* Speech bubble + friend chips (2026-12-13): the bubble
+              spans the full width at the top (long lines wrap into
+              fewer rows, capped height scrolls) and the friend
+              chips sit in a row directly beneath it inside the same
+              flow container, so a long dialogue can never cover
+              the 小孤獨/虹夏/涼 buttons again. */}
+          <div className="pointer-events-none absolute inset-x-3 top-3 z-20 flex flex-col items-start gap-2">
+          {data && (
+            <div
+              key={data.dialogue}
+              className="bubble-in pointer-events-auto max-h-56 w-full overflow-y-auto rounded-3xl bg-white/92 px-4 py-3 shadow-lg backdrop-blur-sm sm:max-h-44"
+              role="status"
+            >
+              <p className="text-xs font-black tracking-wide text-[#c2436b]">
+                {data.speaker} 說：
+              </p>
+              <p className="mt-0.5 whitespace-pre-line text-[15px] font-bold leading-snug text-[#5b3a2e]">
+                {data.dialogue}
+              </p>
+            </div>
+          )}
+
+          {/* Friend chips: row under the bubble, always reachable */}
+          <div className="pointer-events-auto flex flex-wrap items-center gap-2">
+            {FRIENDS.map((friend) => {
+              const isVisitor = data?.visitor === friend.name;
+              return (
+                <button
+                  key={friend.name}
+                  type="button"
+                  disabled={busy || !data || visitCooling > 0}
+                  aria-label={`邀請${friend.name}來串門子`}
+                  onClick={() =>
+                    interact.mutate({ kind: "visit", friend: friend.name })
+                  }
+                  className="flex items-center gap-1.5 rounded-full bg-white/92 py-1.5 pl-1.5 pr-3 text-sm font-black text-[#5b3a2e] shadow-md backdrop-blur-sm transition-transform active:scale-95 disabled:opacity-50"
+                >
+                  <span
+                    className="flex h-6 w-6 items-center justify-center rounded-full text-xs font-black text-white"
+                    style={{ background: friend.color }}
+                    aria-hidden
+                  >
+                    {friend.short.slice(0, 1)}
+                  </span>
+                  {friend.short}
+                  {isVisitor && (
+                    <span className="rounded-full bg-[#f06a8a] px-1.5 py-0.5 text-[10px] font-black text-white">
+                      今日
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+            {/* 團員休息中 cooldown pill hidden 2026-12-13 at the
+                user's request: the chips' disabled dimming already
+                shows they are resting, and they turn white/clickable
+                when ready. */}
+            {data?.event && !eventOpen && !cardResult && (
+              <button
+                type="button"
+                onClick={() => setEventOpen(true)}
+                className="flex animate-pulse items-center gap-1.5 rounded-full bg-[#e5484d] px-3 py-2 text-xs font-black leading-none tracking-[0.04em] text-white shadow-md"
+              >
+                <Sparkles size={13} aria-hidden />
+                事件進行中
+              </button>
+            )}
+          </div>
+          </div>
+
+          {/* Kita — animated figure: the worn outfit loops its own
+              motion (key remounts on change so the new loop and the
+              entrance pop start immediately); interaction animations
+              briefly take over, then the outfit motion resumes. */}
+          {/* Sized by height (68%/76% of the scene = the school
+              uniform's former width-based size) so every outfit's
+              character matches the uniform's height. The box sits on
+              the scene's bottom edge and the room photo is cropped
+              low enough to show the rug, so every outfit's feet land
+              on the floor with the contact shadow directly under
+              them (2026-12-13). */}
+          <div className="absolute bottom-[0.6%] right-[3%] z-10 h-[68%] w-[44%] sm:right-[9%] sm:h-[76%] sm:w-[27%]">
+            <div className="relative h-full">
+              <OutfitFigure
+                key={data?.outfit ?? "school"}
+                outfitId={data?.outfit ?? "school"}
+                src={OUTFIT_IMAGES[data?.outfit ?? "school"] ?? kitaImg}
+                alt={`Q版喜多郁代穿著${data?.outfits.find((o) => o.id === data.outfit)?.name ?? "學校制服"}，正在${OUTFIT_MOTIONS[data?.outfit ?? "school"]?.label ?? "元氣揮手跳跳"}`}
+                variant="room"
+                motionOn={motionOn}
+                overrideClass={
+                  anim === "jump"
+                    ? "kita-jump"
+                    : anim === "sway"
+                      ? "kita-sway"
+                      : anim === "sleep"
+                        ? "kita-sleep"
+                        : null
+                }
+                imgClassName="h-full w-auto drop-shadow-[0_3px_6px_rgba(90,40,30,0.3)]"
+              />
+              {anim === "sleep" && (
+                <span
+                  className="float-up absolute -right-4 top-[4%] text-xl font-black text-[#7c6bb0]"
+                  aria-hidden
+                >
+                  Zzz
+                </span>
+              )}
+              {floatKind === "guitar" && (
+                <>
+                  <Music2
+                    size={22}
+                    className="float-up absolute -left-5 top-[10%] text-[#2e7d8c]"
+                    aria-hidden
+                  />
+                  <Music2
+                    size={18}
+                    className="float-up absolute -right-5 top-[22%] text-[#e5484d]"
+                    style={{ animationDelay: "0.35s" }}
+                    aria-hidden
+                  />
+                </>
+              )}
+              {(floatKind === "visit" || floatKind === "event") && (
+                <Heart
+                  size={22}
+                  className="float-up absolute -right-4 top-[12%] fill-[#ec4899] text-[#ec4899]"
+                  aria-hidden
+                />
+              )}
+              {floatKind === "walk" && (
+                <Footprints
+                  size={22}
+                  className="float-up absolute -right-4 top-[12%] text-[#e8833a]"
+                  aria-hidden
+                />
+              )}
+            </div>
+          </div>
+
+          {/* Visiting friend badge */}
+          {presentFriend && (
+            <div className="bubble-in absolute bottom-[5%] left-3 z-20 flex items-center gap-2 rounded-full bg-white/92 py-1.5 pl-1.5 pr-3 shadow-md backdrop-blur-sm">
+              <span
+                className="flex h-8 w-8 items-center justify-center rounded-full text-sm font-black text-white"
+                style={{
+                  background:
+                    FRIENDS.find((f) => f.name === presentFriend)?.color ??
+                    "#e58bb1",
+                }}
+                aria-hidden
+              >
+                {presentFriend.slice(0, 1)}
+              </span>
+              <span className="text-sm font-black text-[#5b3a2e]">
+                {presentFriend}
+                <span className="ml-1 text-xs font-bold text-[#a07a68]">
+                  {FRIENDS.find((f) => f.name === presentFriend)?.role}
+                </span>
+              </span>
+            </div>
+          )}
+
+          {/* Stat deltas */}
+          {deltas.length > 0 && (
+            <div className="absolute bottom-[70%] right-[6%] z-20 flex gap-1.5 sm:bottom-[80%]" aria-hidden>
+              {deltas.map((d) => (
+                <span
+                  key={d.label}
+                  className={`float-up rounded-full px-2.5 py-1 text-xs font-black text-white shadow ${
+                    d.value > 0 ? "bg-[#22a06b]" : "bg-[#b0766a]"
+                  }`}
+                >
+                  {d.label} {d.value > 0 ? `+${d.value}` : d.value}
+                </span>
+              ))}
+            </div>
+          )}
+        </section>
+
+        {notice && (
+          <p role="alert" className="mt-2 px-2 text-center text-sm font-bold leading-relaxed text-[#c2436b]">
+            {notice}
+          </p>
+        )}
+
+        {/* Interaction buttons with cooldown countdowns */}
+        <section aria-label="房間按鍵" className="mt-3">
+          <div className="grid grid-cols-5 gap-2">
+            {ACTIONS.map((action) => {
+              const cooling = action.cooldown
+                ? cooldownRemaining(action.cooldown)
+                : 0;
+              return (
+                <button
+                  key={action.kind}
+                  type="button"
+                  disabled={busy || !data || cooling > 0}
+                  aria-label={
+                    cooling > 0
+                      ? `${action.label}冷卻中，剩 ${formatCountdown(cooling)}`
+                      : action.label
+                  }
+                  onClick={() => action.kind === "feed" ? setCookOpen(true) : interact.mutate({ kind: action.kind })}
+                  className="flex min-h-[72px] flex-col items-center justify-center gap-0.5 rounded-3xl px-1 py-2 text-white shadow-md transition-transform active:scale-95 disabled:opacity-55"
+                  style={{ background: action.bg }}
+                >
+                  {action.icon}
+                  <span className="text-[13px] font-black leading-none">
+                    {action.label}
+                  </span>
+                  <span className="text-[10px] font-bold tabular-nums leading-none opacity-90">
+                    {cooling > 0
+                      ? `冷卻 ${formatCountdown(cooling)}`
+                      : action.hint}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="mt-2 grid grid-cols-5 gap-1.5 sm:gap-2">
+            <button
+              type="button"
+              disabled={busy || !data}
+              aria-label={data?.event ? "查看進行中的隨機事件" : `轉蛋，花費${data?.gachaCost ?? 10}金幣抽隨機事件`}
+              onClick={() => {
+                if (data?.event) {
+                  setEventOpen(true);
+                } else {
+                  triggerEvent.mutate();
+                }
+              }}
+              className={`${FEATURE_BTN} bg-gradient-to-b from-[#f2708f] to-[#e5484d]`}
+            >
+              <span className={FEATURE_BTN_TITLE}>
+                <Sparkles size={16} aria-hidden />
+                {data?.event ? "事件中" : "轉蛋"}
+              </span>
+              <span className={FEATURE_BTN_SUB}>
+                {triggerEvent.isPending
+                  ? "轉蛋中…"
+                  : data?.event
+                    ? "點我查看"
+                    : `${data?.gachaCost ?? 10}金幣`}
+              </span>
+            </button>
+            <button
+              type="button"
+              disabled={busy || !data}
+              aria-label={
+                data?.cards.pityReady
+                  ? `抽卡，保底碎片已集滿，下次必出 UR 或 LR，花費 ${data.cards.drawCost} 顆鑽石，目前 ${data.diamonds} 顆`
+                  : `抽卡，花費 ${data?.cards.drawCost ?? 10} 顆鑽石抽收藏卡片，目前 ${data?.diamonds ?? 0} 顆，收藏 ${data?.cards.collectedCount ?? 0}/${data?.cards.total ?? 105}`
+              }
+              onClick={() => { primeCardAudio(); setDrawResult(null); setDrawOpen(true); }}
+              className={`${FEATURE_BTN} bg-gradient-to-b from-[#38b6d9] to-[#2e7dd9]`}
+            >
+              <span className={FEATURE_BTN_TITLE}>
+                <Gem size={16} aria-hidden /> 抽卡
+              </span>
+              <span className={FEATURE_BTN_SUB}>
+                {data?.cards.pityReady
+                  ? "必出UR/LR!"
+                  : `${data?.cards.drawCost ?? 10}鑽石`}
+              </span>
+            </button>
+            {(() => {
+              // Charges accrue +1 every 20 min (uncapped, offline
+              // counts; no cooldown is shown). Tick locally past
+              // nextAt so the count stays live between refetches.
+              const bc = data?.battleCharges;
+              const intervalMs = (bc?.intervalMinutes ?? 20) * 60_000;
+              let available = bc?.available ?? 0;
+              let nextMs = bc ? new Date(bc.nextAt).getTime() : nowMs + intervalMs;
+              if (bc && nowMs >= nextMs) {
+                const gained = 1 + Math.floor((nowMs - nextMs) / intervalMs);
+                available += gained;
+                nextMs += gained * intervalMs;
+              }
+              return (
+                <button
+                  type="button"
+                  disabled={busy || !data || available <= 0}
+                  aria-label={
+                    available > 0
+                      ? `樂團對戰，與我方等級-30%至+150%內的樂團比拼演唱會，可用次數 ${available} 次。${bc?.matchNote ?? ""}`
+                      : "樂團對戰次數用完了，累積到次數再來挑戰"
+                  }
+                  onClick={() => { primeBattleAudio(); battle.mutate(); }}
+                  className={`${FEATURE_BTN} bg-gradient-to-b from-[#6d214f] to-[#3a1630]`}
+                >
+                  <span className={FEATURE_BTN_TITLE}>
+                    <Swords size={16} aria-hidden /> 對戰
+                  </span>
+                  <span aria-hidden className={FEATURE_BTN_SUB}>
+                    ×{available}
+                  </span>
+                </button>
+              );
+            })()}
+            <button
+              type="button"
+              disabled={busy || !data}
+              aria-label="商店，用金幣買一次性道具立刻使用"
+              onClick={() => setShopOpen(true)}
+              className={`${FEATURE_BTN} bg-gradient-to-b from-[#e8a33d] to-[#c46a1b]`}
+            >
+              <span className={FEATURE_BTN_TITLE}>
+                <ShoppingBag size={16} aria-hidden /> 商店
+              </span>
+              <span className={FEATURE_BTN_SUB}>
+                {data
+                  ? (() => {
+                      const remainMs = Math.max(0, new Date(data.shop.nextRefreshAt).getTime() - nowMs);
+                      return remainMs <= 0 ? "更新中…" : `${formatCountdown(remainMs)}後更新`;
+                    })()
+                  : "300分更新"}
+              </span>
+            </button>
+            <button
+              type="button"
+              disabled={busy || !data}
+              aria-label={data?.tarot.today ? "塔羅占卜，查看今日運勢結果" : "塔羅占卜，每天一次占卜今日運勢"}
+              onClick={() => setTarotOpen(true)}
+              className={`${FEATURE_BTN} bg-gradient-to-b from-[#5b3a8c] to-[#2e1a52]`}
+            >
+              <span className={FEATURE_BTN_TITLE}>
+                <MoonStar size={16} aria-hidden /> 塔羅
+              </span>
+              <span className={FEATURE_BTN_SUB}>
+                {data?.tarot.today ? "今日已占卜" : "每日占卜"}
+              </span>
+            </button>
+          </div>
+          {/* Casino row: 老虎機 + 刮刮樂 below the 轉蛋 row;
+              coin-linked entertainment. */}
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              disabled={busy || !data}
+              aria-label={data && data.casino.slot.freeSpins > 0
+                ? `老虎機，免費旋轉剩 ${data.casino.slot.freeSpins} 次`
+                : "老虎機，用房間金幣下注，777 與免費旋轉"}
+              onClick={() => setSlotOpen(true)}
+              className={`${FEATURE_BTN} bg-gradient-to-b from-[#c2436b] to-[#7a1f3d] shadow-lg ring-1 ring-[#ffd98a]/50`}
+            >
+              <span className={FEATURE_BTN_TITLE}>
+                <Cherry size={16} aria-hidden /> 老虎機
+              </span>
+              <span className={FEATURE_BTN_SUB}>
+                {data && data.casino.slot.freeSpins > 0
+                  ? `免費旋轉 ×${data.casino.slot.freeSpins}`
+                  : "金幣下注・777"}
+              </span>
+            </button>
+            <button
+              type="button"
+              disabled={busy || !data}
+              aria-label={data && data.casino.scratch.pending
+                ? "刮刮樂，有一張買好還沒刮，點我繼續刮"
+                : `刮刮樂，每張 ${data?.casino.scratch.price ?? 10} 金幣，頭獎 ${(data?.casino.scratch.jackpot ?? 2000).toLocaleString()} 金幣`}
+              onClick={() => setScratchOpen(true)}
+              className={`${FEATURE_BTN} bg-gradient-to-b from-[#d99a2b] to-[#8a5208] shadow-lg ring-1 ring-[#ffe9a8]/60`}
+            >
+              <span className={FEATURE_BTN_TITLE}>
+                <Ticket size={16} aria-hidden /> 刮刮樂
+              </span>
+              <span className={FEATURE_BTN_SUB}>
+                {data && data.casino.scratch.pending
+                  ? "有一張待刮！"
+                  : `${data?.casino.scratch.price ?? 10} 金幣・頭獎 2,000`}
+              </span>
+            </button>
+          </div>
+        </section>
+
+        {/* Festival banner */}
+        {data?.festival && (
+          <button type="button" disabled={busy}
+            onClick={() => feature.mutate({ fn: () => api.festivalEvent({}), openEvent: true })}
+            className="mt-3 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-3xl px-3 py-2.5 text-[15px] font-black leading-snug text-white shadow-md transition-transform active:scale-[0.98] disabled:opacity-60"
+            style={{ background: data.festival.deco }}>
+            <Gift size={18} aria-hidden /> {data.festival.name}限定事件進行中，點我參加（免費）
+          </button>
+        )}
+
+        {/* Feature tabs */}
+        {data && (
+          <section aria-label="房間功能" className="mt-3 rounded-[28px] bg-[var(--surface)] p-3 shadow-[0_10px_30px_rgba(180,90,60,0.14)]">
+            <div className="grid grid-cols-7 gap-1" role="tablist" aria-label="功能分頁">
+              {([
+                ["tasks", "任務", <CalendarCheck key="i" size={18} />],
+                ["album", "圖鑑", <BookOpen key="i" size={18} />],
+                ["postcard", "回憶", <Images key="i" size={18} />],
+                ["achieve", "成就", <Trophy key="i" size={18} />],
+                ["outfit", "換裝", <Shirt key="i" size={18} />],
+                ["group", "群聊", <MessagesSquare key="i" size={18} />],
+                ["cards", "卡片", <Layers key="i" size={18} />],
+              ] as const).map(([id, label, icon]) => (
+                <button key={id} type="button" role="tab" aria-selected={tab === id}
+                  aria-label={`${label}分頁`} onClick={() => setTab(id)}
+                  className={`flex flex-col items-center gap-0.5 rounded-2xl py-2 text-xs font-black transition-transform active:scale-95 ${tab === id ? "bg-[var(--accent)] text-white" : "bg-black/[0.04] dark:bg-white/[0.07]"}`}>
+                  {icon}{label}
+                </button>
+              ))}
+            </div>
+
+            {tab === "tasks" && (
+              <div className="mt-3 space-y-2">
+                <p className="text-sm font-bold">
+                  每日簽到：連續 {data.signinStreak} 天
+                </p>
+                {data.tasks.map((t) => (
+                  <div key={t.id} className="flex items-center gap-2 rounded-2xl bg-black/[0.04] px-3 py-2 dark:bg-white/[0.07]">
+                    <span className="min-w-0 flex-1 text-sm font-bold">{t.label}
+                      <span className="ml-2 tabular-nums text-[var(--dim)]">{t.progress}/{t.target}</span>
+                    </span>
+                    <span className="flex items-center gap-1 text-sm font-black text-[#9a6a12] dark:text-[#ffd98a]">
+                      <Coins size={14} aria-hidden />+{t.reward}
+                    </span>
+                    <button type="button" disabled={busy || t.claimed || t.progress < t.target}
+                      aria-label={`領取任務獎勵：${t.label}`}
+                      onClick={() => feature.mutate(() => api.claimTask({ taskId: t.id }))}
+                      className="rounded-full bg-[#22a06b] px-3 py-1.5 text-xs font-black text-white disabled:opacity-40">
+                      {t.claimed ? "已領取" : "領取"}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {tab === "album" && (
+              <div className="mt-3">
+                <p className="text-sm font-black">
+                  收藏進度 {data.collection.collectedCount}/{data.collection.total}
+                  （{Math.round((data.collection.collectedCount / data.collection.total) * 100)}%）
+                </p>
+                <div className="mt-1 h-3 overflow-hidden rounded-full bg-black/10 dark:bg-white/15">
+                  <div className="h-full rounded-full bg-[#e8a33d] transition-all" style={{ width: `${(data.collection.collectedCount / data.collection.total) * 100}%` }} />
+                </div>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  <button type="button" onClick={() => setAlbumCat("all")} aria-label="圖鑑全部"
+                    className={`rounded-full px-3 py-1.5 text-xs font-black ${albumCat === "all" ? "bg-[var(--accent)] text-white" : "bg-black/[0.05] dark:bg-white/10"}`}>全部</button>
+                  {data.collection.categories.map((c) => (
+                    <button key={c.id} type="button" onClick={() => setAlbumCat(c.id)} aria-label={`圖鑑${c.label}`}
+                      className={`rounded-full px-3 py-1.5 text-xs font-black ${albumCat === c.id ? "bg-[var(--accent)] text-white" : "bg-black/[0.05] dark:bg-white/10"}`}>
+                      {c.label} {c.collected}/{c.total}
+                    </button>
+                  ))}
+                </div>
+                <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4">
+                  {data.collection.items.filter((i) => albumCat === "all" || i.category === albumCat).map((i) => (
+                    <figure key={i.id} className="overflow-hidden rounded-2xl bg-black/[0.04] dark:bg-white/[0.07]">
+                      <img src={eventImage(i.image, i.title).src} alt={`${i.title}插圖`} className="aspect-[16/10] w-full object-cover" loading="lazy" />
+                      <figcaption className="px-2 py-1.5 text-[11px] font-bold leading-tight">{i.title}</figcaption>
+                    </figure>
+                  ))}
+                  {Array.from({ length: Math.min(24, (albumCat === "all"
+                    ? data.collection.total - data.collection.collectedCount
+                    : (data.collection.categories.find((c) => c.id === albumCat)?.total ?? 0) -
+                      (data.collection.categories.find((c) => c.id === albumCat)?.collected ?? 0))) }, (_, i) => (
+                    <div key={`locked-${i}`} className="flex aspect-[16/10] items-center justify-center rounded-2xl bg-black/[0.06] text-2xl font-black text-[var(--dim)] dark:bg-white/[0.08]" aria-label="未收集事件">?</div>
+                  ))}
+                </div>
+                {data.collection.collectedCount === 0 && (
+                  <p className="mt-2 text-sm font-bold text-[var(--dim)]">還沒有收集到事件，轉蛋、等隨機事件出現，或去臺中海線散步，完成的事件都會收進圖鑑喔！</p>
+                )}
+              </div>
+            )}
+
+            {tab === "achieve" && (
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                {data.achievements.map((a) => (
+                  <div key={a.id} className={`rounded-2xl px-3 py-2.5 ${a.unlocked ? "bg-[#fff0c9] dark:bg-[#57451c]" : "bg-black/[0.04] opacity-60 dark:bg-white/[0.07]"}`}>
+                    <p className="flex items-center gap-1.5 text-sm font-black">
+                      {a.unlocked ? <Trophy size={15} className="text-[#e8a33d]" aria-hidden /> : <Lock size={14} aria-hidden />}
+                      {a.name}
+                    </p>
+                    <p className="mt-0.5 text-xs font-bold text-[var(--dim)]">{a.desc}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {tab === "outfit" && (
+              <div className="mt-3">
+                <div className="space-y-2">
+                  {([
+                    ["喜多郁代", data.affection.kita, "#e5484d"],
+                    ["後藤一里", data.affection.bocchi, "#e58bb1"],
+                    ["伊地知虹夏", data.affection.nijika, "#e8a33d"],
+                    ["山田涼", data.affection.ryo, "#6f9fd8"],
+                  ] as const).map(([name, aff, color]) => (
+                    <div key={name} className="flex items-center gap-2">
+                      <span className="w-20 shrink-0 text-sm font-black">{name}</span>
+                      <span className="flex shrink-0 items-center gap-1 text-sm font-black tabular-nums">
+                        <Heart size={14} className="fill-[#ec4899] text-[#ec4899]" aria-hidden />LV{aff.level}
+                      </span>
+                      <div className="h-3 min-w-0 flex-1 overflow-hidden rounded-full bg-black/10 dark:bg-white/15" role="progressbar" aria-label={`${name}好感 LV${aff.level}，升級進度 ${aff.into}/${aff.need}`} aria-valuenow={aff.need > 0 ? Math.round((aff.into / aff.need) * 100) : 100} aria-valuemin={0} aria-valuemax={100}>
+                        <div className="h-full rounded-full transition-all" style={{ width: `${aff.need > 0 ? Math.min(100, (aff.into / aff.need) * 100) : 100}%`, background: color }} />
+                      </div>
+                      <span className="shrink-0 text-xs font-bold tabular-nums text-[var(--dim)]">{aff.level >= 99 ? "MAX" : `${aff.into}/${aff.need}`}</span>
+                    </div>
+                  ))}
+                </div>
+                <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-black">
+                  <span className="flex items-center gap-1"><Shirt size={15} aria-hidden /> 服裝收集 {data.outfits.filter((o) => o.unlocked).length}/{data.outfits.length} 套</span>
+                  <span className="flex items-center gap-1 text-[#b97a1a] dark:text-[#f5b942]"><Coins size={15} aria-hidden /> {data.coins} 金幣</span>
+                </p>
+                <div className="mt-1.5 h-2.5 overflow-hidden rounded-full bg-black/10 dark:bg-white/15" role="progressbar" aria-label={`服裝收集進度 ${data.outfits.filter((o) => o.unlocked).length}/${data.outfits.length} 套`} aria-valuenow={data.outfits.filter((o) => o.unlocked).length} aria-valuemin={0} aria-valuemax={data.outfits.length}>
+                  <div className="h-full rounded-full bg-gradient-to-r from-[#f06a8a] to-[#e8a33d] transition-all" style={{ width: `${(data.outfits.filter((o) => o.unlocked).length / Math.max(1, data.outfits.length)) * 100}%` }} />
+                </div>
+                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                  <button
+                    type="button"
+                    aria-pressed={motionOn}
+                    aria-label={motionOn ? "關閉換裝動圖動作，改為靜態" : "開啟換裝動圖動作"}
+                    onClick={toggleMotion}
+                    className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-black text-white shadow-sm transition-transform active:scale-95 ${motionOn ? "bg-[#f06a8a]" : "bg-[#a07a68]"}`}
+                  >
+                    <Sparkles size={14} aria-hidden />
+                    動圖動作：{motionOn ? "開" : "關（靜態）"}
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={autoOutfitOn}
+                    aria-label={autoOutfitOn ? "關閉自動換裝" : "開啟自動換裝，每小時自動更換已解鎖的服裝"}
+                    onClick={toggleAutoOutfit}
+                    className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-black text-white shadow-sm transition-transform active:scale-95 ${autoOutfitOn ? "bg-[#22a06b]" : "bg-[#a07a68]"}`}
+                  >
+                    <RefreshCw size={14} aria-hidden />
+                    自動換裝：{autoOutfitOn ? "開" : "關"}
+                  </button>
+                </div>
+                <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="服裝分類篩選">
+                  {([
+                    ["all", "全部"],
+                    ["daily", "日常四季"],
+                    ["world", "世界風情"],
+                    ["job", "職業角色"],
+                    ["stage", "舞台音樂"],
+                    ["sport", "運動武道"],
+                    ["fantasy", "奇幻可愛"],
+                    ["festival", "節慶限定"],
+                  ] as const).map(([cat, label]) => {
+                    const inCat = cat === "all" ? data.outfits : data.outfits.filter((o) => o.category === cat);
+                    const got = inCat.filter((o) => o.unlocked).length;
+                    const active = outfitCat === cat;
+                    return (
+                      <button
+                        key={cat}
+                        type="button"
+                        aria-pressed={active}
+                        aria-label={`只看${label}服裝，已收集 ${got}/${inCat.length} 套`}
+                        onClick={() => setOutfitCat(cat)}
+                        className={`rounded-full px-2.5 py-1 text-xs font-black shadow-sm transition-transform active:scale-95 ${active ? "bg-[#f06a8a] text-white" : "bg-black/[0.05] text-[var(--dim)] dark:bg-white/10"}`}
+                      >
+                        {label} {got}/{inCat.length}
+                      </button>
+                    );
+                  })}
+                  <button
+                    type="button"
+                    aria-pressed={outfitOnlyUnlocked}
+                    aria-label={outfitOnlyUnlocked ? "顯示全部服裝，包含未解鎖" : "只顯示已解鎖的服裝"}
+                    onClick={() => setOutfitOnlyUnlocked((v) => !v)}
+                    className={`rounded-full px-2.5 py-1 text-xs font-black shadow-sm transition-transform active:scale-95 ${outfitOnlyUnlocked ? "bg-[#22a06b] text-white" : "bg-black/[0.05] text-[var(--dim)] dark:bg-white/10"}`}
+                  >
+                    只看已解鎖
+                  </button>
+                </div>
+                {data.outfits.filter((o) => (outfitCat === "all" || o.category === outfitCat) && (!outfitOnlyUnlocked || o.unlocked)).length === 0 && (
+                  <p className="mt-3 text-sm font-bold text-[var(--dim)]">這個分類還沒有已解鎖的服裝，關掉「只看已解鎖」就能看到解鎖方式喔！</p>
+                )}
+                <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-5">
+                  {data.outfits.filter((o) => (outfitCat === "all" || o.category === outfitCat) && (!outfitOnlyUnlocked || o.unlocked)).map((o) => {
+                    const wearing = data.outfit === o.id;
+                    const canBuy = !o.unlocked && o.price != null;
+                    const afford = o.price != null && data.coins >= o.price;
+                    return (
+                    <div key={o.id} className={`outfit-card flex flex-col rounded-2xl p-2 text-center ${wearing ? "bg-[#ffe9ee] ring-2 ring-[#f06a8a] dark:bg-[#55303e]" : "bg-black/[0.04] dark:bg-white/[0.07]"}`}>
+                      <div className="relative">
+                        <OutfitFigure
+                          outfitId={o.id}
+                          src={OUTFIT_IMAGES[o.id] ?? kitaImg}
+                          alt={`${o.name}造型，動作是${OUTFIT_MOTIONS[o.id]?.label ?? ""}`}
+                          variant="preview"
+                          motionOn={motionOn}
+                          locked={!o.unlocked}
+                          imgClassName="h-[5.75rem] w-auto object-contain"
+                        />
+                        {!o.unlocked && (
+                          <span className="absolute inset-0 flex items-center justify-center" aria-hidden>
+                            <Lock size={22} className="text-[var(--dim)]" />
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-1 text-xs font-black leading-tight">{o.name}</p>
+                      <p className="text-[11px] font-black leading-tight text-[#c2436b] dark:text-[#f7a8c4]">動作：{OUTFIT_MOTIONS[o.id]?.label}</p>
+                      <p className="flex-1 text-[11px] font-bold leading-tight text-[var(--dim)]">{o.unlocked ? o.desc : `解鎖：${o.unlock}`}</p>
+                      {o.unlocked ? (
+                        <button type="button" disabled={busy || wearing}
+                          aria-label={`換上${o.name}`}
+                          onClick={() => { stampAutoOutfit(); feature.mutate(() => api.setOutfit({ outfitId: o.id })); }}
+                          className="mt-1.5 w-full rounded-full bg-[var(--accent)] py-1.5 text-xs font-black text-white disabled:opacity-40">
+                          {wearing ? "穿著中" : "換上"}
+                        </button>
+                      ) : o.claimable ? (
+                        <button type="button" disabled={busy}
+                          aria-label={`領取節日限定${o.name}`}
+                          onClick={() => { stampAutoOutfit(); feature.mutate(() => api.claimOutfit({ outfitId: o.id })); }}
+                          className="mt-1.5 w-full rounded-full bg-[#22a06b] py-1.5 text-xs font-black text-white disabled:opacity-40">
+                          節日限定領取
+                        </button>
+                      ) : canBuy ? (
+                        <button type="button" disabled={busy || !afford}
+                          aria-label={`用 ${o.price} 金幣購買${o.name}`}
+                          onClick={() => { stampAutoOutfit(); feature.mutate(() => api.buyOutfit({ outfitId: o.id })); }}
+                          className="mt-1.5 flex w-full items-center justify-center gap-1 rounded-full bg-[#e8a33d] py-1.5 text-xs font-black text-white disabled:opacity-40">
+                          <Coins size={13} aria-hidden /> {o.price} 購買
+                        </button>
+                      ) : (
+                        <button type="button" disabled
+                          aria-label={`${o.name}尚未解鎖：${o.unlock}`}
+                          className="mt-1.5 w-full rounded-full bg-[var(--accent)] py-1.5 text-xs font-black text-white opacity-40">
+                          未解鎖
+                        </button>
+                      )}
+                      {canBuy && !afford && (
+                        <p className="mt-1 text-[11px] font-bold leading-tight text-[var(--dim)]">還差 {(o.price ?? 0) - data.coins} 金幣</p>
+                      )}
+                    </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {tab === "postcard" && (
+              <div className="mt-3">
+                {data.postcards.length === 0 ? (
+                  <p className="text-sm font-bold text-[var(--dim)]">還沒有回憶。完成台灣／日本／世界旅遊、溫泉、海線散步、巡迴演唱會、各國節日或特殊活動事件後，就會留下當地的旅遊回憶喔！</p>
+                ) : (
+                  <>
+                  <p className="mb-2 text-sm font-black">旅遊回憶 <span className="tabular-nums text-[var(--dim)]">{data.postcards.length} 段</span></p>
+                  <div className="grid grid-cols-2 gap-2">
+                    {data.postcards.map((pc) => (
+                      <figure key={pc.id} className="overflow-hidden rounded-2xl bg-[#fffaf2] shadow-sm ring-1 ring-black/5 dark:bg-white/[0.07]">
+                        <img src={eventImage(pc.image, pc.title).src} alt={`${pc.title}回憶`} className="aspect-[16/10] w-full object-cover" loading="lazy" />
+                        <figcaption className="p-2">
+                          <p className="text-xs font-black leading-tight">{pc.title}</p>
+                          <p className="mt-1 line-clamp-3 text-[11px] font-medium leading-snug text-[var(--dim)]">{pc.text}</p>
+                          <p className="mt-1 text-[11px] font-bold tabular-nums text-[var(--dim)]">{pc.date}</p>
+                        </figcaption>
+                      </figure>
+                    ))}
+                  </div>
+                  </>
+                )}
+              </div>
+            )}
+
+            {tab === "group" && (
+              <div className="mt-3">
+                {!groupData ? (
+                  <div className="text-center">
+                    <p className="text-sm font-bold text-[var(--dim)]">結束樂團的群組聊天室，團員們正在聊天……</p>
+                    <button type="button" disabled={busy} aria-label="打開團員群組聊天"
+                      onClick={() => feature.mutate(() => api.groupChat({}))}
+                      className="mt-2 rounded-full bg-[var(--accent)] px-5 py-2.5 text-sm font-black text-white disabled:opacity-50">
+                      打開群組聊天
+                    </button>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    <p className="text-sm font-black">話題：{groupData.topic}</p>
+                    {groupData.messages.map((m, i) => (
+                      <div key={i} className="flex items-start gap-2">
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-black text-white"
+                          style={{ background: m.who === "喜多郁代" ? "#e5484d" : FRIENDS.find((f) => f.name === m.who)?.color ?? "#a07a68" }} aria-hidden>
+                          {m.who.slice(0, 1)}
+                        </span>
+                        <div className="min-w-0 rounded-2xl rounded-tl-md bg-black/[0.05] px-3 py-2 dark:bg-white/[0.08]">
+                          <p className="text-[11px] font-black text-[var(--dim)]">{m.who}</p>
+                          <p className="text-sm font-bold leading-snug">{m.text}</p>
+                        </div>
+                      </div>
+                    ))}
+                    {groupData.chosen ? (
+                      <>
+                        <div className="flex justify-end">
+                          <p className="max-w-[80%] rounded-2xl rounded-tr-md bg-[#22a06b] px-3 py-2 text-sm font-bold text-white">{getPlayerName()}：{groupData.chosen.label}</p>
+                        </div>
+                        <div className="flex items-start gap-2">
+                          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#e5484d] text-xs font-black text-white" aria-hidden>{groupData.chosen.who.slice(0, 1)}</span>
+                          <div className="rounded-2xl rounded-tl-md bg-black/[0.05] px-3 py-2 dark:bg-white/[0.08]">
+                            <p className="text-[11px] font-black text-[var(--dim)]">{groupData.chosen.who}</p>
+                            <p className="text-sm font-bold leading-snug">{groupData.chosen.response}</p>
+                          </div>
+                        </div>
+                        <button type="button" disabled={busy} aria-label="換一個群聊話題"
+                          onClick={() => feature.mutate(() => api.groupChat({}))}
+                          className="w-full rounded-2xl bg-black/[0.05] py-2.5 text-sm font-black dark:bg-white/10 disabled:opacity-50">
+                          換一個話題
+                        </button>
+                      </>
+                    ) : (
+                      <div className="space-y-1.5 pt-1">
+                        {groupData.replies.map((r, i) => (
+                          <button key={r.label} type="button" disabled={busy} aria-label={`回覆：${r.label}`}
+                            onClick={() => feature.mutate(() => api.groupChat({ choice: i }))}
+                            className="w-full rounded-2xl bg-[#ffe9ee] px-3 py-2.5 text-left text-sm font-black text-[#c2436b] transition-transform active:scale-[0.98] disabled:opacity-50 dark:bg-[#55303e] dark:text-[#ffb9cc]">
+                            {getPlayerName()}：{r.label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {tab === "cards" && (
+              <CardCollection
+                data={data}
+                onOpenDraw={() => { primeCardAudio(); setDrawResult(null); setDrawOpen(true); }}
+              />
+            )}
+          </section>
+        )}
+      </main>
+
+
+      {/* Concert battle cutscene */}
+      {battleData && (
+        <BattleOverlay
+          result={battleData}
+          onClose={() => setBattleData(null)}
+          onResultShown={() => speak(data?.voiceKey)}
+        />
+      )}
+
+      {/* Toast: coins / achievements / sign-in */}
+      {toast && (
+        <div role="status" className="bubble-in pointer-events-none fixed inset-x-0 top-4 z-[60] mx-auto w-fit max-w-[92vw] rounded-full bg-[#5b3a2e] px-4 py-2.5 text-center text-sm font-black text-[#ffe9c9] shadow-xl">
+          {toast}
+        </div>
+      )}
+
+      {/* Cooking picker */}
+      {cookOpen && data && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center p-3 pb-safe-offset-4 sm:items-center">
+          <button type="button" aria-label="關閉料理選單" onClick={() => setCookOpen(false)} className="absolute inset-0 bg-black/45 backdrop-blur-[2px]" />
+          <div role="dialog" aria-label="料理選單" className="bubble-in relative max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-[28px] bg-[var(--surface)] p-4 shadow-2xl">
+            <h2 className="flex items-center gap-2 text-lg font-black"><ChefHat size={20} aria-hidden /> 今天做什麼料理給喜多？</h2>
+            <p className="mt-1 text-xs font-bold text-[var(--dim)]">選食材組合親手做料理，不同料理效果不同；也可以直接餵隨機點心。</p>
+            <div className="mt-3 space-y-2">
+              {data.recipes.map((r) => (
+                <button key={r.id} type="button" disabled={busy} aria-label={`做${r.name}`}
+                  onClick={() => { setCookOpen(false); interact.mutate({ kind: "feed", recipeId: r.id }); }}
+                  className="flex w-full items-center justify-between gap-2 rounded-2xl bg-black/[0.04] px-3 py-3 text-left transition-transform active:scale-[0.98] disabled:opacity-50 dark:bg-white/[0.07]">
+                  <span className="text-sm font-black">{r.name}</span>
+                  <span className="text-xs font-bold text-[var(--dim)]">{r.ingredients}</span>
+                </button>
+              ))}
+              <button type="button" disabled={busy} aria-label="餵隨機點心"
+                onClick={() => { setCookOpen(false); interact.mutate({ kind: "feed" }); }}
+                className="w-full rounded-2xl bg-[#22a06b] py-3 text-sm font-black text-white disabled:opacity-50">
+                隨機點心就好
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Shop */}
+      {shopOpen && data && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center p-3 pb-safe-offset-4 sm:items-center">
+          <button type="button" aria-label="關閉商店" onClick={() => setShopOpen(false)} className="absolute inset-0 bg-black/45 backdrop-blur-[2px]" />
+          <div role="dialog" aria-label="商店" className="bubble-in relative max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-[28px] bg-[var(--surface)] p-4 shadow-2xl">
+            <img src={EV_IMAGES.live3_15} alt="結束樂團在Live House門口迎接客人" className="mb-3 aspect-[16/7] w-full rounded-3xl object-cover" />
+            <h2 className="flex items-center gap-2 text-lg font-black">
+              <ShoppingBag size={20} aria-hidden /> 商店
+              <span className="ml-auto flex items-center gap-1 text-sm font-black text-[#9a6a12] dark:text-[#ffd98a]">
+                <Coins size={16} aria-hidden /> {data.coins} 金幣
+              </span>
+            </h2>
+            <p className="mt-1 text-xs font-bold text-[var(--dim)]">
+              本時段貨架（共50種道具，每300分鐘隨機上架8種，其中20種是吉他道具），買了立刻使用。價格每日浮動：今日（{data.shop.priceDay}）每種道具相對原價漲跌，現價不設金額上下限，同日不變、明天重新浮動。能力每天首次進房各隨機削弱1%～5%，道具可以幫忙維持喔！道具的能力增幅會隨目前數值比例放大（上限9,999），上面顯示的是實際增加量。
+            </p>
+            <p className="mt-2 flex items-center gap-1.5 rounded-full bg-[#fff3d6] px-3 py-1.5 text-xs font-black text-[#9a6a12] dark:bg-[#4a3a1a] dark:text-[#ffd98a]" aria-live="off">
+              <RefreshCw size={13} aria-hidden />
+              {(() => {
+                const remainMs = Math.max(0, new Date(data.shop.nextRefreshAt).getTime() - nowMs);
+                const at = new Date(data.shop.nextRefreshAt).toLocaleTimeString("zh-TW", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Taipei" });
+                return remainMs <= 0
+                  ? "貨架更新中…"
+                  : `下次更新：剩 ${formatCountdown(remainMs)}（${at} 換新貨架）`;
+              })()}
+            </p>
+            <div className="mt-3 space-y-2">
+              {data.shop.items.map((item) => (
+                <div key={item.id} className="flex items-center gap-2 rounded-2xl bg-black/[0.04] px-3 py-2.5 dark:bg-white/[0.07]">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-black leading-tight">{item.name}</p>
+                    <p className="mt-0.5 text-xs font-bold leading-snug text-[var(--dim)]">{item.desc}</p>
+                    <p className="mt-0.5 text-xs font-black text-[#2e7d8c] dark:text-[#8fd0dd]">{item.effectLabel}</p>
+                    <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs font-bold tabular-nums text-[var(--dim)]">
+                      <span>原價 {item.basePrice}</span>
+                      <span aria-hidden>→</span>
+                      <span className="font-black text-[var(--text)]">今日 {item.price} 金幣</span>
+                      {item.pricePct > 0 ? (
+                        <span className="inline-flex items-center gap-0.5 font-black text-[#c0392b] dark:text-[#ff9d8a]">
+                          <TrendingUp size={13} aria-hidden /> 漲 {item.pricePct}%
+                        </span>
+                      ) : item.pricePct < 0 ? (
+                        <span className="inline-flex items-center gap-0.5 font-black text-[#1e8449] dark:text-[#7be2a8]">
+                          <TrendingDown size={13} aria-hidden /> 跌 {-item.pricePct}%
+                        </span>
+                      ) : (
+                        <span className="font-black">與原價相同</span>
+                      )}
+                    </p>
+                  </div>
+                  <button type="button" disabled={busy || data.coins < item.price}
+                    aria-label={`購買${item.name}，今日現價${item.price}金幣，原價${item.basePrice}金幣，${item.pricePct > 0 ? `漲${item.pricePct}%` : item.pricePct < 0 ? `跌${-item.pricePct}%` : "與原價相同"}`}
+                    onClick={() => feature.mutate(() => api.buyItem({ itemId: item.id }))}
+                    className="flex shrink-0 items-center gap-1 rounded-full bg-[#e8a33d] px-3 py-2 text-xs font-black text-white transition-transform active:scale-95 disabled:opacity-40">
+                    <Coins size={14} aria-hidden /> {item.price}
+                  </button>
+                </div>
+              ))}
+            </div>
+            <button type="button" onClick={() => setShopOpen(false)}
+              className="mt-3 w-full rounded-2xl bg-black/[0.06] py-3 text-sm font-black dark:bg-white/10">
+              關閉商店
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Tarot fortune-telling */}
+      {tarotOpen && data && (
+        <TarotDialog
+          data={data}
+          drawing={tarot.isPending}
+          onDraw={() => tarot.mutate()}
+          onClose={() => setTarotOpen(false)}
+        />
+      )}
+
+      {slotOpen && data && <SlotDialog data={data} onClose={() => setSlotOpen(false)} />}
+      {scratchOpen && data && <ScratchDialog data={data} onClose={() => setScratchOpen(false)} />}
+      {drawOpen && data && (
+        <DrawCardDialog
+          data={data}
+          result={drawResult}
+          drawing={drawCard.isPending}
+          onDraw={() => drawCard.mutate()}
+          onClose={() => setDrawOpen(false)}
+          onOpenCollection={() => { setDrawOpen(false); setTab("cards"); }}
+        />
+      )}
+
+      {/* Dream card */}
+      {dreamData && (
+        <CardShell chip="夢境事件" chipColor="#7c6bb0" title={dreamData.title}
+          image={eventImage(dreamData.image, dreamData.title)}
+          onClose={() => setDreamData(null)}
+          footer={<button type="button" onClick={() => setDreamData(null)} className="flex min-h-[52px] w-full items-center justify-center rounded-2xl px-3 bg-[#7c6bb0] py-2.5 text-[15px] leading-snug font-black text-white">醒來了，早安！</button>}>
+          <p className="mt-2.5 whitespace-pre-line text-[15px] font-medium leading-[1.75]">{dreamData.text}</p>
+        </CardShell>
+      )}
+
+      {/* Random event card */}
+      {data?.event && eventOpen && !showWelcome && !cardResult && !battleData && !drawOpen && (
+        <CardShell
+          chip={
+            data.event.id.startsWith("forced:")
+              ? "強制事件"
+              : data.event.special
+                ? "特別事件"
+              : data.event.id.startsWith("coast_")
+                ? "海線散步"
+                : data.event.id.startsWith("walkold_")
+                  ? "散步回憶"
+                  : "隨機事件"
+          }
+          chipColor={
+            data.event.id.startsWith("forced:")
+              ? "#8f1d1d"
+              : data.event.special
+                ? "#b8860b"
+              : data.event.id.startsWith("coast_")
+                ? "#e8833a"
+                : data.event.id.startsWith("walkold_")
+                  ? "#2e7d8c"
+                  : "#e5484d"
+          }
+          title={data.event.title}
+          image={eventImage(data.event.image, data.event.title)}
+          onClose={() => setEventOpen(false)}
+          footer={
+            <div className="grid grid-cols-2 gap-2.5">
+              {data.event.choices.map((choice, i) => (
+                <button
+                  key={choice.label}
+                  type="button"
+                  disabled={busy}
+                  aria-label={choice.label}
+                  onClick={() => chooseEvent.mutate(i as 0 | 1)}
+                  className="flex min-h-[52px] items-center justify-center rounded-2xl px-3 py-2.5 text-center text-[15px] font-black leading-snug text-white shadow-sm transition-transform active:scale-[0.97] disabled:opacity-60"
+                  style={{ background: i === 0 ? "#e5484d" : "#2e7d8c" }}
+                >
+                  {choice.label}
+                </button>
+              ))}
+            </div>
+          }
+        >
+          <p className="mt-3 text-[13px] font-black leading-none tracking-[0.06em] text-[#c2436b]">
+            {data.event.id.startsWith("coast_")
+              ? "海線散步的感想："
+              : `${data.event.speaker} 說：`}
+          </p>
+          <p className="mt-2 whitespace-pre-line text-[15px] font-medium leading-[1.75]">
+            {data.event.dialogue}
+          </p>
+        </CardShell>
+      )}
+
+      {/* Bandmate visit card */}
+      {cardResult?.type === "visit" && (
+        <CardShell
+          chip="團員串門子"
+          chipColor={
+            FRIENDS.find((f) => f.name === cardResult.friend)?.color ?? "#e58bb1"
+          }
+          title={`${cardResult.friend}來了！`}
+          image={MEMBER_IMAGES[cardResult.friend] ?? EVENT_IMAGES.group!}
+          onClose={() => setCardResult(null)}
+          footer={
+            <button
+              type="button"
+              onClick={() => setCardResult(null)}
+              className="flex min-h-[52px] w-full items-center justify-center rounded-2xl px-3 bg-[#e5484d] py-2.5 text-[15px] leading-snug font-black text-white shadow-sm transition-transform active:scale-[0.98]"
+            >
+              好喔！
+            </button>
+          }
+        >
+          <p className="mt-3 text-[13px] font-black leading-none tracking-[0.06em] text-[#c2436b]">
+            {cardResult.friend} 說：
+          </p>
+          <p className="mt-2 whitespace-pre-line text-[15px] font-medium leading-[1.75]">
+            {cardResult.line}
+          </p>
+          <p className="mt-4 text-[13px] font-black leading-none tracking-[0.06em] text-[#c2436b]">
+            喜多郁代 回應：
+          </p>
+          <p className="mt-2 whitespace-pre-line text-[15px] font-medium leading-[1.75]">
+            {cardResult.reply}
+          </p>
+        </CardShell>
+      )}
+      {showWelcome && <WelcomeModal onDone={() => setShowWelcome(false)} />}
+    </div>
+  );
+}

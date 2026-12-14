@@ -1,0 +1,1208 @@
+// Dedicated event illustrations: every travel/onsen event has its own
+// local-scenery illustration with the travelling members in matching
+// poses (onsen events: correct yukata, towel on head, foot baths,
+// wholesome); concert/battle/story events use stage and scene
+// illustrations matching their setting and members. Generated in the
+// user's 2D reference style, cropped from generated 3x3 sheets.
+// 379 illustrations after the 1000-event expansion (2026-12-12), plus
+// 56 Taichung coastal walk illustrations (coast_<slug>, 2026-12-12):
+// one dedicated local-scenery panel per coastal spot, members and
+// action matching the walk dialogue (Ryo always short blue hair).
+// 2026-12-13 world expansion: 38 world-landmark panels
+// (world_<slug>) and 38 world-tour stage panels (tour_<slug>, all
+// four performing with the city landmark on the backdrop screen).
+// 2026-12-13 illustration audit fix: 42 new dedicated panels
+// (scene_*/battlew2_*/battlel2_*) replacing reused/mismatched art
+// (e.g. shopping/guitar/concert/cozy splits, battle win/lose pools),
+// plus redrawn jp_onsen_nyuto and jp3_jigokudani (foot bath /
+// watching snow monkeys from outside the water; Ryo short blue hair).
+// 2026-12-13 festival expansion: 18 world-festival panels
+// (fest_<slug>) and 18 special-activity panels (act_<slug>), members,
+// festival clothing, actions and scenery matching each narration
+// (Ryo short blue hair; yukata correct; carnival in modest Baiana
+// long dresses; Oktoberfest lemonade, no alcohol).
+
+import img0 from "./assets/ev/battlel_01.webp";
+import img1 from "./assets/ev/battlel_02.webp";
+import img2 from "./assets/ev/battlel_03.webp";
+import img3 from "./assets/ev/battlel_04.webp";
+import img4 from "./assets/ev/battlel_05.webp";
+import img5 from "./assets/ev/battlel_06.webp";
+import img6 from "./assets/ev/battlel_07.webp";
+import img7 from "./assets/ev/battlel_08.webp";
+import img8 from "./assets/ev/battlel_09.webp";
+import img9 from "./assets/ev/battlew_01.webp";
+import img10 from "./assets/ev/battlew_02.webp";
+import img11 from "./assets/ev/battlew_03.webp";
+import img12 from "./assets/ev/battlew_04.webp";
+import img13 from "./assets/ev/battlew_05.webp";
+import img14 from "./assets/ev/battlew_06.webp";
+import img15 from "./assets/ev/battlew_07.webp";
+import img16 from "./assets/ev/battlew_08.webp";
+import img17 from "./assets/ev/battlew_09.webp";
+import img18 from "./assets/ev/jp3_adachi.webp";
+import img19 from "./assets/ev/jp3_amaharashi.webp";
+import img20 from "./assets/ev/jp3_aoshima.webp";
+import img21 from "./assets/ev/jp3_azumino.webp";
+import img22 from "./assets/ev/jp3_eiheiji.webp";
+import img23 from "./assets/ev/jp3_geibikei.webp";
+import img24 from "./assets/ev/jp3_higashichaya.webp";
+import img25 from "./assets/ev/jp3_inasayama.webp";
+import img26 from "./assets/ev/jp3_itoshima.webp";
+import img27 from "./assets/ev/jp3_jigokudani.webp";
+import img28 from "./assets/ev/jp3_kegon.webp";
+import img29 from "./assets/ev/jp3_kifune.webp";
+import img30 from "./assets/ev/jp3_kintaikyo.webp";
+import img31 from "./assets/ev/jp3_kitano.webp";
+import img32 from "./assets/ev/jp3_kiyotsu.webp";
+import img33 from "./assets/ev/jp3_kokusai.webp";
+import img34 from "./assets/ev/jp3_kouri.webp";
+import img35 from "./assets/ev/jp3_kumoba.webp";
+import img36 from "./assets/ev/jp3_motosuko.webp";
+import img37 from "./assets/ev/jp3_nagoya.webp";
+import img38 from "./assets/ev/jp3_odaiba.webp";
+import img39 from "./assets/ev/jp3_oirase.webp";
+import img40 from "./assets/ev/jp3_ouchi.webp";
+import img41 from "./assets/ev/jp3_owakudani.webp";
+import img42 from "./assets/ev/jp3_shimanto.webp";
+import img43 from "./assets/ev/jp3_shirahama.webp";
+import img44 from "./assets/ev/jp3_shonan.webp";
+import img45 from "./assets/ev/jp3_skytree.webp";
+import img46 from "./assets/ev/jp3_togetsukyo.webp";
+import img47 from "./assets/ev/jp3_toya.webp";
+import img48 from "./assets/ev/jp3_tsutenkaku.webp";
+import img49 from "./assets/ev/jp3_wakakusa.webp";
+import img50 from "./assets/ev/jp3_yamadera.webp";
+import img51 from "./assets/ev/jp3_yanesen.webp";
+import img52 from "./assets/ev/jp3_yokohama_akarenga.webp";
+import img53 from "./assets/ev/jp3_zao_fox.webp";
+import img54 from "./assets/ev/jp_aizuwakamatsu.webp";
+import img55 from "./assets/ev/jp_akihabara.webp";
+import img56 from "./assets/ev/jp_aomori_nebuta.webp";
+import img57 from "./assets/ev/jp_arita.webp";
+import img58 from "./assets/ev/jp_asahiyama_zoo.webp";
+import img59 from "./assets/ev/jp_asakusa.webp";
+import img60 from "./assets/ev/jp_aso.webp";
+import img61 from "./assets/ev/jp_atami.webp";
+import img62 from "./assets/ev/jp_awaji.webp";
+import img63 from "./assets/ev/jp_beppu_hells.webp";
+import img64 from "./assets/ev/jp_biei_blue_pond.webp";
+import img65 from "./assets/ev/jp_biwako.webp";
+import img66 from "./assets/ev/jp_dazaifu.webp";
+import img67 from "./assets/ev/jp_enoshima.webp";
+import img68 from "./assets/ev/jp_fukuoka_yatai.webp";
+import img69 from "./assets/ev/jp_fukuroda.webp";
+import img70 from "./assets/ev/jp_furano.webp";
+import img71 from "./assets/ev/jp_fushimi_inari.webp";
+import img72 from "./assets/ev/jp_gion.webp";
+import img73 from "./assets/ev/jp_hakodate.webp";
+import img74 from "./assets/ev/jp_hakone_lake.webp";
+import img75 from "./assets/ev/jp_harajuku.webp";
+import img76 from "./assets/ev/jp_himeji.webp";
+import img77 from "./assets/ev/jp_hiraizumi.webp";
+import img78 from "./assets/ev/jp_hirosaki.webp";
+import img79 from "./assets/ev/jp_hiroshima.webp";
+import img80 from "./assets/ev/jp_ikaho.webp";
+import img81 from "./assets/ev/jp_ise.webp";
+import img82 from "./assets/ev/jp_ishigaki.webp";
+import img83 from "./assets/ev/jp_iya_bridge.webp";
+import img84 from "./assets/ev/jp_izumo.webp";
+import img85 from "./assets/ev/jp_kakunodate.webp";
+import img86 from "./assets/ev/jp_kamakura.webp";
+import img87 from "./assets/ev/jp_kamikochi.webp";
+import img88 from "./assets/ev/jp_kanazawa.webp";
+import img89 from "./assets/ev/jp_karuizawa.webp";
+import img90 from "./assets/ev/jp_katsurahama.webp";
+import img91 from "./assets/ev/jp_kawagoe.webp";
+import img92 from "./assets/ev/jp_kawaguchiko.webp";
+import img93 from "./assets/ev/jp_kichijoji.webp";
+import img94 from "./assets/ev/jp_kiyomizu.webp";
+import img95 from "./assets/ev/jp_kobe.webp";
+import img96 from "./assets/ev/jp_kotohira.webp";
+import img97 from "./assets/ev/jp_koyasan.webp";
+import img98 from "./assets/ev/jp_kumamoto.webp";
+import img99 from "./assets/ev/jp_kurashiki.webp";
+import img100 from "./assets/ev/jp_kurobe.webp";
+import img101 from "./assets/ev/jp_matsue.webp";
+import img102 from "./assets/ev/jp_matsumoto.webp";
+import img103 from "./assets/ev/jp_matsushima.webp";
+import img104 from "./assets/ev/jp_miyajima.webp";
+import img105 from "./assets/ev/jp_miyakojima.webp";
+import img106 from "./assets/ev/jp_nagasaki.webp";
+import img107 from "./assets/ev/jp_nagatoro.webp";
+import img108 from "./assets/ev/jp_nara_deer.webp";
+import img109 from "./assets/ev/jp_naritasan.webp";
+import img110 from "./assets/ev/jp_naruto.webp";
+import img111 from "./assets/ev/jp_nikko.webp";
+import img112 from "./assets/ev/jp_noboribetsu.webp";
+import img113 from "./assets/ev/jp_okayama.webp";
+import img114 from "./assets/ev/jp_okinawa_aquarium.webp";
+import img115 from "./assets/ev/jp_omicho.webp";
+import img116 from "./assets/ev/jp_onomichi.webp";
+import img117 from "./assets/ev/jp_onsen_arima.webp";
+import img118 from "./assets/ev/jp_onsen_beppu_egg.webp";
+import img119 from "./assets/ev/jp_onsen_dogo.webp";
+import img120 from "./assets/ev/jp_onsen_gero.webp";
+import img121 from "./assets/ev/jp_onsen_ginzan.webp";
+import img122 from "./assets/ev/jp_onsen_kinosaki.webp";
+import img123 from "./assets/ev/jp_onsen_nyuto.webp";
+import img124 from "./assets/ev/jp_osaka_castle.webp";
+import img125 from "./assets/ev/jp_oshino.webp";
+import img126 from "./assets/ev/jp_otaru.webp";
+import img127 from "./assets/ev/jp_sado.webp";
+import img128 from "./assets/ev/jp_sakurajima.webp";
+import img129 from "./assets/ev/jp_sendai.webp";
+import img130 from "./assets/ev/jp_shibuya.webp";
+import img131 from "./assets/ev/jp_shirakawago.webp";
+import img132 from "./assets/ev/jp_shiretoko.webp";
+import img133 from "./assets/ev/jp_shodoshima.webp";
+import img134 from "./assets/ev/jp_shuri.webp";
+import img135 from "./assets/ev/jp_takachiho.webp";
+import img136 from "./assets/ev/jp_takaosan.webp";
+import img137 from "./assets/ev/jp_takayama.webp";
+import img138 from "./assets/ev/jp_taketomi.webp";
+import img139 from "./assets/ev/jp_todaiji.webp";
+import img140 from "./assets/ev/jp_tojinbo.webp";
+import img141 from "./assets/ev/jp_tottori.webp";
+import img142 from "./assets/ev/jp_tsunoshima.webp";
+import img143 from "./assets/ev/jp_ueno.webp";
+import img144 from "./assets/ev/jp_uji.webp";
+import img145 from "./assets/ev/jp_yokohama.webp";
+import img146 from "./assets/ev/jp_zenkoji.webp";
+import img147 from "./assets/ev/live3_01.webp";
+import img148 from "./assets/ev/live3_02.webp";
+import img149 from "./assets/ev/live3_03.webp";
+import img150 from "./assets/ev/live3_04.webp";
+import img151 from "./assets/ev/live3_05.webp";
+import img152 from "./assets/ev/live3_06.webp";
+import img153 from "./assets/ev/live3_07.webp";
+import img154 from "./assets/ev/live3_08.webp";
+import img155 from "./assets/ev/live3_09.webp";
+import img156 from "./assets/ev/live3_10.webp";
+import img157 from "./assets/ev/live3_11.webp";
+import img158 from "./assets/ev/live3_12.webp";
+import img159 from "./assets/ev/live3_13.webp";
+import img160 from "./assets/ev/live3_14.webp";
+import img161 from "./assets/ev/live3_15.webp";
+import img162 from "./assets/ev/live3_16.webp";
+import img163 from "./assets/ev/live3_17.webp";
+import img164 from "./assets/ev/live3_18.webp";
+import img165 from "./assets/ev/onsen3_akiu.webp";
+import img166 from "./assets/ev/onsen3_antong.webp";
+import img167 from "./assets/ev/onsen3_dongpu.webp";
+import img168 from "./assets/ev/onsen3_hongye.webp";
+import img169 from "./assets/ev/onsen3_ibusuki.webp";
+import img170 from "./assets/ev/onsen3_jozankei.webp";
+import img171 from "./assets/ev/onsen3_kinugawa.webp";
+import img172 from "./assets/ev/onsen3_kurokawa.webp";
+import img173 from "./assets/ev/onsen3_noboribetsu.webp";
+import img174 from "./assets/ev/onsen3_ruisui.webp";
+import img175 from "./assets/ev/onsen3_shirahama.webp";
+import img176 from "./assets/ev/onsen3_shuzenji.webp";
+import img177 from "./assets/ev/onsen3_sichongxi.webp";
+import img178 from "./assets/ev/onsen3_taian.webp";
+import img179 from "./assets/ev/onsen3_ureshino.webp";
+import img180 from "./assets/ev/onsen3_wulai.webp";
+import img181 from "./assets/ev/onsen3_yangmingshan.webp";
+import img182 from "./assets/ev/onsen3_zao.webp";
+import img183 from "./assets/ev/scene_after_live.webp";
+import img184 from "./assets/ev/scene_album.webp";
+import img185 from "./assets/ev/scene_arrangement.webp";
+import img186 from "./assets/ev/scene_backstage.webp";
+import img187 from "./assets/ev/scene_baking.webp";
+import img188 from "./assets/ev/scene_bath.webp";
+import img189 from "./assets/ev/scene_birthday.webp";
+import img190 from "./assets/ev/scene_bocchi_box.webp";
+import img191 from "./assets/ev/scene_bocchi_shift.webp";
+import img192 from "./assets/ev/scene_breakfast.webp";
+import img193 from "./assets/ev/scene_cat.webp";
+import img194 from "./assets/ev/scene_change_strings.webp";
+import img195 from "./assets/ev/scene_cleaning.webp";
+import img196 from "./assets/ev/scene_closing.webp";
+import img197 from "./assets/ev/scene_club_recruit.webp";
+import img198 from "./assets/ev/scene_club_room.webp";
+import img199 from "./assets/ev/scene_convenience.webp";
+import img200 from "./assets/ev/scene_cooking_fail.webp";
+import img201 from "./assets/ev/scene_dance.webp";
+import img202 from "./assets/ev/scene_demo_record.webp";
+import img203 from "./assets/ev/scene_diary.webp";
+import img204 from "./assets/ev/scene_drink_menu.webp";
+import img205 from "./assets/ev/scene_festival_cafe.webp";
+import img206 from "./assets/ev/scene_festival_prep.webp";
+import img207 from "./assets/ev/scene_gift.webp";
+import img208 from "./assets/ev/scene_graduation.webp";
+import img209 from "./assets/ev/scene_group_chat.webp";
+import img210 from "./assets/ev/scene_gym.webp";
+import img211 from "./assets/ev/scene_hair_tie.webp";
+import img212 from "./assets/ev/scene_homework.webp";
+import img213 from "./assets/ev/scene_icecream.webp";
+import img214 from "./assets/ev/scene_kita_aura.webp";
+import img215 from "./assets/ev/scene_letter.webp";
+import img216 from "./assets/ev/scene_library.webp";
+import img217 from "./assets/ev/scene_lunch_trade.webp";
+import img218 from "./assets/ev/scene_merch.webp";
+import img219 from "./assets/ev/scene_metronome.webp";
+import img220 from "./assets/ev/scene_music_class.webp";
+import img221 from "./assets/ev/scene_night_market.webp";
+import img222 from "./assets/ev/scene_nijika_photo.webp";
+import img223 from "./assets/ev/scene_oversleep.webp";
+import img224 from "./assets/ev/scene_package.webp";
+import img225 from "./assets/ev/scene_photo_walk.webp";
+import img226 from "./assets/ev/scene_playlist.webp";
+import img227 from "./assets/ev/scene_poster_wall.webp";
+import img228 from "./assets/ev/scene_promise.webp";
+import img229 from "./assets/ev/scene_rain_commute.webp";
+import img230 from "./assets/ev/scene_rain_window.webp";
+import img231 from "./assets/ev/scene_rainbow.webp";
+import img232 from "./assets/ev/scene_ramen.webp";
+import img233 from "./assets/ev/scene_relay.webp";
+import img234 from "./assets/ev/scene_rooftop.webp";
+import img235 from "./assets/ev/scene_ryo_borrow.webp";
+import img236 from "./assets/ev/scene_ryo_nap.webp";
+import img237 from "./assets/ev/scene_school_lunch.webp";
+import img238 from "./assets/ev/scene_selfie.webp";
+import img239 from "./assets/ev/scene_sleepy.webp";
+import img240 from "./assets/ev/scene_soundcheck.webp";
+import img241 from "./assets/ev/scene_starry.webp";
+import img242 from "./assets/ev/scene_stream_qa.webp";
+import img243 from "./assets/ev/scene_street_live.webp";
+import img244 from "./assets/ev/scene_study.webp";
+import img245 from "./assets/ev/scene_sunset_classroom.webp";
+import img246 from "./assets/ev/scene_tea_party.webp";
+import img247 from "./assets/ev/scene_tidy.webp";
+import img248 from "./assets/ev/scene_wardrobe.webp";
+import img249 from "./assets/ev/scene_watering.webp";
+import img250 from "./assets/ev/story3_01.webp";
+import img251 from "./assets/ev/story3_02.webp";
+import img252 from "./assets/ev/story3_03.webp";
+import img253 from "./assets/ev/story3_04.webp";
+import img254 from "./assets/ev/story3_05.webp";
+import img255 from "./assets/ev/story3_06.webp";
+import img256 from "./assets/ev/story3_07.webp";
+import img257 from "./assets/ev/story3_08.webp";
+import img258 from "./assets/ev/story3_09.webp";
+import img259 from "./assets/ev/tw2_aowanda.webp";
+import img260 from "./assets/ev/tw2_beigang.webp";
+import img261 from "./assets/ev/tw2_beipu.webp";
+import img262 from "./assets/ev/tw2_checheng.webp";
+import img263 from "./assets/ev/tw2_chimei.webp";
+import img264 from "./assets/ev/tw2_chishang.webp";
+import img265 from "./assets/ev/tw2_cijin_lighthouse.webp";
+import img266 from "./assets/ev/tw2_donggang.webp";
+import img267 from "./assets/ev/tw2_dongyin_lighthouse.webp";
+import img268 from "./assets/ev/tw2_fan_depot.webp";
+import img269 from "./assets/ev/tw2_fuguijiao.webp";
+import img270 from "./assets/ev/tw2_fushoushan.webp";
+import img271 from "./assets/ev/tw2_golden_falls.webp";
+import img272 from "./assets/ev/tw2_guangfu_sugar.webp";
+import img273 from "./assets/ev/tw2_guanwu.webp";
+import img274 from "./assets/ev/tw2_guanziling.webp";
+import img275 from "./assets/ev/tw2_guguan.webp";
+import img276 from "./assets/ev/tw2_hengchun.webp";
+import img277 from "./assets/ev/tw2_houtong_cats.webp";
+import img278 from "./assets/ev/tw2_jiji.webp";
+import img279 from "./assets/ev/tw2_jinshan.webp";
+import img280 from "./assets/ev/tw2_jiuzhize.webp";
+import img281 from "./assets/ev/tw2_kinmen_tunnel.webp";
+import img282 from "./assets/ev/tw2_lanyu_sunrise.webp";
+import img283 from "./assets/ev/tw2_lintienshan.webp";
+import img284 from "./assets/ev/tw2_liuqiu.webp";
+import img285 from "./assets/ev/tw2_liushidan.webp";
+import img286 from "./assets/ev/tw2_longpan.webp";
+import img287 from "./assets/ev/tw2_longteng.webp";
+import img288 from "./assets/ev/tw2_lotus_pond.webp";
+import img289 from "./assets/ev/tw2_luye.webp";
+import img290 from "./assets/ev/tw2_maolin_butterflies.webp";
+import img291 from "./assets/ev/tw2_meiling_fireflies.webp";
+import img292 from "./assets/ev/tw2_meinong.webp";
+import img293 from "./assets/ev/tw2_nanliao.webp";
+import img294 from "./assets/ev/tw2_neiwan.webp";
+import img295 from "./assets/ev/tw2_penghu_basalt.webp";
+import img296 from "./assets/ev/tw2_penghu_hearts.webp";
+import img297 from "./assets/ev/tw2_pingxi_lantern.webp";
+import img298 from "./assets/ev/tw2_qigu_salt.webp";
+import img299 from "./assets/ev/tw2_qinbi.webp";
+import img300 from "./assets/ev/tw2_qingjing.webp";
+import img301 from "./assets/ev/tw2_qingtiangang.webp";
+import img302 from "./assets/ev/tw2_rainbow_village.webp";
+import img303 from "./assets/ev/tw2_shengxing.webp";
+import img304 from "./assets/ev/tw2_shenkeng.webp";
+import img305 from "./assets/ev/tw2_shennong_street.webp";
+import img306 from "./assets/ev/tw2_shimen_cave.webp";
+import img307 from "./assets/ev/tw2_sicao.webp";
+import img308 from "./assets/ev/tw2_taimari_station.webp";
+import img309 from "./assets/ev/tw2_taiping_mountain.webp";
+import img310 from "./assets/ev/tw2_tianwei.webp";
+import img311 from "./assets/ev/tw2_wanggong.webp";
+import img312 from "./assets/ev/tw2_wufeng_lin.webp";
+import img313 from "./assets/ev/tw2_wulai.webp";
+import img314 from "./assets/ev/tw2_wuling.webp";
+import img315 from "./assets/ev/tw2_wutai.webp";
+import img316 from "./assets/ev/tw2_xiangshan.webp";
+import img317 from "./assets/ev/tw2_xiaowulai.webp";
+import img318 from "./assets/ev/tw2_xitou.webp";
+import img319 from "./assets/ev/tw2_xuhai.webp";
+import img320 from "./assets/ev/tw2_yehliu.webp";
+import img321 from "./assets/ev/tw2_yilan_arts.webp";
+import img322 from "./assets/ev/tw2_yinyang_sea.webp";
+import img323 from "./assets/ev/tw2_yunshanshui.webp";
+import img324 from "./assets/ev/tw2_zhenxibao.webp";
+import img325 from "./assets/ev/tw2_zhiben.webp";
+import img326 from "./assets/ev/tw2_zhinan_temple.webp";
+import img327 from "./assets/ev/tw3_aquarium.webp";
+import img328 from "./assets/ev/tw3_baguashan.webp";
+import img329 from "./assets/ev/tw3_blueprint.webp";
+import img330 from "./assets/ev/tw3_dadaocheng.webp";
+import img331 from "./assets/ev/tw3_daqiu.webp";
+import img332 from "./assets/ev/tw3_daxi.webp";
+import img333 from "./assets/ev/tw3_dongdamen.webp";
+import img334 from "./assets/ev/tw3_duoliang.webp";
+import img335 from "./assets/ev/tw3_formosa.webp";
+import img336 from "./assets/ev/tw3_fugang.webp";
+import img337 from "./assets/ev/tw3_hehuanshan.webp";
+import img338 from "./assets/ev/tw3_heping.webp";
+import img339 from "./assets/ev/tw3_hinoki.webp";
+import img340 from "./assets/ev/tw3_hsinchu.webp";
+import img341 from "./assets/ev/tw3_huoyanshan.webp";
+import img342 from "./assets/ev/tw3_huwei.webp";
+import img343 from "./assets/ev/tw3_jimmy.webp";
+import img344 from "./assets/ev/tw3_juguang.webp";
+import img345 from "./assets/ev/tw3_keelung.webp";
+import img346 from "./assets/ev/tw3_laomei.webp";
+import img347 from "./assets/ev/tw3_liyu.webp";
+import img348 from "./assets/ev/tw3_luce.webp";
+import img349 from "./assets/ev/tw3_luodong.webp";
+import img350 from "./assets/ev/tw3_maokong.webp";
+import img351 from "./assets/ev/tw3_miyahara.webp";
+import img352 from "./assets/ev/tw3_nanzhuang.webp";
+import img353 from "./assets/ev/tw3_penghu_bridge.webp";
+import img354 from "./assets/ev/tw3_puli.webp";
+import img355 from "./assets/ev/tw3_shengli.webp";
+import img356 from "./assets/ev/tw3_shenji.webp";
+import img357 from "./assets/ev/tw3_shilin.webp";
+import img358 from "./assets/ev/tw3_shimen_dam.webp";
+import img359 from "./assets/ev/tw3_south_palace.webp";
+import img360 from "./assets/ev/tw3_weiwuying.webp";
+import img361 from "./assets/ev/tw3_yuguang.webp";
+import img362 from "./assets/ev/tw3_zhuzihu.webp";
+import img363 from "./assets/ev/tw_anping.webp";
+import img364 from "./assets/ev/tw_beitou.webp";
+import img365 from "./assets/ev/tw_danshui.webp";
+import img366 from "./assets/ev/tw_fengjia.webp";
+import img367 from "./assets/ev/tw_green_island.webp";
+import img368 from "./assets/ev/tw_guishan.webp";
+import img369 from "./assets/ev/tw_jiaoxi.webp";
+import img370 from "./assets/ev/tw_jiufen.webp";
+import img371 from "./assets/ev/tw_kinmen.webp";
+import img372 from "./assets/ev/tw_lukang.webp";
+import img373 from "./assets/ev/tw_matsu.webp";
+import img374 from "./assets/ev/tw_penghu.webp";
+import img375 from "./assets/ev/tw_pier2.webp";
+import img376 from "./assets/ev/tw_qixingtan.webp";
+import img377 from "./assets/ev/tw_raohe.webp";
+import img378 from "./assets/ev/tw_sunmoon.webp";
+import img379 from "./assets/ev/coast_dajia_zhenlan.webp";
+import img380 from "./assets/ev/coast_dajia_tiezhen.webp";
+import img381 from "./assets/ev/coast_dajia_wenchang.webp";
+import img382 from "./assets/ev/coast_dajia_rinan_station.webp";
+import img383 from "./assets/ev/coast_dajia_songbai_port.webp";
+import img384 from "./assets/ev/coast_dajia_bridge.webp";
+import img385 from "./assets/ev/coast_dajia_yongxin.webp";
+import img386 from "./assets/ev/coast_daan_beach.webp";
+import img387 from "./assets/ev/coast_daan_mazu_park.webp";
+import img388 from "./assets/ev/coast_daan_turtle_park.webp";
+import img389 from "./assets/ev/coast_daan_wenliao_port.webp";
+import img390 from "./assets/ev/coast_daan_estuary.webp";
+import img391 from "./assets/ev/coast_daan_egret_forest.webp";
+import img392 from "./assets/ev/coast_daan_watershield.webp";
+import img393 from "./assets/ev/coast_waipu_wangyou_valley.webp";
+import img394 from "./assets/ev/coast_waipu_stone_park.webp";
+import img395 from "./assets/ev/coast_waipu_tung_trail.webp";
+import img396 from "./assets/ev/coast_waipu_golden_tunnel.webp";
+import img397 from "./assets/ev/coast_waipu_hujiao_market.webp";
+import img398 from "./assets/ev/coast_waipu_wangyou_bus.webp";
+import img399 from "./assets/ev/coast_waipu_hsr_view.webp";
+import img400 from "./assets/ev/coast_qingshui_gaomei.webp";
+import img401 from "./assets/ev/coast_qingshui_military_village.webp";
+import img402 from "./assets/ev/coast_qingshui_aofengshan.webp";
+import img403 from "./assets/ev/coast_qingshui_niumatou.webp";
+import img404 from "./assets/ev/coast_qingshui_station.webp";
+import img405 from "./assets/ev/coast_qingshui_ghost_cave.webp";
+import img406 from "./assets/ev/coast_qingshui_art_center.webp";
+import img407 from "./assets/ev/coast_shalu_dream_street.webp";
+import img408 from "./assets/ev/coast_shalu_meiren_village.webp";
+import img409 from "./assets/ev/coast_shalu_station.webp";
+import img410 from "./assets/ev/coast_shalu_shenbo_library.webp";
+import img411 from "./assets/ev/coast_shalu_luliao_market.webp";
+import img412 from "./assets/ev/coast_shalu_yuhuang_temple.webp";
+import img413 from "./assets/ev/coast_shalu_scenic_trail.webp";
+import img414 from "./assets/ev/coast_wuqi_fishing_port.webp";
+import img415 from "./assets/ev/coast_wuqi_taichung_port.webp";
+import img416 from "./assets/ev/coast_wuqi_old_street.webp";
+import img417 from "./assets/ev/coast_wuqi_culture_house.webp";
+import img418 from "./assets/ev/coast_wuqi_dingyuliao_park.webp";
+import img419 from "./assets/ev/coast_wuqi_outlet.webp";
+import img420 from "./assets/ev/coast_wuqi_ocean_museum.webp";
+import img421 from "./assets/ev/coast_longjing_lishui_port.webp";
+import img422 from "./assets/ev/coast_longjing_zhukeng_trail.webp";
+import img423 from "./assets/ev/coast_longjing_station.webp";
+import img424 from "./assets/ev/coast_longjing_dragon_well.webp";
+import img425 from "./assets/ev/coast_longjing_lishui_station.webp";
+import img426 from "./assets/ev/coast_longjing_wind_turbines.webp";
+import img427 from "./assets/ev/coast_longjing_wu_river_mouth.webp";
+import img428 from "./assets/ev/coast_dadu_huangxi_academy.webp";
+import img429 from "./assets/ev/coast_dadu_zhuifen_station.webp";
+import img430 from "./assets/ev/coast_dadu_station.webp";
+import img431 from "./assets/ev/coast_dadu_great_wall_trail.webp";
+import img432 from "./assets/ev/coast_dadu_blue_road.webp";
+import img433 from "./assets/ev/coast_dadu_ruijing_village.webp";
+import img434 from "./assets/ev/coast_dadu_estuary_wetland.webp";
+import img435 from "./assets/ev/world_paris.webp";
+import img436 from "./assets/ev/world_london.webp";
+import img437 from "./assets/ev/world_rome.webp";
+import img438 from "./assets/ev/world_venice.webp";
+import img439 from "./assets/ev/world_santorini.webp";
+import img440 from "./assets/ev/world_barcelona.webp";
+import img441 from "./assets/ev/world_amsterdam.webp";
+import img442 from "./assets/ev/world_prague.webp";
+import img443 from "./assets/ev/world_vienna.webp";
+import img444 from "./assets/ev/world_swiss_alps.webp";
+import img445 from "./assets/ev/world_iceland.webp";
+import img446 from "./assets/ev/world_norway_fjord.webp";
+import img447 from "./assets/ev/world_newyork.webp";
+import img448 from "./assets/ev/world_sanfrancisco.webp";
+import img449 from "./assets/ev/world_grandcanyon.webp";
+import img450 from "./assets/ev/world_hawaii.webp";
+import img451 from "./assets/ev/world_banff.webp";
+import img452 from "./assets/ev/world_machupicchu.webp";
+import img453 from "./assets/ev/world_rio.webp";
+import img454 from "./assets/ev/world_sydney.webp";
+import img455 from "./assets/ev/world_greatbarrier.webp";
+import img456 from "./assets/ev/world_bali.webp";
+import img457 from "./assets/ev/world_bangkok.webp";
+import img458 from "./assets/ev/world_singapore.webp";
+import img459 from "./assets/ev/world_kualalumpur.webp";
+import img460 from "./assets/ev/world_hongkong.webp";
+import img461 from "./assets/ev/world_seoul.webp";
+import img462 from "./assets/ev/world_busan.webp";
+import img463 from "./assets/ev/world_hanoi.webp";
+import img464 from "./assets/ev/world_danang.webp";
+import img465 from "./assets/ev/world_angkor.webp";
+import img466 from "./assets/ev/world_tajmahal.webp";
+import img467 from "./assets/ev/world_dubai.webp";
+import img468 from "./assets/ev/world_cappadocia.webp";
+import img469 from "./assets/ev/world_cairo.webp";
+import img470 from "./assets/ev/world_marrakech.webp";
+import img471 from "./assets/ev/world_capetown.webp";
+import img472 from "./assets/ev/world_queenstown.webp";
+import img473 from "./assets/ev/tour_tokyo.webp";
+import img474 from "./assets/ev/tour_osaka.webp";
+import img475 from "./assets/ev/tour_nagoya.webp";
+import img476 from "./assets/ev/tour_sapporo.webp";
+import img477 from "./assets/ev/tour_fukuoka.webp";
+import img478 from "./assets/ev/tour_sendai.webp";
+import img479 from "./assets/ev/tour_yokohama.webp";
+import img480 from "./assets/ev/tour_kobe.webp";
+import img481 from "./assets/ev/tour_kyoto.webp";
+import img482 from "./assets/ev/tour_hiroshima.webp";
+import img483 from "./assets/ev/tour_taipei.webp";
+import img484 from "./assets/ev/tour_taichung.webp";
+import img485 from "./assets/ev/tour_kaohsiung.webp";
+import img486 from "./assets/ev/tour_tainan.webp";
+import img487 from "./assets/ev/tour_seoul.webp";
+import img488 from "./assets/ev/tour_busan.webp";
+import img489 from "./assets/ev/tour_hongkong.webp";
+import img490 from "./assets/ev/tour_singapore.webp";
+import img491 from "./assets/ev/tour_bangkok.webp";
+import img492 from "./assets/ev/tour_kualalumpur.webp";
+import img493 from "./assets/ev/tour_jakarta.webp";
+import img494 from "./assets/ev/tour_manila.webp";
+import img495 from "./assets/ev/tour_sydney.webp";
+import img496 from "./assets/ev/tour_melbourne.webp";
+import img497 from "./assets/ev/tour_losangeles.webp";
+import img498 from "./assets/ev/tour_newyork.webp";
+import img499 from "./assets/ev/tour_chicago.webp";
+import img500 from "./assets/ev/tour_toronto.webp";
+import img501 from "./assets/ev/tour_london.webp";
+import img502 from "./assets/ev/tour_paris.webp";
+import img503 from "./assets/ev/tour_berlin.webp";
+import img504 from "./assets/ev/tour_amsterdam.webp";
+import img505 from "./assets/ev/tour_madrid.webp";
+import img506 from "./assets/ev/tour_milan.webp";
+import img507 from "./assets/ev/tour_stockholm.webp";
+import img508 from "./assets/ev/tour_helsinki.webp";
+import img509 from "./assets/ev/tour_dubai.webp";
+import img510 from "./assets/ev/tour_saopaulo.webp";
+import img511 from "./assets/ev/fest_tw_dragonboat.webp";
+import img512 from "./assets/ev/fest_tw_midautumn.webp";
+import img513 from "./assets/ev/fest_tw_lunarnewyear.webp";
+import img514 from "./assets/ev/fest_tw_lantern.webp";
+import img515 from "./assets/ev/fest_tw_mazu.webp";
+import img516 from "./assets/ev/fest_jp_sakura.webp";
+import img517 from "./assets/ev/fest_jp_matsuri.webp";
+import img518 from "./assets/ev/fest_jp_snow.webp";
+import img519 from "./assets/ev/fest_th_songkran.webp";
+import img520 from "./assets/ev/fest_in_diwali.webp";
+import img521 from "./assets/ev/fest_br_carnival.webp";
+import img522 from "./assets/ev/fest_es_tomatina.webp";
+import img523 from "./assets/ev/fest_mx_diademuertos.webp";
+import img524 from "./assets/ev/fest_de_oktoberfest.webp";
+import img525 from "./assets/ev/fest_vn_tet.webp";
+import img526 from "./assets/ev/fest_us_july4.webp";
+import img527 from "./assets/ev/fest_nl_tulip.webp";
+import img528 from "./assets/ev/fest_kr_lantern.webp";
+import img529 from "./assets/ev/act_th_edm.webp";
+import img530 from "./assets/ev/act_tw_megaport.webp";
+import img531 from "./assets/ev/act_jp_fujirock.webp";
+import img532 from "./assets/ev/act_uk_glastonbury.webp";
+import img533 from "./assets/ev/act_kr_kpop.webp";
+import img534 from "./assets/ev/act_tw_balloon.webp";
+import img535 from "./assets/ev/act_tw_penghu_fireworks.webp";
+import img536 from "./assets/ev/act_ca_winterlude.webp";
+import img537 from "./assets/ev/act_au_vivid.webp";
+import img538 from "./assets/ev/act_tw_sand.webp";
+import img539 from "./assets/ev/act_id_kite.webp";
+import img540 from "./assets/ev/act_us_marathon.webp";
+import img541 from "./assets/ev/act_au_surf.webp";
+import img542 from "./assets/ev/act_ch_ski.webp";
+import img543 from "./assets/ev/act_nz_stargazing.webp";
+import img544 from "./assets/ev/act_in_holi.webp";
+import img545 from "./assets/ev/act_fr_fashionweek.webp";
+import img546 from "./assets/ev/act_jp_awadance.webp";
+
+import img547 from "./assets/ev/scene_music_store.webp";
+import img548 from "./assets/ev/scene_effector.webp";
+import img549 from "./assets/ev/scene_strap.webp";
+import img550 from "./assets/ev/scene_payday.webp";
+import img551 from "./assets/ev/scene_after_school.webp";
+import img552 from "./assets/ev/scene_new_clothes.webp";
+import img553 from "./assets/ev/scene_mic_stand.webp";
+import img554 from "./assets/ev/scene_new_amp.webp";
+import img555 from "./assets/ev/scene_amp_home.webp";
+import img556 from "./assets/ev/scene_first_live.webp";
+import img557 from "./assets/ev/scene_encore.webp";
+import img558 from "./assets/ev/scene_rain_live.webp";
+import img559 from "./assets/ev/scene_dream_stage.webp";
+import img560 from "./assets/ev/scene_dream.webp";
+import img561 from "./assets/ev/scene_voice_care.webp";
+import img562 from "./assets/ev/scene_ballad.webp";
+import img563 from "./assets/ev/scene_tuner_app.webp";
+import img564 from "./assets/ev/scene_walk_park.webp";
+import img565 from "./assets/ev/scene_stationery.webp";
+import img566 from "./assets/ev/scene_record_store.webp";
+import img567 from "./assets/ev/scene_season_song.webp";
+import img568 from "./assets/ev/scene_weather_talk.webp";
+import img569 from "./assets/ev/scene_make_up.webp";
+import img570 from "./assets/ev/scene_closing2.webp";
+import img571 from "./assets/ev/battlew2_confetti.webp";
+import img572 from "./assets/ev/battlew2_trophy.webp";
+import img573 from "./assets/ev/battlew2_hug.webp";
+import img574 from "./assets/ev/battlew2_flowers.webp";
+import img575 from "./assets/ev/battlew2_jump.webp";
+import img576 from "./assets/ev/battlew2_sunrise.webp";
+import img577 from "./assets/ev/scene_vinyl.webp";
+import img578 from "./assets/ev/battlel2_review.webp";
+import img579 from "./assets/ev/battlel2_watching.webp";
+import img580 from "./assets/ev/scene_backstage_photo.webp";
+import img581 from "./assets/ev/scene_toast.webp";
+import img582 from "./assets/ev/scene_demo_studio.webp";
+import img583 from "./assets/ev/scene_club_ensemble.webp";
+import img584 from "./assets/ev/battlew2_sunset_walk.webp";
+import img585 from "./assets/ev/battlel2_hands.webp";
+import img586 from "./assets/ev/battlel2_empty_stage.webp";
+import img587 from "./assets/ev/scene_fan_letter.webp";
+import img588 from "./assets/ev/scene_tea_meeting.webp";
+import img589 from "./assets/ev/scene_class_photo.webp";
+
+export const EV_IMAGES: Record<string, string> = {
+  battlel_01: img0,
+  battlel_02: img1,
+  battlel_03: img2,
+  battlel_04: img3,
+  battlel_05: img4,
+  battlel_06: img5,
+  battlel_07: img6,
+  battlel_08: img7,
+  battlel_09: img8,
+  battlew_01: img9,
+  battlew_02: img10,
+  battlew_03: img11,
+  battlew_04: img12,
+  battlew_05: img13,
+  battlew_06: img14,
+  battlew_07: img15,
+  battlew_08: img16,
+  battlew_09: img17,
+  jp3_adachi: img18,
+  jp3_amaharashi: img19,
+  jp3_aoshima: img20,
+  jp3_azumino: img21,
+  jp3_eiheiji: img22,
+  jp3_geibikei: img23,
+  jp3_higashichaya: img24,
+  jp3_inasayama: img25,
+  jp3_itoshima: img26,
+  jp3_jigokudani: img27,
+  jp3_kegon: img28,
+  jp3_kifune: img29,
+  jp3_kintaikyo: img30,
+  jp3_kitano: img31,
+  jp3_kiyotsu: img32,
+  jp3_kokusai: img33,
+  jp3_kouri: img34,
+  jp3_kumoba: img35,
+  jp3_motosuko: img36,
+  jp3_nagoya: img37,
+  jp3_odaiba: img38,
+  jp3_oirase: img39,
+  jp3_ouchi: img40,
+  jp3_owakudani: img41,
+  jp3_shimanto: img42,
+  jp3_shirahama: img43,
+  jp3_shonan: img44,
+  jp3_skytree: img45,
+  jp3_togetsukyo: img46,
+  jp3_toya: img47,
+  jp3_tsutenkaku: img48,
+  jp3_wakakusa: img49,
+  jp3_yamadera: img50,
+  jp3_yanesen: img51,
+  jp3_yokohama_akarenga: img52,
+  jp3_zao_fox: img53,
+  jp_aizuwakamatsu: img54,
+  jp_akihabara: img55,
+  jp_aomori_nebuta: img56,
+  jp_arita: img57,
+  jp_asahiyama_zoo: img58,
+  jp_asakusa: img59,
+  jp_aso: img60,
+  jp_atami: img61,
+  jp_awaji: img62,
+  jp_beppu_hells: img63,
+  jp_biei_blue_pond: img64,
+  jp_biwako: img65,
+  jp_dazaifu: img66,
+  jp_enoshima: img67,
+  jp_fukuoka_yatai: img68,
+  jp_fukuroda: img69,
+  jp_furano: img70,
+  jp_fushimi_inari: img71,
+  jp_gion: img72,
+  jp_hakodate: img73,
+  jp_hakone_lake: img74,
+  jp_harajuku: img75,
+  jp_himeji: img76,
+  jp_hiraizumi: img77,
+  jp_hirosaki: img78,
+  jp_hiroshima: img79,
+  jp_ikaho: img80,
+  jp_ise: img81,
+  jp_ishigaki: img82,
+  jp_iya_bridge: img83,
+  jp_izumo: img84,
+  jp_kakunodate: img85,
+  jp_kamakura: img86,
+  jp_kamikochi: img87,
+  jp_kanazawa: img88,
+  jp_karuizawa: img89,
+  jp_katsurahama: img90,
+  jp_kawagoe: img91,
+  jp_kawaguchiko: img92,
+  jp_kichijoji: img93,
+  jp_kiyomizu: img94,
+  jp_kobe: img95,
+  jp_kotohira: img96,
+  jp_koyasan: img97,
+  jp_kumamoto: img98,
+  jp_kurashiki: img99,
+  jp_kurobe: img100,
+  jp_matsue: img101,
+  jp_matsumoto: img102,
+  jp_matsushima: img103,
+  jp_miyajima: img104,
+  jp_miyakojima: img105,
+  jp_nagasaki: img106,
+  jp_nagatoro: img107,
+  jp_nara_deer: img108,
+  jp_naritasan: img109,
+  jp_naruto: img110,
+  jp_nikko: img111,
+  jp_noboribetsu: img112,
+  jp_okayama: img113,
+  jp_okinawa_aquarium: img114,
+  jp_omicho: img115,
+  jp_onomichi: img116,
+  jp_onsen_arima: img117,
+  jp_onsen_beppu_egg: img118,
+  jp_onsen_dogo: img119,
+  jp_onsen_gero: img120,
+  jp_onsen_ginzan: img121,
+  jp_onsen_kinosaki: img122,
+  jp_onsen_nyuto: img123,
+  jp_osaka_castle: img124,
+  jp_oshino: img125,
+  jp_otaru: img126,
+  jp_sado: img127,
+  jp_sakurajima: img128,
+  jp_sendai: img129,
+  jp_shibuya: img130,
+  jp_shirakawago: img131,
+  jp_shiretoko: img132,
+  jp_shodoshima: img133,
+  jp_shuri: img134,
+  jp_takachiho: img135,
+  jp_takaosan: img136,
+  jp_takayama: img137,
+  jp_taketomi: img138,
+  jp_todaiji: img139,
+  jp_tojinbo: img140,
+  jp_tottori: img141,
+  jp_tsunoshima: img142,
+  jp_ueno: img143,
+  jp_uji: img144,
+  jp_yokohama: img145,
+  jp_zenkoji: img146,
+  live3_01: img147,
+  live3_02: img148,
+  live3_03: img149,
+  live3_04: img150,
+  live3_05: img151,
+  live3_06: img152,
+  live3_07: img153,
+  live3_08: img154,
+  live3_09: img155,
+  live3_10: img156,
+  live3_11: img157,
+  live3_12: img158,
+  live3_13: img159,
+  live3_14: img160,
+  live3_15: img161,
+  live3_16: img162,
+  live3_17: img163,
+  live3_18: img164,
+  onsen3_akiu: img165,
+  onsen3_antong: img166,
+  onsen3_dongpu: img167,
+  onsen3_hongye: img168,
+  onsen3_ibusuki: img169,
+  onsen3_jozankei: img170,
+  onsen3_kinugawa: img171,
+  onsen3_kurokawa: img172,
+  onsen3_noboribetsu: img173,
+  onsen3_ruisui: img174,
+  onsen3_shirahama: img175,
+  onsen3_shuzenji: img176,
+  onsen3_sichongxi: img177,
+  onsen3_taian: img178,
+  onsen3_ureshino: img179,
+  onsen3_wulai: img180,
+  onsen3_yangmingshan: img181,
+  onsen3_zao: img182,
+  scene_after_live: img183,
+  scene_album: img184,
+  scene_arrangement: img185,
+  scene_backstage: img186,
+  scene_baking: img187,
+  scene_bath: img188,
+  scene_birthday: img189,
+  scene_bocchi_box: img190,
+  scene_bocchi_shift: img191,
+  scene_breakfast: img192,
+  scene_cat: img193,
+  scene_change_strings: img194,
+  scene_cleaning: img195,
+  scene_closing: img196,
+  scene_club_recruit: img197,
+  scene_club_room: img198,
+  scene_convenience: img199,
+  scene_cooking_fail: img200,
+  scene_dance: img201,
+  scene_demo_record: img202,
+  scene_diary: img203,
+  scene_drink_menu: img204,
+  scene_festival_cafe: img205,
+  scene_festival_prep: img206,
+  scene_gift: img207,
+  scene_graduation: img208,
+  scene_group_chat: img209,
+  scene_gym: img210,
+  scene_hair_tie: img211,
+  scene_homework: img212,
+  scene_icecream: img213,
+  scene_kita_aura: img214,
+  scene_letter: img215,
+  scene_library: img216,
+  scene_lunch_trade: img217,
+  scene_merch: img218,
+  scene_metronome: img219,
+  scene_music_class: img220,
+  scene_night_market: img221,
+  scene_nijika_photo: img222,
+  scene_oversleep: img223,
+  scene_package: img224,
+  scene_photo_walk: img225,
+  scene_playlist: img226,
+  scene_poster_wall: img227,
+  scene_promise: img228,
+  scene_rain_commute: img229,
+  scene_rain_window: img230,
+  scene_rainbow: img231,
+  scene_ramen: img232,
+  scene_relay: img233,
+  scene_rooftop: img234,
+  scene_ryo_borrow: img235,
+  scene_ryo_nap: img236,
+  scene_school_lunch: img237,
+  scene_selfie: img238,
+  scene_sleepy: img239,
+  scene_soundcheck: img240,
+  scene_starry: img241,
+  scene_stream_qa: img242,
+  scene_street_live: img243,
+  scene_study: img244,
+  scene_sunset_classroom: img245,
+  scene_tea_party: img246,
+  scene_tidy: img247,
+  scene_wardrobe: img248,
+  scene_watering: img249,
+  story3_01: img250,
+  story3_02: img251,
+  story3_03: img252,
+  story3_04: img253,
+  story3_05: img254,
+  story3_06: img255,
+  story3_07: img256,
+  story3_08: img257,
+  story3_09: img258,
+  tw2_aowanda: img259,
+  tw2_beigang: img260,
+  tw2_beipu: img261,
+  tw2_checheng: img262,
+  tw2_chimei: img263,
+  tw2_chishang: img264,
+  tw2_cijin_lighthouse: img265,
+  tw2_donggang: img266,
+  tw2_dongyin_lighthouse: img267,
+  tw2_fan_depot: img268,
+  tw2_fuguijiao: img269,
+  tw2_fushoushan: img270,
+  tw2_golden_falls: img271,
+  tw2_guangfu_sugar: img272,
+  tw2_guanwu: img273,
+  tw2_guanziling: img274,
+  tw2_guguan: img275,
+  tw2_hengchun: img276,
+  tw2_houtong_cats: img277,
+  tw2_jiji: img278,
+  tw2_jinshan: img279,
+  tw2_jiuzhize: img280,
+  tw2_kinmen_tunnel: img281,
+  tw2_lanyu_sunrise: img282,
+  tw2_lintienshan: img283,
+  tw2_liuqiu: img284,
+  tw2_liushidan: img285,
+  tw2_longpan: img286,
+  tw2_longteng: img287,
+  tw2_lotus_pond: img288,
+  tw2_luye: img289,
+  tw2_maolin_butterflies: img290,
+  tw2_meiling_fireflies: img291,
+  tw2_meinong: img292,
+  tw2_nanliao: img293,
+  tw2_neiwan: img294,
+  tw2_penghu_basalt: img295,
+  tw2_penghu_hearts: img296,
+  tw2_pingxi_lantern: img297,
+  tw2_qigu_salt: img298,
+  tw2_qinbi: img299,
+  tw2_qingjing: img300,
+  tw2_qingtiangang: img301,
+  tw2_rainbow_village: img302,
+  tw2_shengxing: img303,
+  tw2_shenkeng: img304,
+  tw2_shennong_street: img305,
+  tw2_shimen_cave: img306,
+  tw2_sicao: img307,
+  tw2_taimari_station: img308,
+  tw2_taiping_mountain: img309,
+  tw2_tianwei: img310,
+  tw2_wanggong: img311,
+  tw2_wufeng_lin: img312,
+  tw2_wulai: img313,
+  tw2_wuling: img314,
+  tw2_wutai: img315,
+  tw2_xiangshan: img316,
+  tw2_xiaowulai: img317,
+  tw2_xitou: img318,
+  tw2_xuhai: img319,
+  tw2_yehliu: img320,
+  tw2_yilan_arts: img321,
+  tw2_yinyang_sea: img322,
+  tw2_yunshanshui: img323,
+  tw2_zhenxibao: img324,
+  tw2_zhiben: img325,
+  tw2_zhinan_temple: img326,
+  tw3_aquarium: img327,
+  tw3_baguashan: img328,
+  tw3_blueprint: img329,
+  tw3_dadaocheng: img330,
+  tw3_daqiu: img331,
+  tw3_daxi: img332,
+  tw3_dongdamen: img333,
+  tw3_duoliang: img334,
+  tw3_formosa: img335,
+  tw3_fugang: img336,
+  tw3_hehuanshan: img337,
+  tw3_heping: img338,
+  tw3_hinoki: img339,
+  tw3_hsinchu: img340,
+  tw3_huoyanshan: img341,
+  tw3_huwei: img342,
+  tw3_jimmy: img343,
+  tw3_juguang: img344,
+  tw3_keelung: img345,
+  tw3_laomei: img346,
+  tw3_liyu: img347,
+  tw3_luce: img348,
+  tw3_luodong: img349,
+  tw3_maokong: img350,
+  tw3_miyahara: img351,
+  tw3_nanzhuang: img352,
+  tw3_penghu_bridge: img353,
+  tw3_puli: img354,
+  tw3_shengli: img355,
+  tw3_shenji: img356,
+  tw3_shilin: img357,
+  tw3_shimen_dam: img358,
+  tw3_south_palace: img359,
+  tw3_weiwuying: img360,
+  tw3_yuguang: img361,
+  tw3_zhuzihu: img362,
+  tw_anping: img363,
+  tw_beitou: img364,
+  tw_danshui: img365,
+  tw_fengjia: img366,
+  tw_green_island: img367,
+  tw_guishan: img368,
+  tw_jiaoxi: img369,
+  tw_jiufen: img370,
+  tw_kinmen: img371,
+  tw_lukang: img372,
+  tw_matsu: img373,
+  tw_penghu: img374,
+  tw_pier2: img375,
+  tw_qixingtan: img376,
+  tw_raohe: img377,
+  tw_sunmoon: img378,
+  coast_dajia_zhenlan: img379,
+  coast_dajia_tiezhen: img380,
+  coast_dajia_wenchang: img381,
+  coast_dajia_rinan_station: img382,
+  coast_dajia_songbai_port: img383,
+  coast_dajia_bridge: img384,
+  coast_dajia_yongxin: img385,
+  coast_daan_beach: img386,
+  coast_daan_mazu_park: img387,
+  coast_daan_turtle_park: img388,
+  coast_daan_wenliao_port: img389,
+  coast_daan_estuary: img390,
+  coast_daan_egret_forest: img391,
+  coast_daan_watershield: img392,
+  coast_waipu_wangyou_valley: img393,
+  coast_waipu_stone_park: img394,
+  coast_waipu_tung_trail: img395,
+  coast_waipu_golden_tunnel: img396,
+  coast_waipu_hujiao_market: img397,
+  coast_waipu_wangyou_bus: img398,
+  coast_waipu_hsr_view: img399,
+  coast_qingshui_gaomei: img400,
+  coast_qingshui_military_village: img401,
+  coast_qingshui_aofengshan: img402,
+  coast_qingshui_niumatou: img403,
+  coast_qingshui_station: img404,
+  coast_qingshui_ghost_cave: img405,
+  coast_qingshui_art_center: img406,
+  coast_shalu_dream_street: img407,
+  coast_shalu_meiren_village: img408,
+  coast_shalu_station: img409,
+  coast_shalu_shenbo_library: img410,
+  coast_shalu_luliao_market: img411,
+  coast_shalu_yuhuang_temple: img412,
+  coast_shalu_scenic_trail: img413,
+  coast_wuqi_fishing_port: img414,
+  coast_wuqi_taichung_port: img415,
+  coast_wuqi_old_street: img416,
+  coast_wuqi_culture_house: img417,
+  coast_wuqi_dingyuliao_park: img418,
+  coast_wuqi_outlet: img419,
+  coast_wuqi_ocean_museum: img420,
+  coast_longjing_lishui_port: img421,
+  coast_longjing_zhukeng_trail: img422,
+  coast_longjing_station: img423,
+  coast_longjing_dragon_well: img424,
+  coast_longjing_lishui_station: img425,
+  coast_longjing_wind_turbines: img426,
+  coast_longjing_wu_river_mouth: img427,
+  coast_dadu_huangxi_academy: img428,
+  coast_dadu_zhuifen_station: img429,
+  coast_dadu_station: img430,
+  coast_dadu_great_wall_trail: img431,
+  coast_dadu_blue_road: img432,
+  coast_dadu_ruijing_village: img433,
+  coast_dadu_estuary_wetland: img434,
+  world_paris: img435,
+  world_london: img436,
+  world_rome: img437,
+  world_venice: img438,
+  world_santorini: img439,
+  world_barcelona: img440,
+  world_amsterdam: img441,
+  world_prague: img442,
+  world_vienna: img443,
+  world_swiss_alps: img444,
+  world_iceland: img445,
+  world_norway_fjord: img446,
+  world_newyork: img447,
+  world_sanfrancisco: img448,
+  world_grandcanyon: img449,
+  world_hawaii: img450,
+  world_banff: img451,
+  world_machupicchu: img452,
+  world_rio: img453,
+  world_sydney: img454,
+  world_greatbarrier: img455,
+  world_bali: img456,
+  world_bangkok: img457,
+  world_singapore: img458,
+  world_kualalumpur: img459,
+  world_hongkong: img460,
+  world_seoul: img461,
+  world_busan: img462,
+  world_hanoi: img463,
+  world_danang: img464,
+  world_angkor: img465,
+  world_tajmahal: img466,
+  world_dubai: img467,
+  world_cappadocia: img468,
+  world_cairo: img469,
+  world_marrakech: img470,
+  world_capetown: img471,
+  world_queenstown: img472,
+  tour_tokyo: img473,
+  tour_osaka: img474,
+  tour_nagoya: img475,
+  tour_sapporo: img476,
+  tour_fukuoka: img477,
+  tour_sendai: img478,
+  tour_yokohama: img479,
+  tour_kobe: img480,
+  tour_kyoto: img481,
+  tour_hiroshima: img482,
+  tour_taipei: img483,
+  tour_taichung: img484,
+  tour_kaohsiung: img485,
+  tour_tainan: img486,
+  tour_seoul: img487,
+  tour_busan: img488,
+  tour_hongkong: img489,
+  tour_singapore: img490,
+  tour_bangkok: img491,
+  tour_kualalumpur: img492,
+  tour_jakarta: img493,
+  tour_manila: img494,
+  tour_sydney: img495,
+  tour_melbourne: img496,
+  tour_losangeles: img497,
+  tour_newyork: img498,
+  tour_chicago: img499,
+  tour_toronto: img500,
+  tour_london: img501,
+  tour_paris: img502,
+  tour_berlin: img503,
+  tour_amsterdam: img504,
+  tour_madrid: img505,
+  tour_milan: img506,
+  tour_stockholm: img507,
+  tour_helsinki: img508,
+  tour_dubai: img509,
+  tour_saopaulo: img510,
+  fest_tw_dragonboat: img511,
+  fest_tw_midautumn: img512,
+  fest_tw_lunarnewyear: img513,
+  fest_tw_lantern: img514,
+  fest_tw_mazu: img515,
+  fest_jp_sakura: img516,
+  fest_jp_matsuri: img517,
+  fest_jp_snow: img518,
+  fest_th_songkran: img519,
+  fest_in_diwali: img520,
+  fest_br_carnival: img521,
+  fest_es_tomatina: img522,
+  fest_mx_diademuertos: img523,
+  fest_de_oktoberfest: img524,
+  fest_vn_tet: img525,
+  fest_us_july4: img526,
+  fest_nl_tulip: img527,
+  fest_kr_lantern: img528,
+  act_th_edm: img529,
+  act_tw_megaport: img530,
+  act_jp_fujirock: img531,
+  act_uk_glastonbury: img532,
+  act_kr_kpop: img533,
+  act_tw_balloon: img534,
+  act_tw_penghu_fireworks: img535,
+  act_ca_winterlude: img536,
+  act_au_vivid: img537,
+  act_tw_sand: img538,
+  act_id_kite: img539,
+  act_us_marathon: img540,
+  act_au_surf: img541,
+  act_ch_ski: img542,
+  act_nz_stargazing: img543,
+  act_in_holi: img544,
+  act_fr_fashionweek: img545,
+  act_jp_awadance: img546,
+  scene_music_store: img547,
+  scene_effector: img548,
+  scene_strap: img549,
+  scene_payday: img550,
+  scene_after_school: img551,
+  scene_new_clothes: img552,
+  scene_mic_stand: img553,
+  scene_new_amp: img554,
+  scene_amp_home: img555,
+  scene_first_live: img556,
+  scene_encore: img557,
+  scene_rain_live: img558,
+  scene_dream_stage: img559,
+  scene_dream: img560,
+  scene_voice_care: img561,
+  scene_ballad: img562,
+  scene_tuner_app: img563,
+  scene_walk_park: img564,
+  scene_stationery: img565,
+  scene_record_store: img566,
+  scene_season_song: img567,
+  scene_weather_talk: img568,
+  scene_make_up: img569,
+  scene_closing2: img570,
+  battlew2_confetti: img571,
+  battlew2_trophy: img572,
+  battlew2_hug: img573,
+  battlew2_flowers: img574,
+  battlew2_jump: img575,
+  battlew2_sunrise: img576,
+  scene_vinyl: img577,
+  battlel2_review: img578,
+  battlel2_watching: img579,
+  scene_backstage_photo: img580,
+  scene_toast: img581,
+  scene_demo_studio: img582,
+  scene_club_ensemble: img583,
+  battlew2_sunset_walk: img584,
+  battlel2_hands: img585,
+  battlel2_empty_stage: img586,
+  scene_fan_letter: img587,
+  scene_tea_meeting: img588,
+  scene_class_photo: img589,
+};
