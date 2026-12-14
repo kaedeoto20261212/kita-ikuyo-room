@@ -578,7 +578,12 @@
   from { transform: rotate(-11deg); opacity: 0.75; }
   to { transform: rotate(11deg); opacity: 1; }
 }
-.battle-vs { animation: battle-vs-pop 0.7s ease-out; }
+/* The centering translate lives here (base + keyframes), NOT in
+   Tailwind -translate-* utilities: Tailwind v4 emits those as the
+   separate `translate` property, which stacks with the keyframes'
+   transform translate and shifted the badge up-left until the pop
+   animation ended (fixed 2026-12-14). */
+.battle-vs { transform: translate(-50%, -50%); animation: battle-vs-pop 0.7s ease-out; }
 @keyframes battle-vs-pop {
   0% { transform: translate(-50%, -50%) scale(2.4) rotate(-14deg); opacity: 0; }
   60% { transform: translate(-50%, -50%) scale(0.92) rotate(4deg); opacity: 1; }
@@ -635,9 +640,11 @@
 }
 .battle-panel-hit { animation: battle-panel-shake 0.45s ease-in-out infinite; }
 @keyframes battle-panel-shake {
-  0%, 100% { transform: translateX(0) rotate(0deg); }
-  25% { transform: translateX(-3px) rotate(-0.7deg); }
-  75% { transform: translateX(3px) rotate(0.7deg); }
+  0%, 100% { transform: translate(0, 0) rotate(0deg); }
+  20% { transform: translate(-7px, 2px) rotate(-1.6deg); }
+  40% { transform: translate(6px, -2px) rotate(1.4deg); }
+  60% { transform: translate(-5px, -1px) rotate(-1.1deg); }
+  80% { transform: translate(7px, 1px) rotate(1.6deg); }
 }
 
 .battle-wave {
@@ -744,7 +751,7 @@
 .battle-levelup { animation-duration: 0.55s; }
 .battle-panel-in-left, .battle-panel-in-right { animation-duration: 0.35s; }
 .battle-panel-active { animation-duration: 0.28s; }
-.battle-panel-hit { animation-duration: 0.23s; }
+.battle-panel-hit { animation-duration: 0.18s; }
 .battle-wave { animation-duration: 0.58s; }
 .battle-wave-counter { border-style: dashed; }
 .battle-note-fly { animation-duration: 0.75s; }
@@ -787,16 +794,35 @@
   from { transform: scale(0.82) rotate(0deg); opacity: 0.85; }
   to { transform: scale(1.22) rotate(24deg); opacity: 1; }
 }
-.battle-shake { animation: battle-shake 0.4s ease-in-out; }
+.battle-shake { animation: battle-shake 0.5s ease-in-out 2; }
 @keyframes battle-shake {
-  0%, 100% { transform: translate(0, 0); }
-  20% { transform: translate(-4px, 2px); }
-  40% { transform: translate(4px, -2px); }
-  60% { transform: translate(-3px, -1px); }
-  80% { transform: translate(3px, 1px); }
+  0%, 100% { transform: translate(0, 0) rotate(0deg); }
+  15% { transform: translate(-8px, 3px) rotate(-0.7deg); }
+  30% { transform: translate(8px, -3px) rotate(0.7deg); }
+  45% { transform: translate(-7px, -2px) rotate(-0.55deg); }
+  60% { transform: translate(7px, 2px) rotate(0.55deg); }
+  75% { transform: translate(-5px, 1px) rotate(-0.4deg); }
+  90% { transform: translate(5px, -1px) rotate(0.4deg); }
+}
+.battle-shake-duel-a { animation: battle-shake-duel-a 0.38s ease-in-out; }
+.battle-shake-duel-b { animation: battle-shake-duel-b 0.38s ease-in-out; }
+@keyframes battle-shake-duel-a {
+  0%, 100% { transform: translate(0, 0) rotate(0deg); }
+  20% { transform: translate(-5px, 2px) rotate(-0.45deg); }
+  45% { transform: translate(5px, -2px) rotate(0.45deg); }
+  70% { transform: translate(-4px, -1px) rotate(-0.35deg); }
+  90% { transform: translate(3px, 1px) rotate(0.25deg); }
+}
+@keyframes battle-shake-duel-b {
+  0%, 100% { transform: translate(0, 0) rotate(0deg); }
+  20% { transform: translate(5px, -2px) rotate(0.45deg); }
+  45% { transform: translate(-5px, 2px) rotate(-0.45deg); }
+  70% { transform: translate(4px, 1px) rotate(0.35deg); }
+  90% { transform: translate(-3px, -1px) rotate(-0.25deg); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .battle-spotlight-flicker, .battle-clash, .battle-shake {
+  .battle-spotlight-flicker, .battle-clash, .battle-shake,
+  .battle-shake-duel-a, .battle-shake-duel-b {
     animation: none !important;
   }
   .battle-clash { opacity: 0; }
@@ -804,7 +830,7 @@
 
 /* ---- Battle position duels (2026-12-13) ----------------------------
    50 rival bands with emblems; five duels （主唱/吉他手/貝斯手/鼓手/
-   支持者） against black-silhouette counterparts wearing the band
+   支持者） against pale grey-white silhouette counterparts wearing the band
    emblem, then the three-song decider. Silhouettes sway to the
    beat, panel art swaps with a quick zoom, duel scores pop in,
    the VS emblem stamps in, song-round rows stagger in. */
@@ -1763,6 +1789,10 @@
 }
 @keyframes draw-rays-spin { to { transform: rotate(360deg); } }
 .draw-pillar {
+  /* Centering translate here, not Tailwind -translate-* (separate
+     `translate` property would stack with the keyframes' transform
+     and shift the pillar up-left; same fix as .battle-vs). */
+  transform: translate(-50%, -50%);
   -webkit-mask-image: linear-gradient(180deg, transparent, #000 22%, #000 78%, transparent);
   mask-image: linear-gradient(180deg, transparent, #000 22%, #000 78%, transparent);
   animation: draw-pillar-in .5s cubic-bezier(.2,.9,.3,1) both;

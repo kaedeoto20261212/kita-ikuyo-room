@@ -6,7 +6,7 @@
 // subtitle. Main interaction lines (greeting, feeding/cooking,
 // guitar practice, rest, chat, bandmate-visit replies, battle
 // win/lose, sign-in, the four-person concert special) are recorded
-// exactly. The 1,533 event lines are too many to record one by one,
+// exactly. The 1,733 event lines are too many to record one by one,
 // so event cards play a representative clip for their category and
 // event-choice replies play a representative happy reaction; outfit /
 // shop / card-draw / tarot use one representative line each. No pitch-up
@@ -71,7 +71,16 @@ export function resolveVoiceKey(
   }
   // Event-card dialogue: representative clip for its category.
   if (key.startsWith("ev_") || key.startsWith("fest_")) {
-    const cat = category && VOICE_CLIPS[`cat_${category}`] ? category : "story";
+    // Adventure categories (2026-12-14) reuse representative clips:
+    // 登山/海邊/百貨 travel with the world clip, 夜店駐唱/聯合演出
+    // perform with the concert clip.
+    const mapped =
+      category === "mount" || category === "beach" || category === "mall"
+        ? "world"
+        : category === "club" || category === "joint"
+          ? "concert"
+          : category;
+    const cat = mapped && VOICE_CLIPS[`cat_${mapped}`] ? mapped : "story";
     return `cat_${cat}`;
   }
   return null;

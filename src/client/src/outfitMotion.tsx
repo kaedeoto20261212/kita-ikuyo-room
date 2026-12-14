@@ -1,5 +1,5 @@
 // Animated outfit figures (2026-12-12, +33 world-tour sets
-// 2026-12-13): every one of the 132 outfits
+// 2026-12-13, +33 adventure sets 2026-12-14): every one of the 165 outfits
 // loops a motion that fits the clothes — stage/idol rock out with
 // notes, sport runs in place, raincoat hops in puddles, ski carves,
 // pajama sways sleepily, yukata/kimono turn gracefully, maid bows…
@@ -161,6 +161,39 @@ export const OUTFIT_MOTIONS: Record<string, OutfitMotion> = {
   kiwi_onesie: { label: "奇異鳥搖擺走路", glyphs: ["❀", "♥", "❀"], colors: ["#a8845a", "#a8d8a8", "#ffd98a"], particle: "rise" },
   cablecar_conductor: { label: "搖鈴叮噹車踏步", glyphs: ["✦", "★", "✧"], colors: ["#2e7d8c", "#ffd98a", "#7cc4e8"], particle: "rise" },
   toronto_hockey: { label: "冰上滑行揮桿", glyphs: ["❄", "●", "❄"], colors: ["#e5484d", "#ffffff", "#7cc4e8"], particle: "spray", aura: "mint" },
+  fuji_sunrise: { label: "拄登山杖看日出", glyphs: ["☀","✦","●"], colors: ["#ffd98a","#e5484d","#fff3b0"], particle: "rise", aura: "sun" },
+  yushan_summit: { label: "舉拳歡呼攻頂", glyphs: ["✦","★","✧"], colors: ["#22a06b","#ffd98a","#a8d8a8"], particle: "rise", aura: "sun" },
+  matterhorn_alpine: { label: "吹阿爾卑斯號搖鈴", glyphs: ["♪","❀","♫"], colors: ["#e5484d","#ffd98a","#ffffff"], particle: "rise", aura: "mint" },
+  everest_prayerflag: { label: "經幡飄飄踏雪", glyphs: ["❄","✦","❄"], colors: ["#7cc4e8","#e5484d","#ffd98a"], particle: "fall", aura: "mint" },
+  kilimanjaro_safari: { label: "拿望遠鏡看草原", glyphs: ["☀","❀","✦"], colors: ["#e8a33d","#a8d8a8","#ffd98a"], particle: "drift", aura: "sun" },
+  huangshan_pine: { label: "揮摺扇雲海踏步", glyphs: ["❀","✦","❀"], colors: ["#7cc4a8","#ffffff","#ffd98a"], particle: "fall", aura: "mint" },
+  montblanc_glacier: { label: "冰河上輕盈滑步", glyphs: ["❄","✦","❄"], colors: ["#7cc4e8","#ffffff","#cfe6f7"], particle: "fall", aura: "mint" },
+  okinawa_snorkel: { label: "抱蛙鞋蹦跳下水", glyphs: ["●","✦","○"], colors: ["#7cc4e8","#ffd98a","#f7a8c4"], particle: "splash", aura: "sun" },
+  kenting_swimring: { label: "抱泳圈搖搖晃晃", glyphs: ["〜","✦","●"], colors: ["#f7a8c4","#7cc4e8","#ffd98a"], particle: "drift", aura: "sun" },
+  phuket_clownfish: { label: "提小桶沙灘跳步", glyphs: ["●","✦","○"], colors: ["#e8833a","#ffffff","#7cc4e8"], particle: "splash", aura: "sun" },
+  bali_surf: { label: "抱衝浪板踏浪", glyphs: ["〜","✦","●"], colors: ["#7cc4e8","#f06a8a","#ffd98a"], particle: "spray", aura: "sun" },
+  waikiki_canoe: { label: "划船槳出海搖擺", glyphs: ["〜","❀","✦"], colors: ["#7cc4e8","#f7a8c4","#ffd98a"], particle: "drift", aura: "sun" },
+  maldives_lagoon: { label: "捧椰子潟湖轉圈", glyphs: ["✦","●","✧"], colors: ["#7cc4e8","#a8e6e0","#ffd98a"], particle: "orbit", aura: "sun" },
+  rio_beachsoccer: { label: "抱足球沙灘跳躍", glyphs: ["●","✦","●"], colors: ["#ffd98a","#22a06b","#ffffff"], particle: "spray", aura: "sun" },
+  taipei101_shopping: { label: "提購物袋開心跳步", glyphs: ["✦","♥","✧"], colors: ["#22a06b","#f06a8a","#ffd98a"], particle: "rise", aura: "pink" },
+  ginza_window: { label: "提小包優雅踏步", glyphs: ["✦","❀","✧"], colors: ["#ffffff","#f7a8c4","#ffd98a"], particle: "fall", aura: "gold" },
+  myeongdong_beauty: { label: "拿唇膏招呼客人", glyphs: ["♥","✦","♥"], colors: ["#f06a8a","#f7a8c4","#ffd98a"], particle: "rise", aura: "pink" },
+  harbourcity_cruise: { label: "提購物袋海風踏步", glyphs: ["〜","✦","♥"], colors: ["#7cc4e8","#ffffff","#f7a8c4"], particle: "drift", aura: "mint" },
+  lafayette_dome: { label: "穹頂禮服優雅轉圈", glyphs: ["✦","❀","✧"], colors: ["#e5484d","#7cc4e8","#ffd98a"], particle: "orbit", aura: "gold" },
+  fifthave_flagship: { label: "提名牌袋走秀踏步", glyphs: ["★","✦","♥"], colors: ["#ffd98a","#e8c86a","#f7a8c4"], particle: "orbit", aura: "gold" },
+  shimokitazawa_livehouse: { label: "抱星形吉他甩頭", glyphs: ["♪","♫","♪"], colors: ["#e5484d","#5b3a2e","#f06a8a"], particle: "rise", aura: "spotlight" },
+  shinsaibashi_neon: { label: "拿麥克風霓虹開唱", glyphs: ["♪","✦","♫"], colors: ["#f06a8a","#ffd98a","#7cc4e8"], particle: "rise", aura: "spotlight" },
+  hongdae_graffiti: { label: "揮螢光棒跟節奏跳", glyphs: ["✦","♪","✧"], colors: ["#7cc4e8","#f06a8a","#a8d8a8"], particle: "rise", aura: "moon" },
+  xinyi_101night: { label: "夜景下深情演唱", glyphs: ["♪","✦","♫"], colors: ["#7cc4e8","#ffd98a","#f7a8c4"], particle: "orbit", aura: "moon" },
+  khaosan_stringlights: { label: "搖沙鈴燈串跳舞", glyphs: ["♪","✦","♫"], colors: ["#ffd98a","#f06a8a","#22a06b"], particle: "rise", aura: "sun" },
+  brooklyn_underground: { label: "地下搖滾甩頭彈奏", glyphs: ["♪","⚡","♫"], colors: ["#e5484d","#7cc4e8","#ffd98a"], particle: "rise", aura: "moon" },
+  stardust_legend: { label: "與傳奇同台搖滾", glyphs: ["★","♪","✦"], colors: ["#ffd98a","#e5484d","#ffffff"], particle: "orbit", aura: "spotlight" },
+  neon_citypop: { label: "夕陽下唱City Pop", glyphs: ["♪","☀","♫"], colors: ["#e8833a","#f06a8a","#ffd98a"], particle: "drift", aura: "sun" },
+  blues_bigband: { label: "吹小號藍調搖擺", glyphs: ["♪","♫","♪"], colors: ["#e8c86a","#2e4a7a","#ffd98a"], particle: "rise", aura: "moon" },
+  symphony_rock: { label: "拉小提琴交響搖擺", glyphs: ["♪","✦","♫"], colors: ["#e8c86a","#ffd98a","#f7a8c4"], particle: "orbit", aura: "gold" },
+  aurora_choir: { label: "捧歌譜極光合唱", glyphs: ["✦","♪","✧"], colors: ["#22a06b","#7c6bb0","#ffd98a"], particle: "orbit", aura: "moon" },
+  idol_starlight: { label: "比愛心偶像舞步", glyphs: ["♥","★","✦"], colors: ["#f06a8a","#ffd98a","#f7a8c4"], particle: "orbit", aura: "spotlight" },
+  taitung_choir: { label: "提編織籃唱山海歌", glyphs: ["♪","❀","♫"], colors: ["#7cc4e8","#a8d8a8","#ffd98a"], particle: "drift", aura: "sun" },
 };
 
 // Deterministic particle slots (left %, delay s, size cqw, drift cqw).

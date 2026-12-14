@@ -16,6 +16,13 @@
 // (e.g. shopping/guitar/concert/cozy splits, battle win/lose pools),
 // plus redrawn jp_onsen_nyuto and jp3_jigokudani (foot bath /
 // watching snow monkeys from outside the water; Ryo short blue hair).
+// 2026-12-14 adventure expansion: 50 panels (mount_/beach_/
+// mall_/club_/joint_<slug>, 880x550) for the 200 new gacha
+// events — world mountains in hiking gear, beaches in modest
+// sporty swimwear, department stores with shopping bags,
+// music-club residencies and joint concerts with instruments,
+// semi-realistic painted backgrounds; 12 mismatched panels
+// redrawn, white-border scan clean on all 50.
 // 2026-12-13 festival expansion: 18 world-festival panels
 // (fest_<slug>) and 18 special-activity panels (act_<slug>), members,
 // festival clothing, actions and scenery matching each narration
@@ -613,6 +620,56 @@ import img586 from "./assets/ev/battlel2_empty_stage.webp";
 import img587 from "./assets/ev/scene_fan_letter.webp";
 import img588 from "./assets/ev/scene_tea_meeting.webp";
 import img589 from "./assets/ev/scene_class_photo.webp";
+import img590 from "./assets/ev/mount_fuji.webp";
+import img591 from "./assets/ev/mount_yushan.webp";
+import img592 from "./assets/ev/mount_matterhorn.webp";
+import img593 from "./assets/ev/mount_everest.webp";
+import img594 from "./assets/ev/mount_kilimanjaro.webp";
+import img595 from "./assets/ev/mount_machupicchu.webp";
+import img596 from "./assets/ev/mount_halfdome.webp";
+import img597 from "./assets/ev/mount_huangshan.webp";
+import img598 from "./assets/ev/mount_mtcook.webp";
+import img599 from "./assets/ev/mount_kirkjufell.webp";
+import img600 from "./assets/ev/mount_hallasan.webp";
+import img601 from "./assets/ev/mount_montblanc.webp";
+import img602 from "./assets/ev/beach_okinawa.webp";
+import img603 from "./assets/ev/beach_kenting.webp";
+import img604 from "./assets/ev/beach_phuket.webp";
+import img605 from "./assets/ev/beach_bali.webp";
+import img606 from "./assets/ev/beach_bondi.webp";
+import img607 from "./assets/ev/beach_waikiki.webp";
+import img608 from "./assets/ev/beach_maldives.webp";
+import img609 from "./assets/ev/beach_santorini.webp";
+import img610 from "./assets/ev/beach_copacabana.webp";
+import img611 from "./assets/ev/beach_haeundae.webp";
+import img612 from "./assets/ev/mall_taipei101.webp";
+import img613 from "./assets/ev/mall_ginza.webp";
+import img614 from "./assets/ev/mall_myeongdong.webp";
+import img615 from "./assets/ev/mall_harbourcity.webp";
+import img616 from "./assets/ev/mall_orchard.webp";
+import img617 from "./assets/ev/mall_lafayette.webp";
+import img618 from "./assets/ev/mall_harrods.webp";
+import img619 from "./assets/ev/mall_fifthave.webp";
+import img620 from "./assets/ev/club_shimokitazawa.webp";
+import img621 from "./assets/ev/club_shinsaibashi.webp";
+import img622 from "./assets/ev/club_hongdae.webp";
+import img623 from "./assets/ev/club_xinyi.webp";
+import img624 from "./assets/ev/club_lankwaifong.webp";
+import img625 from "./assets/ev/club_khaosan.webp";
+import img626 from "./assets/ev/club_soho.webp";
+import img627 from "./assets/ev/club_brooklyn.webp";
+import img628 from "./assets/ev/joint_stardust.webp";
+import img629 from "./assets/ev/joint_neon.webp";
+import img630 from "./assets/ev/joint_blues.webp";
+import img631 from "./assets/ev/joint_symphony.webp";
+import img632 from "./assets/ev/joint_aurora.webp";
+import img633 from "./assets/ev/joint_idol.webp";
+import img634 from "./assets/ev/joint_fog.webp";
+import img635 from "./assets/ev/joint_samba.webp";
+import img636 from "./assets/ev/joint_bollywood.webp";
+import img637 from "./assets/ev/joint_folk.webp";
+import img638 from "./assets/ev/joint_broadway.webp";
+import img639 from "./assets/ev/joint_sahara.webp";
 
 export const EV_IMAGES: Record<string, string> = {
   battlel_01: img0,
@@ -1205,4 +1262,54 @@ export const EV_IMAGES: Record<string, string> = {
   scene_fan_letter: img587,
   scene_tea_meeting: img588,
   scene_class_photo: img589,
+  mount_fuji: img590,
+  mount_yushan: img591,
+  mount_matterhorn: img592,
+  mount_everest: img593,
+  mount_kilimanjaro: img594,
+  mount_machupicchu: img595,
+  mount_halfdome: img596,
+  mount_huangshan: img597,
+  mount_mtcook: img598,
+  mount_kirkjufell: img599,
+  mount_hallasan: img600,
+  mount_montblanc: img601,
+  beach_okinawa: img602,
+  beach_kenting: img603,
+  beach_phuket: img604,
+  beach_bali: img605,
+  beach_bondi: img606,
+  beach_waikiki: img607,
+  beach_maldives: img608,
+  beach_santorini: img609,
+  beach_copacabana: img610,
+  beach_haeundae: img611,
+  mall_taipei101: img612,
+  mall_ginza: img613,
+  mall_myeongdong: img614,
+  mall_harbourcity: img615,
+  mall_orchard: img616,
+  mall_lafayette: img617,
+  mall_harrods: img618,
+  mall_fifthave: img619,
+  club_shimokitazawa: img620,
+  club_shinsaibashi: img621,
+  club_hongdae: img622,
+  club_xinyi: img623,
+  club_lankwaifong: img624,
+  club_khaosan: img625,
+  club_soho: img626,
+  club_brooklyn: img627,
+  joint_stardust: img628,
+  joint_neon: img629,
+  joint_blues: img630,
+  joint_symphony: img631,
+  joint_aurora: img632,
+  joint_idol: img633,
+  joint_fog: img634,
+  joint_samba: img635,
+  joint_bollywood: img636,
+  joint_folk: img637,
+  joint_broadway: img638,
+  joint_sahara: img639,
 };

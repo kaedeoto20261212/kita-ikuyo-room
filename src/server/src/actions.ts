@@ -5,11 +5,13 @@
 // visiting bandmate, a cached Taichung weather reading, interaction
 // cooldown timestamps, and any pending random event. Stats drift down
 // gently with elapsed time (精神 very slowly, 心情/肚子 faster;
-// kind floors — she never gets miserable). Random events (1422 in the
+// kind floors — she never gets miserable). Random events (1622 in the
 // gacha pool: story 252, Taiwan travel 260 incl. the ten old walk
 // spots, Japan travel 250, onsen 67, concert 81 incl. the rare
 // four-person concert special, battle win/lose 100, world travel 152,
-// world tour concerts 152, world festivals 54, special activities 54)
+// world tour concerts 152, world festivals 54, special activities 54,
+// adventure 200 since 2026-12-14: 登山健行 48, 海邊游泳 40,
+// 百貨購物 32, 夜店駐唱 32, 聯合演出 48)
 // trigger on
 // entering the room,
 // after interactions, on the client's periodic refresh, or manually;
@@ -51,6 +53,9 @@ CARDS, CARD_CHARACTERS, CARD_DRAW_COST, CARD_PITY_FRAGMENTS,
 CARD_RARITIES, drawCardDef, parseOwnedCards, settleCardDraw,
 } from "./cards";
 import { MUSIC_ACTIVITY_SLUGS } from "./events-festival";
+import {
+findGiftCode, normalizeGiftCode, type GiftCodeDef,
+} from "./giftCodes";
 import {
 SCRATCH_JACKPOT, SCRATCH_LINES_BIG, SCRATCH_LINES_JACKPOT,
 SCRATCH_LINES_LOSE, SCRATCH_LINES_WIN, SCRATCH_PRICE, SCRATCH_THEMES,
@@ -151,7 +156,9 @@ const roomResponse = z.object({
   }),
   // Battle charges (2026-12-13): +1 every 20 minutes, uncapped,
   // accruing offline. available counts charges usable right now;
-  // nextAt is when the next one lands. opponentMin/opponentMax are
+  // nextAt is when the next one lands. Since 2026-12-14 one battle
+  // press consumes ALL available charges at once (not 1) and the
+  // settlement is multiplied by that count. opponentMin/opponentMax are
   // the rival rank labels reachable now (our rank -30% ~ +150%, min 1 rank each way).
   battleCharges: z.object({
     available: z.number(),
@@ -169,9 +176,11 @@ const roomResponse = z.object({
     recentBattles: z.number(),
     matchLabel: z.string(),
     matchNote: z.string(),
-    // Win streak + next win's coin payout (2026-12-13): a win pays
-    // 10 coins, +10% for each consecutive win beyond the first
-    // (1連勝 10, 2連勝 11, 3連勝 12 …); a loss resets the streak.
+    // Win streak + next win's single-battle coin payout
+    // (2026-12-13): a win pays 10 coins, +10% for each consecutive
+    // win beyond the first (1連勝 10, 2連勝 11, 3連勝 12 …),
+    // multiplied by all charges consumed at once since
+    // 2026-12-14; a loss resets the streak.
     winStreak: z.number(),
     nextWinCoins: z.number(),
     nextWinBonusPct: z.number(),
@@ -301,7 +310,25 @@ const roomResponse = z.object({
     summary: z.string(),
     opponentRange: z.string(),
     matchNote: z.string(),
+    // Charges consumed by this one battle press (2026-12-14): all
+    // accumulated charges at once, and every settlement amount
+    // below (exp/rep/fans/coins/diamonds on a win, exp/rep loss
+    // on a loss) is the single-battle amount × chargesUsed. chargesLeft
+    // is therefore 0 until the next charge accrues.
+    chargesUsed: z.number(),
     chargesLeft: z.number(),
+    // Total battle experience gained (single-battle exp ×
+    // chargesUsed); 0 on a loss.
+    expGain: z.number(),
+    // Single-battle settlement amounts before the ×chargesUsed
+    // multiplication, for the result breakdown （單場 X × N 次）.
+    // repLoss here is the single-battle deduction; the total
+    // repLoss below is capped so reputation never goes negative.
+    settlementBase: z.object({
+      exp: z.number(), rep: z.number(), fans: z.number(),
+      coins: z.number(), diamonds: z.number(), repLoss: z.number(),
+      expLoss: z.number(),
+    }),
     rounds: z.array(z.object({ label: z.string(), ours: z.number(), theirs: z.number() })),
     win: z.boolean(),
     verdict: z.string(),
@@ -317,12 +344,20 @@ const roomResponse = z.object({
     repLoss: z.number(),
     repLossPct: z.number(),
     repLossBase: z.number(),
+    // Experience deducted on a loss (2026-12-14: losses now deduct
+    // both experience and reputation, each doubled from the old
+    // reputation-only amount's formula; expLossBase is the current
+    // rank's experience threshold the same drawn % applies to).
+    expLoss: z.number(),
+    expLossBase: z.number(),
     levelUp: z.object({ from: z.string(), to: z.string() }).nullable(),
     levelDown: z.object({ from: z.string(), to: z.string() }).nullable(),
     // Win coins + streak (2026-12-13): coinGain is 0 on a loss;
-    // winStreak is the streak after this battle (0 after a loss),
+    // winStreak is the streak after this battle (0 after a loss;
+    // a win adds all chargesUsed at once since 2026-12-14),
     // prevWinStreak the streak carried in, streakBonusPct the
-    // +10%-per-extra-win bonus applied to the 10-coin base.
+    // +10%-per-extra-win bonus applied to the single-battle
+    // 10-coin base before the ×chargesUsed multiplication.
     coinGain: z.number(),
     // Win diamonds (2026-12-13): a win also pays a random 1~5
     // 鑽石 for the 抽卡 collection; 0 on a loss.
@@ -476,6 +511,24 @@ const roomResponse = z.object({
     })),
     moodDelta: z.number(), energyDelta: z.number(), line: z.string(),
     big: z.boolean(), jackpot: z.boolean(),
+  }).nullable(),
+  // 禮物箱序號 (2026-12-14): the button right of the 語音 switch
+  // opens a dialog to enter a code 玄音 designates (definitions in
+  // server/src/giftCodes.ts, starting empty) and claim its currency
+  // / item reward. giftBox.history is the claim record (newest
+  // first) that also enforces once-per-code; giftResult carries
+  // the just-claimed gift for the dialog's success panel. The code
+  // list itself is never sent to the client.
+  giftBox: z.object({
+    redeemedCount: z.number(),
+    history: z.array(z.object({
+      code: z.string(), title: z.string(),
+      rewardText: z.string(), at: z.string(),
+    })),
+  }),
+  giftResult: z.object({
+    code: z.string(), title: z.string(),
+    rewardText: z.string(), message: z.string(),
   }).nullable(),
   log: z.array(
     z.object({ kind: z.string(), line: z.string(), created_at: z.string() }),
@@ -909,36 +962,56 @@ function matchInfo(state: State, recentResults: boolean[]): MatchInfo {
       + `，本次${label}（對手在我方等級 -30%～+150% 範圍內）。`;
   return { baselineWinRate, winRate, recentWinRate, recentBattles, position, label, note };
 }
-// Loss penalty (2026-12-13): losing no longer deducts coins.
-// Instead a random proportion of the current rank's reputation
-// threshold is deducted. The drawn proportion starts at 3–9% and
+// Loss penalty (2026-12-13, expanded 2026-12-14): losing no
+// longer deducts coins. Instead a random proportion of the
+// current rank's experience and reputation thresholds is
+// deducted, each amount doubled (see battleLossPenalty). The drawn proportion starts at 3–9% and
 // tapers by rank (×0.82 per rank) because thresholds grow roughly
 // twice as fast as win rewards — without the taper a late-rank loss
 // would erase many wins, with it the amount still grows with rank
 // while staying comparable to a win's reward. It is also divided by
 // the rank's threshold difficulty multiplier (the 2026-12-13
-// late-game threshold raise) and by RANK_THRESHOLD_SCALE (the later
-// flat ×10 on every threshold), so harder upgrade thresholds do not
-// inflate the deduction: the amount stays what it was under the old
-// thresholds, per the user's "對戰成功/失敗的結算則不增加". E- has
+// late-game threshold raise) and by RANK_THRESHOLD_SCALE (×10 from
+// 2026-12-13, cut to ×10/3 on 2026-12-14 when thresholds dropped
+// to a third), so moving upgrade thresholds neither inflates nor
+// deflates the deduction: the amount stays what it always was,
+// per the user's "對戰成功/失敗的結算則不增加". The displayed base
+// is the current (lower) threshold and the % rises to match. E- has
 // a 0 threshold, so the next rank's threshold is
 // the base there. The deduction is at least 1 while reputation
 // remains and never takes it negative; crossing below the threshold
 // can drop the band's rank (but never below the grandfathered
 // rank_floor).
-function battleRepLoss(rankIdx: number, reputation: number): {
-  loss: number; pct: number; base: number;
+function battleLossPenalty(
+  rankIdx: number,
+  reputation: number,
+  battleExp: number,
+): {
+  repLoss: number; expLoss: number; pct: number;
+  repBase: number; expBase: number;
 } {
-  const base = RANKS[rankIdx]!.rep > 0
-    ? RANKS[rankIdx]!.rep
-    : RANKS[Math.min(1, RANKS.length - 1)]!.rep;
+  const next = RANKS[Math.min(1, RANKS.length - 1)]!;
+  const repBase = RANKS[rankIdx]!.rep > 0 ? RANKS[rankIdx]!.rep : next.rep;
+  const expBase = RANKS[rankIdx]!.exp > 0 ? RANKS[rankIdx]!.exp : next.exp;
   const pct = ((3 + Math.random() * 6) * Math.pow(0.82, rankIdx))
     / (rankThresholdMultiplier(rankIdx) * RANK_THRESHOLD_SCALE);
-  const raw = Math.round(base * pct / 100);
-  const loss = Math.min(reputation, Math.max(reputation > 0 ? 1 : 0, raw));
-  // Five decimals: after the ×10 thresholds the drawn % at top
-  // ranks is ~0.0003~0.0009, which three decimals would show as 0.
-  return { loss, pct: Math.round(pct * 100000) / 100000, base };
+  // 2026-12-14 (user request): a loss deducts BOTH experience and
+  // reputation (experience was not deducted before), and each
+  // amount is double what the old reputation-only formula drew —
+  // the same drawn % of each threshold, ×2. Each deduction is at
+  // least 1 while that balance remains and never goes negative.
+  const deduct = (base: number, balance: number) =>
+    Math.min(balance, Math.max(balance > 0 ? 1 : 0, Math.round(base * pct / 100) * 2));
+  // Five decimals: at top ranks the drawn % is ~0.001~0.003 even
+  // after the 2026-12-14 threshold cut, which fewer decimals
+  // would round away.
+  return {
+    repLoss: deduct(repBase, reputation),
+    expLoss: deduct(expBase, battleExp),
+    pct: Math.round(pct * 100000) / 100000,
+    repBase,
+    expBase,
+  };
 }
 async function recentBattleResults(ctx: Ctx): Promise<boolean[]> {
   const db = ctx.db<typeof schema>();
@@ -948,7 +1021,19 @@ async function recentBattleResults(ctx: Ctx): Promise<boolean[]> {
     .where(eq(schema.interactionLog.kind, "battle"))
     .orderBy(desc(schema.interactionLog.id))
     .limit(10);
-  return rows.map((r) => r.line.includes("：勝利"));
+  // Since 2026-12-14 one battle press consumes all accumulated
+  // charges and settles ×that count, logged as one entry carrying
+  // 「一次消耗 N 次」; expand it back into N results so the
+  // last-10 win rate weights it as the N battles it consumed.
+  const out: boolean[] = [];
+  for (const r of rows) {
+    const raw = r.line.match(/一次消耗 (\d+) 次/)?.[1];
+    const count = raw ? Math.max(1, parseInt(raw, 10) || 1) : 1;
+    const win = r.line.includes("：勝利");
+    for (let i = 0; i < count && out.length < 10; i++) out.push(win);
+    if (out.length >= 10) break;
+  }
+  return out;
 }
 function drawOpponentRank(range: { min: number; max: number }, position: number): number {
   const n = range.max - range.min + 1;
@@ -1184,6 +1269,12 @@ function checkAchievements(state: State): [State, string[]] {
     fest54: byCat("fest") >= 54, act10: byCat("activity") >= 10,
     act25: byCat("activity") >= 25, act54: byCat("activity") >= 54,
     collect1500: ids.length >= 1500,
+    mount10: byCat("mount") >= 10, mount30: byCat("mount") >= 30,
+    beach10: byCat("beach") >= 10, beach25: byCat("beach") >= 25,
+    mall10: byCat("mall") >= 10, mall25: byCat("mall") >= 25,
+    club10: byCat("club") >= 10, club25: byCat("club") >= 25,
+    joint10: byCat("joint") >= 10, joint30: byCat("joint") >= 30,
+    collect1700: ids.length >= 1700,
     rank_d: rankIndexOf(state.battleExp, state.reputation, state.rankFloor) >= 3,
     rank_b: rankIndexOf(state.battleExp, state.reputation, state.rankFloor) >= 9,
     rank_s: rankIndexOf(state.battleExp, state.reputation, state.rankFloor) >= 15,
@@ -1223,15 +1314,200 @@ function collectEvent(state: State, def: EventDef): State {
   const ids = collectedIds(state);
   let next = ids.includes(def.id) ? state : { ...state, collected: JSON.stringify([...ids, def.id]) };
   const cat = categoryOf(def);
-  if (cat === "taiwan" || cat === "japan" || cat === "onsen" || cat === "coast" || cat === "world" || cat === "tour" || cat === "fest" || cat === "activity") {
+  if (cat === "taiwan" || cat === "japan" || cat === "onsen" || cat === "coast" || cat === "world" || cat === "tour" || cat === "fest" || cat === "activity" || cat === "mount" || cat === "beach" || cat === "mall" || cat === "club" || cat === "joint") {
     const cards = parsePostcards(next.postcards);
     if (!cards.some((c) => c.id === def.id)) {
       const card: Postcard = { id: def.id, title: def.title, image: def.image, date: taipeiDay(), text: def.dialogue.zh.split("\n")[0] ?? def.dialogue.zh };
-      next = { ...next, postcards: JSON.stringify([card, ...cards].slice(0, 1200)) };
+      next = { ...next, postcards: JSON.stringify([card, ...cards].slice(0, 2500)) };
     }
   }
   return next;
 }
+// ---- 禮物箱序號 (2026-12-14) -------------------------------------------
+// Claim record persisted in pet_state.gift_redemptions (JSON, newest
+// first). It is both the once-per-code guard and the history the
+// 禮物箱 dialog shows; codes are stored normalized (see giftCodes.ts).
+interface GiftRedemption {
+  code: string;
+  title: string;
+  rewardText: string;
+  at: string;
+}
+function parseGiftRedemptions(raw: string | null): GiftRedemption[] {
+  if (!raw) return [];
+  try {
+    const v: unknown = JSON.parse(raw);
+    if (!Array.isArray(v)) return [];
+    return v.filter(
+      (x): x is GiftRedemption =>
+        !!x && typeof x === "object" &&
+        typeof (x as GiftRedemption).code === "string" &&
+        typeof (x as GiftRedemption).title === "string" &&
+        typeof (x as GiftRedemption).rewardText === "string" &&
+        typeof (x as GiftRedemption).at === "string",
+    );
+  } catch {
+    return [];
+  }
+}
+
+// Settle one gift code's reward onto the state and describe what was
+// actually credited (ability/condition caps can trim a nominal
+// amount, so the text reports the real gain). Item ids are resolved
+// against the existing catalogs; an unknown id is a configuration
+// error in giftCodes.ts and aborts the claim before anything is
+// recorded, so the code stays redeemable once fixed.
+function applyGiftReward(
+  state: State,
+  def: GiftCodeDef,
+): { state: State; rewardText: string; coinGain: number; growth: Growth } {
+  const r = def.reward;
+  const parts: string[] = [];
+  let next = state;
+  let coinGain = 0;
+  const growth: Growth = { band: 0, vocal: 0, guitar: 0 };
+  const num = (label: string, amount: number | undefined, unit = "") => {
+    if (!amount) return;
+    parts.push(`${label} +${amount.toLocaleString("zh-TW")}${unit}`);
+  };
+
+  if (r.coins) {
+    [next, coinGain] = earnCoins(next, r.coins);
+    num("金幣", coinGain);
+  }
+  if (r.diamonds) {
+    next = { ...next, diamonds: next.diamonds + r.diamonds };
+    num("鑽石", r.diamonds);
+  }
+  if (r.cardFragments) {
+    next = { ...next, cardFragments: next.cardFragments + r.cardFragments };
+    num("保底碎片", r.cardFragments);
+  }
+  if (r.battleCharges) {
+    next = settleBattleCharges(next);
+    next = { ...next, battleCharges: next.battleCharges + r.battleCharges };
+    num("對戰次數", r.battleCharges);
+  }
+  const stat = (
+    label: string,
+    key: "bandStat" | "vocalStat" | "guitarStat",
+    growthKey: keyof Growth,
+    amount: number | undefined,
+  ) => {
+    if (!amount) return;
+    const gain = Math.max(0, Math.min(STAT_CAP - next[key], amount));
+    next = { ...next, [key]: next[key] + gain };
+    growth[growthKey] += gain;
+    parts.push(gain > 0 ? `${label} +${gain}` : `${label} 已達上限 9,999`);
+  };
+  stat("樂團", "bandStat", "band", r.band);
+  stat("唱功", "vocalStat", "vocal", r.vocal);
+  stat("吉他", "guitarStat", "guitar", r.guitar);
+  if (r.exp) {
+    next = { ...next, battleExp: next.battleExp + r.exp };
+    num("對戰經驗", r.exp);
+  }
+  if (r.reputation) {
+    next = { ...next, reputation: next.reputation + r.reputation };
+    num("聲望", r.reputation);
+  }
+  if (r.fans) {
+    next = { ...next, fans: next.fans + r.fans };
+    num("粉絲", r.fans);
+  }
+  const condition = (
+    label: string,
+    key: "energy" | "mood" | "hunger",
+    amount: number | undefined,
+  ) => {
+    if (!amount) return;
+    const after = clamp(next[key] + amount, 0);
+    const gain = after - next[key];
+    next = { ...next, [key]: after };
+    parts.push(
+      gain !== 0
+        ? `${label} ${gain > 0 ? "+" : ""}${gain}`
+        : `${label} 已達${amount > 0 ? "上限" : "下限"}`,
+    );
+  };
+  condition("精神", "energy", r.energy);
+  condition("心情", "mood", r.mood);
+  condition("肚子", "hunger", r.hunger);
+  if (r.affection) {
+    const aff = r.affection;
+    next = {
+      ...next,
+      affKita: next.affKita + (aff.kita ?? 0),
+      affBocchi: next.affBocchi + (aff.bocchi ?? 0),
+      affNijika: next.affNijika + (aff.nijika ?? 0),
+      affRyo: next.affRyo + (aff.ryo ?? 0),
+    };
+    num("喜多好感", aff.kita, "點");
+    num("小孤獨好感", aff.bocchi, "點");
+    num("虹夏好感", aff.nijika, "點");
+    num("涼好感", aff.ryo, "點");
+  }
+  if (r.outfitId) {
+    const outfit = OUTFITS.find((o) => o.id === r.outfitId);
+    if (!outfit) throw new Error("這組序號的獎勵設定有問題（找不到換裝），先跟玄音說一聲喔！");
+    if (outfitUnlocked(next, outfit.id)) {
+      parts.push(`換裝「${outfit.name}」（已擁有）`);
+    } else {
+      next = {
+        ...next,
+        ownedOutfits: JSON.stringify([...ownedOutfitIds(next), outfit.id]),
+      };
+      parts.push(`換裝「${outfit.name}」解鎖`);
+    }
+  }
+  if (r.shopItemId) {
+    const item = SHOP_ITEMS.find((i) => i.id === r.shopItemId);
+    if (!item) throw new Error("這組序號的獎勵設定有問題（找不到道具），先跟玄音說一聲喔！");
+    const e = item.effects;
+    const itemGrowth: Growth = {
+      band: shopStatGain(next.bandStat, e.band ?? 0),
+      vocal: shopStatGain(next.vocalStat, e.vocal ?? 0),
+      guitar: shopStatGain(next.guitarStat, e.guitar ?? 0),
+    };
+    growth.band += itemGrowth.band;
+    growth.vocal += itemGrowth.vocal;
+    growth.guitar += itemGrowth.guitar;
+    const effectParts: string[] = [];
+    if (itemGrowth.band) effectParts.push(`樂團 +${itemGrowth.band}`);
+    if (itemGrowth.vocal) effectParts.push(`唱功 +${itemGrowth.vocal}`);
+    if (itemGrowth.guitar) effectParts.push(`吉他 +${itemGrowth.guitar}`);
+    if (e.exp) effectParts.push(`對戰經驗 +${e.exp}`);
+    if (e.rep) effectParts.push(`聲望 +${e.rep}`);
+    if (e.energy) effectParts.push(`精神 +${e.energy}`);
+    if (e.mood) effectParts.push(`心情 +${e.mood}`);
+    if (e.hunger) effectParts.push(`肚子 +${e.hunger}`);
+    next = {
+      ...next,
+      bandStat: next.bandStat + itemGrowth.band,
+      vocalStat: next.vocalStat + itemGrowth.vocal,
+      guitarStat: next.guitarStat + itemGrowth.guitar,
+      battleExp: next.battleExp + (e.exp ?? 0),
+      reputation: next.reputation + (e.rep ?? 0),
+      energy: clamp(next.energy + (e.energy ?? 0), 0),
+      mood: clamp(next.mood + (e.mood ?? 0), 0),
+      hunger: clamp(next.hunger + (e.hunger ?? 0), 0),
+    };
+    parts.push(`道具「${item.name}」${effectParts.length ? `（${effectParts.join("、")}）` : ""}`);
+  }
+  if (r.cardId) {
+    const card = CARDS.find((c) => c.id === r.cardId);
+    if (!card) throw new Error("這組序號的獎勵設定有問題（找不到卡片），先跟玄音說一聲喔！");
+    const owned = parseOwnedCards(next.ownedCards);
+    owned[card.id] = (owned[card.id] ?? 0) + 1;
+    next = { ...next, ownedCards: JSON.stringify(owned) };
+    parts.push(`卡片「${card.character}・${card.name}（${card.rarity}）」`);
+  }
+  if (parts.length === 0) {
+    throw new Error("這組序號的獎勵設定有問題（沒有獎勵內容），先跟玄音說一聲喔！");
+  }
+  return { state: next, rewardText: parts.join("、"), coinGain, growth };
+}
+
 function festivalDef(id: string): EventDef | undefined {
   const f = FESTIVALS.find((x) => `festival:${x.id}` === id); if (!f) return undefined;
   const mk = (suffix: string, zh: string) => ({ key: `fest_${f.id}_${suffix}`, speaker: "喜多郁代" as const, zh, ja: "" });
@@ -1244,7 +1520,7 @@ function festivalDef(id: string): EventDef | undefined {
 function findEvent(id: string): EventDef | undefined {
   return ALL_EVENTS.find((e) => e.id === id) ?? festivalDef(id) ?? forcedDef(id);
 }
-type Extras = Partial<Pick<Room, "walkResult" | "visitResult" | "newAchievements" | "coinGain" | "signinReward" | "dream" | "groupChat" | "growth" | "battleResult" | "statDecay" | "affectionDecay" | "shopResult" | "tarotFresh" | "slotResult" | "scratchResult" | "cardResult">>;
+type Extras = Partial<Pick<Room, "walkResult" | "visitResult" | "newAchievements" | "coinGain" | "signinReward" | "dream" | "groupChat" | "growth" | "battleResult" | "statDecay" | "affectionDecay" | "shopResult" | "tarotFresh" | "slotResult" | "scratchResult" | "cardResult" | "giftResult">>;
 
 // Casino mood/energy effect (2026-12-12, tuned same day per user):
 // a miss — slot spin with no payout, or a scratch ticket with no
@@ -1614,6 +1890,17 @@ async function toRoom(
     casino: casinoForRoom(state),
     slotResult: extra?.slotResult ?? null,
     scratchResult: extra?.scratchResult ?? null,
+    giftBox: (() => {
+      // Show each claimed gift under its current title, so renaming
+      // a code in giftCodes.ts (e.g. 第一組序號禮包 → 演唱會收入DAY1)
+      // also updates history entries claimed under the old name.
+      const history = parseGiftRedemptions(state.giftRedemptions).map((h) => {
+        const def = findGiftCode(h.code);
+        return def ? { ...h, title: def.title } : h;
+      });
+      return { redeemedCount: history.length, history };
+    })(),
+    giftResult: extra?.giftResult ?? null,
     log: logRows.map((r) => ({
       kind: r.kind,
       line: r.line,
@@ -1681,7 +1968,7 @@ async function fetchWeather(ctx: Ctx, state: State): Promise<State> {
 export const Actions = {
   getRoom: defineAction({
     description:
-      "讀取喜多郁代房間的目前狀態（精神/心情/肚子數字、樂團/唱功/吉他能力值上限9,999（成長與商店道具增幅隨目前數值比例放大、每日削弱維持1%~5%）、樂團等級E-到SSS+與聲望、粉絲數（升級經驗與聲望門檻已全面提高10倍、對戰勝敗結算量不變，既有等級保留不降，升級只看經驗與聲望、粉絲數不列入門檻；粉絲只靠對戰勝利依對手等級等比例增加、輸了不減少，紫色列以萬為單位顯示）、四人好感度（每天首次進房各隨機衰減1~3級、不低於LV1、已解鎖換裝保留並顯示結算提示）、對話、今日串門團員、臺中天氣快取、互動冷卻與對戰可用次數（每20分鐘累積1次、可累積含離線、冷卻不顯示）、進行中的隨機事件與互動紀錄），並套用隨時間的緩慢狀態變化（精神降到10以下後其持續消耗改由心情與肚子各分攤一半；精神/心情/肚子任兩項低於10或任一項歸零時觸發強制事件「喜多的大爆發：怒吃大喝之夜」，扣100金幣、不足扣至0，數值回復至安全值）；進房間時有機率觸發隨機事件。",
+      "讀取喜多郁代房間的目前狀態（精神/心情/肚子數字、樂團/唱功/吉他能力值上限9,999（成長與商店道具增幅隨目前數值比例放大、每日削弱維持1%~5%）、樂團等級E-到SSS+與聲望、粉絲數（升級經驗與聲望門檻已降為先前的三分之一、對戰勝利經驗/聲望獎勵減半、落敗扣除經驗與聲望且金額翻倍，既有等級保留不降，升級只看經驗與聲望、粉絲數不列入門檻；粉絲只靠對戰勝利依對手等級等比例增加、輸了不減少，紫色列以萬為單位顯示）、四人好感度（每天首次進房各隨機衰減1~3級、不低於LV1、已解鎖換裝保留並顯示結算提示）、對話、今日串門團員、臺中天氣快取、互動冷卻與對戰可用次數（每20分鐘累積1次、可累積含離線、冷卻不顯示）、進行中的隨機事件與互動紀錄），並套用隨時間的緩慢狀態變化（精神降到10以下後其持續消耗改由心情與肚子各分攤一半；精神/心情/肚子任兩項低於10或任一項歸零時觸發強制事件「喜多的大爆發：怒吃大喝之夜」，扣100金幣、不足扣至0，數值回復至安全值）；進房間時有機率觸發隨機事件。",
     request: z.object({}),
     response: roomResponse,
     async handler(ctx): Promise<Room> {
@@ -1926,7 +2213,7 @@ export const Actions = {
 
   triggerEvent: defineAction({
     description:
-      "轉蛋：花費10金幣立刻觸發一個隨機事件（轉蛋池共1422個：劇情日常252、台灣旅遊260含原散步10個景點的散步回憶、日本旅遊250、溫泉67、演唱會81、對戰勝利/敗北100、世界旅遊152（38處世界景點各4篇）、巡迴演唱會152（38座巡迴城市各4場）、各國節日54（18個節日各3篇：台灣端午龍舟烤肉、中秋、春節、元宵、媽祖遶境、日本櫻花祭夏日祭典雪祭、泰國潑水節、印度排燈節、巴西嘉年華、西班牙番茄節、墨西哥亡靈節、德國啤酒節等）、特殊活動54（18種活動各3篇：泰國電音節、大港開唱、富士搖滾、K-POP音樂祭、熱氣球嘉年華、海上花火、冰雪節、燈光節、沙雕、風箏、馬拉松應援、衝浪、滑雪、觀星、侯麗節、巴黎時裝週、阿波舞等），出遊組合含四人、兩兩與單人，避免短期重複；低機率出現結束樂團四人演唱會特別事件；111個海線散步事件只由散步功能抽取、不在轉蛋池）。已有進行中事件時直接回傳該事件。",
+      "轉蛋：花費10金幣立刻觸發一個隨機事件（轉蛋池共1622個：劇情日常252、台灣旅遊260含原散步10個景點的散步回憶、日本旅遊250、溫泉67、演唱會81、對戰勝利/敗北100、世界旅遊152（38處世界景點各4篇）、巡迴演唱會152（38座巡迴城市各4場）、各國節日54（18個節日各3篇：台灣端午龍舟烤肉、中秋、春節、元宵、媽祖遶境、日本櫻花祭夏日祭典雪祭、泰國潑水節、印度排燈節、巴西嘉年華、西班牙番茄節、墨西哥亡靈節、德國啤酒節等）、特殊活動54（18種活動各3篇：泰國電音節、大港開唱、富士搖滾、K-POP音樂祭、熱氣球嘉年華、海上花火、冰雪節、燈光節、沙雕、風箏、馬拉松應援、衝浪、滑雪、觀星、侯麗節、巴黎時裝週、阿波舞等）、登山健行48（12座世界名山各4篇：富士山、玉山、馬特洪峰、聖母峰基地營、吉力馬札羅、馬丘比丘、優勝美地半圓頂、黃山、庫克山、教會山、漢拏山、白朗峰）、海邊游泳40（10處海灘各4篇：沖繩、墾丁、普吉島、峇里島、邦代、威基基、馬爾地夫、聖托里尼、里約科帕卡巴納、釜山海雲台，泳裝圖為運動型防曬衣與泳褲）、百貨購物32（8處百貨商圈各4篇：台北101、銀座、明洞、海港城、烏節路、巴黎老佛爺、倫敦哈洛德、紐約第五大道）、夜店駐唱32（8間音樂夜店各4篇：下北澤、心齋橋、弘大、信義區、蘭桂坊、考山路、倫敦Soho、布魯克林，只喝檸檬汽水與汽水）、聯合演出48（12場與原創知名樂團的聯合演出各4篇，夜店駐唱與聯合演出完成也會提升樂團／唱功與聲望），出遊組合含四人、兩兩與單人，避免短期重複；低機率出現結束樂團四人演唱會特別事件；111個海線散步事件只由散步功能抽取、不在轉蛋池；圖鑑總計1733個，新五類完成後也會留下回憶）。已有進行中事件時直接回傳該事件。",
     request: z.object({}),
     response: roomResponse,
     async handler(ctx): Promise<Room> {
@@ -1950,7 +2237,7 @@ export const Actions = {
   }),
 
   spinGacha: defineAction({
-    description: "轉蛋：花費10金幣隨機抽一個事件（共1422個：劇情日常252、台灣旅遊260含原散步景點的散步回憶、日本旅遊250、溫泉67、演唱會81、對戰100、世界旅遊152、巡迴演唱會152、各國節日54、特殊活動54，低機率四人演唱會特別事件；海線散步111個只由散步抽取）；已有進行中事件時不收費直接回傳。金幣不足會提示賺幣方式。",
+    description: "轉蛋：花費10金幣隨機抽一個事件（共1622個：劇情日常252、台灣旅遊260含原散步景點的散步回憶、日本旅遊250、溫泉67、演唱會81、對戰100、世界旅遊152、巡迴演唱會152、各國節日54、特殊活動54、登山健行48、海邊游泳40、百貨購物32、夜店駐唱32、聯合演出48，低機率四人演唱會特別事件；海線散步111個只由散步抽取，圖鑑總計1733個）；已有進行中事件時不收費直接回傳。金幣不足會提示賺幣方式。",
     request: z.object({}),
     response: roomResponse,
     async handler(ctx): Promise<Room> {
@@ -1960,7 +2247,7 @@ export const Actions = {
 
   chooseEvent: defineAction({
     description:
-      "選擇進行中隨機事件的選項（choice 為 0 或 1），套用精神/心情/肚子變化、換上喜多的回應台詞並記錄事件次數；演唱會、巡迴與音樂祭活動事件完成時樂團與唱功隨機增加（四人演唱會特別事件增幅更大，巡迴與音樂祭另加聲望），對戰勝利事件增加聲望與能力、敗北事件檢討後增加吉他與樂團；各國節日與特殊活動完成後留下回憶。",
+      "選擇進行中隨機事件的選項（choice 為 0 或 1），套用精神/心情/肚子變化、換上喜多的回應台詞並記錄事件次數；演唱會、巡迴、音樂祭活動、夜店駐唱與聯合演出事件完成時樂團與唱功隨機增加（四人演唱會特別事件增幅更大，巡迴、音樂祭、夜店駐唱與聯合演出另加聲望），對戰勝利事件增加聲望與能力、敗北事件檢討後增加吉他與樂團；各國節日、特殊活動、登山健行、海邊游泳、百貨購物、夜店駐唱與聯合演出完成後留下回憶。",
     request: z.object({ choice: z.union([z.literal(0), z.literal(1)]) }),
     response: roomResponse,
     async handler(ctx, args): Promise<Room> {
@@ -1979,8 +2266,9 @@ export const Actions = {
       const cat = categoryOf(def);
       const musicActivity = cat === "activity"
         && MUSIC_ACTIVITY_SLUGS.has(def.id.slice(4, -2));
-      if (CONCERT_EVENT_IDS.has(def.id) || cat === "concert" || cat === "tour" || musicActivity) {
-        if (cat === "tour" || musicActivity) repGain = 1 + Math.floor(Math.random() * 4);
+      if (CONCERT_EVENT_IDS.has(def.id) || cat === "concert" || cat === "tour" || cat === "club" || cat === "joint" || musicActivity) {
+        if (cat === "tour" || musicActivity || cat === "club") repGain = 1 + Math.floor(Math.random() * 4);
+        if (cat === "joint") repGain = 2 + Math.floor(Math.random() * 5);
         const special = def.id === CONCERT_EVENT.id;
         growth = {
           band: growthGain(state.bandStat, special ? 3 : 1, special ? 8 : 5),
@@ -2017,9 +2305,6 @@ export const Actions = {
         },
         choice.reply,
       );
-      if (growth.band > 0 || growth.vocal > 0 || growth.guitar > 0 || repGain > 0) {
-        state = { ...state, dialogue: state.dialogue + growthNote(growth) + (repGain > 0 ? `${growthNote(growth) ? "、" : "\n♪ "}聲望 +${repGain}` : "") };
-      }
       [state] = ensureDaily(state);
       if (!def.id.startsWith("festival:") && !def.id.startsWith("forced:")) state = collectEvent(state, def);
       let coinGain = 0;
@@ -2029,7 +2314,7 @@ export const Actions = {
       let newAchievements: string[] = [];
       [state, newAchievements] = checkAchievements(state);
       state = await save(ctx, state);
-      await addLog(ctx, "event", `事件：${def.title}${growthNote(growth).replace("\n♪ ", "（")}${repGain > 0 ? `${growthNote(growth) ? "、" : "（"}聲望 +${repGain}` : ""}${growth.band > 0 || growth.vocal > 0 || growth.guitar > 0 || repGain > 0 ? "）" : ""}`);
+      await addLog(ctx, "event", `事件：${def.title}`);
       ctx.invalidateQueries();
       return toRoom(ctx, state, { coinGain, newAchievements, growth });
     },
@@ -2057,8 +2342,69 @@ export const Actions = {
     },
   }),
 
+  redeemGiftCode: defineAction({
+    description:
+      "禮物箱序號兌換（展開資訊旁「語音」開關右邊的「禮物箱」按鈕）：輸入玄音指定的序號，領取該序號設定的特定貨幣或道具獎勵（可包含金幣、鑽石、保底碎片、對戰次數、樂團/唱功/吉他、對戰經驗、聲望、粉絲、精神/心情/肚子、四人好感點數、換裝解鎖、商店道具或收藏卡片，依序號設定而定）。序號定義在 server/src/giftCodes.ts、由玄音指定新增（第一組序號 20261212「演唱會收入DAY1」可獲得 100 金幣＋100 鑽石）；比對不分大小寫且忽略空格與連字號。每組序號只能領一次（序號另有註明可重複者除外），領過的會記錄在禮物箱歷史；序號不存在、已領過或不在有效期間內會提示原因、不會扣任何東西。",
+    request: z.object({ code: z.string().trim().min(1, "先輸入序號喔！").max(64) }),
+    response: roomResponse,
+    async handler(ctx, args): Promise<Room> {
+      let state = decayed(await ensureState(ctx), new Date());
+      state = withTodaysVisitor(state);
+      [state] = ensureDaily(state);
+      const def = findGiftCode(args.code);
+      if (!def) throw new Error("這組序號不存在喔，再確認一下拼字好嗎？");
+      const today = taipeiDay();
+      if (def.validFrom && today < def.validFrom)
+        throw new Error(`「${def.title}」還沒開放兌換，${def.validFrom} 之後再來喔！`);
+      if (def.validUntil && today > def.validUntil)
+        throw new Error(`「${def.title}」的兌換期間已經結束了（到 ${def.validUntil} 為止）。`);
+      const history = parseGiftRedemptions(state.giftRedemptions);
+      const normalized = normalizeGiftCode(def.code);
+      if (!def.repeatable && history.some((h) => h.code === normalized))
+        throw new Error(`「${def.title}」這組序號已經領過了喔！`);
+      const applied = applyGiftReward(state, def);
+      const message =
+        def.message ??
+        `哇，禮物箱裡有「${def.title}」！玄音準備的禮物，閃閃發亮，謝謝你！`;
+      state = say(applied.state, {
+        key: `gift_${normalized.toLowerCase()}`,
+        speaker: "喜多郁代",
+        zh: `${message}\n🎁 ${applied.rewardText}`,
+        ja: "",
+      });
+      state = {
+        ...state,
+        giftRedemptions: JSON.stringify([
+          {
+            code: normalized,
+            title: def.title,
+            rewardText: applied.rewardText,
+            at: new Date().toISOString(),
+          },
+          ...history,
+        ]),
+      };
+      let newAchievements: string[] = [];
+      [state, newAchievements] = checkAchievements(state);
+      state = await save(ctx, state);
+      await addLog(ctx, "gift", `禮物箱兌換「${def.title}」：${applied.rewardText}`);
+      ctx.invalidateQueries();
+      return toRoom(ctx, state, {
+        coinGain: applied.coinGain,
+        growth: applied.growth,
+        newAchievements,
+        giftResult: {
+          code: def.code,
+          title: def.title,
+          rewardText: applied.rewardText,
+          message,
+        },
+      });
+    },
+  }),
+
   setOutfit: defineAction({
-    description: "幫喜多換裝（共132套），只能換已解鎖的服裝（好感度／金幣購買／成就／圖鑑收集／節日領取解鎖，未解鎖會被拒絕），換裝後房間主畫面跟著換。",
+    description: "幫喜多換裝（共165套），只能換已解鎖的服裝（好感度／金幣購買／成就／圖鑑收集／節日領取解鎖，未解鎖會被拒絕），換裝後房間主畫面跟著換。",
     request: z.object({ outfitId: z.string() }),
     response: roomResponse,
     async handler(ctx, args): Promise<Room> {
@@ -2165,7 +2511,7 @@ export const Actions = {
 
   battle: defineAction({
     description:
-      "樂團對戰（每20分鐘累積1次、可累積含離線，介面只顯示可用次數、不顯示冷卻）：對手樂團等級在我方等級-30%～+150%內出現（至少上下各1階，範圍內都遇得到），並依勝率調整匹配：以55%勝率為基準，總勝率與近10場勝率偏離基準越高、對手在範圍內越偏強，低於基準則偏弱（偏離越大偏向越明顯），介面顯示勝率、55%基準與匹配說明，比拼演唱會自動進行。對手共50個原創樂團（不同團名、曲風、標誌圖形、配色與口號，曲風借鑑現實風格但不抄襲真實樂團名稱或標誌）；演出先進行五場對位對決——主唱對決（喜多郁代）、吉他手對決（後藤一里）、貝斯手對決（山田涼）、鼓手對決（伊地知虹夏）、支持者對決——對手成員以佩戴樂團標誌的黑人影剪影動作登場，每個樂團各位置強弱固定不同（例如某團鼓手特別強、主唱較弱）；五場對決分數由同一套確定性評估的對應能力、團員好感、當日狀態、粉絲數與總戰力差距推導，單場可以輸但不改變演唱會勝負，之後接原本三首歌（開場曲/副歌高潮/安可曲）熱度決勝，整段演出約7.5秒可跳過，結果畫面附五場對決戰績回顧。勝負由確定性多要素戰力評估決定、不擲勝負骰：等級權重、樂團/唱功/吉他能力、三圍均衡、聲望與粉絲、好感羈絆（對手為團員默契）、精神/心情/肚子與團員到場狀態、換裝造型（對手為造型魅力）、圖鑑與成就、近期事件氣勢、對戰戰績、舞台經驗、簽到與每日任務累積、塔羅運勢、曲風相性共14項加權（能力三圍上限9,999，超過999的部分以對數壓縮換算戰力；高等級對手的三圍也會成長到數千），結果顯示逐項評估明細與摘要；總戰力相同時依要素順序分勝負。贏了增加隨機樂團對戰經驗、聲望與粉絲數，粉絲增量依對手等級等比例放大（對手每高一階約多33%、越級挑戰再加成，輸了粉絲不減少），對手越強獎勵越高，並額外獲得10金幣、連勝每多1場金幣再多10%（1連勝10、2連勝11、3連勝12枚，依此類推，介面顯示目前連勝與下一場勝利金幣），勝利另外隨機獲得1~5顆鑽石（結果畫面顯示，鑽石用於轉蛋右邊的抽卡，10顆抽一次）；輸了連勝重置為0且不扣金幣，改依目前樂團等級的聲望門檻隨機比例扣聲望（比例隨等級遞減、金額隨等級增加，結果顯示扣減比例與數字，不扣成負數，跌破門檻時等級會下降、但不低於改版前既有等級）。經驗與聲望都達到門檻時樂團等級提升（E-到SSS+，越後面越困難；2026-12-13起升級經驗與聲望門檻全面提高10倍，但對戰勝利的經驗/聲望獎勵與落敗扣聲望金額都不增加，改版前既有等級保留不降，保底以上等級仍可能因扣聲望下降；粉絲數不列入升級門檻，只是對戰勝利的成長與顯示）。",
+      "樂團對戰（每20分鐘累積1次、可累積含離線，介面只顯示可用次數、不顯示冷卻；2026-12-14起按下對戰一次消耗全部累積次數、不再一次只扣1次，只進行一場演出判定勝負，結算成果乘上消耗次數：贏的對戰經驗／聲望（2026-12-14起減半）／粉絲／金幣／鑽石、輸的扣經驗與聲望（2026-12-14起兩者都扣且金額翻倍、不扣成負數）、對戰場次／勝場／連勝都×次數，心情／精神／好感／每日任務照一場演出結算，結果畫面顯示單場金額×次數的明細）：對手樂團等級在我方等級-30%～+150%內出現（至少上下各1階，範圍內都遇得到），並依勝率調整匹配：以55%勝率為基準，總勝率與近10場勝率偏離基準越高、對手在範圍內越偏強，低於基準則偏弱（偏離越大偏向越明顯），介面顯示勝率、55%基準與匹配說明，比拼演唱會自動進行。對手共50個原創樂團（不同團名、曲風、標誌圖形、配色與口號，曲風借鑑現實風格但不抄襲真實樂團名稱或標誌）；演出先進行五場對位對決——主唱對決（喜多郁代）、吉他手對決（後藤一里）、貝斯手對決（山田涼）、鼓手對決（伊地知虹夏）、支持者對決——對手成員以佩戴樂團標誌的白灰人影剪影動作登場，每個樂團各位置強弱固定不同（例如某團鼓手特別強、主唱較弱）；五場對決分數由同一套確定性評估的對應能力、團員好感、當日狀態、粉絲數與總戰力差距推導，單場可以輸但不改變演唱會勝負，之後接原本三首歌（開場曲/副歌高潮/安可曲）熱度決勝，整段演出7秒可跳過、震動特效加強（每場對位對決與三曲決勝震屏、被壓制面板劇烈搖晃），結果畫面附五場對決戰績回顧。勝負由確定性多要素戰力評估決定、不擲勝負骰：等級權重、樂團/唱功/吉他能力、三圍均衡、聲望與粉絲、好感羈絆（對手為團員默契）、精神/心情/肚子與團員到場狀態、換裝造型（對手為造型魅力）、圖鑑與成就、近期事件氣勢、對戰戰績、舞台經驗、簽到與每日任務累積、塔羅運勢、曲風相性共14項加權（能力三圍上限9,999，超過999的部分以對數壓縮換算戰力；高等級對手的三圍也會成長到數千），結果顯示逐項評估明細與摘要；總戰力相同時依要素順序分勝負。贏了增加隨機樂團對戰經驗與聲望（2026-12-14起經驗與聲望獎勵減半，粉絲／金幣／鑽石不變）與粉絲數，粉絲增量依對手等級等比例放大（對手每高一階約多33%、越級挑戰再加成，輸了粉絲不減少），對手越強獎勵越高，並額外獲得單場10金幣、連勝每多1場金幣再多10%（1連勝10、2連勝11、3連勝12枚，依此類推；一次消耗多次時以單場金幣×次數結算、連勝一次加上消耗次數），勝利另外隨機獲得單場1~5顆鑽石×次數（結果畫面顯示，鑽石用於轉蛋右邊的抽卡，10顆抽一次）；輸了連勝重置為0且不扣金幣，改依目前樂團等級的經驗與聲望門檻隨機比例扣單場經驗與聲望再×次數（2026-12-14起經驗與聲望兩者都扣、扣減金額翻倍；比例隨等級遞減、金額隨等級增加，結果顯示扣減比例與數字，不扣成負數，跌破門檻時等級會下降、但不低於改版前既有等級）。經驗與聲望都達到門檻時樂團等級提升（E-到SSS+，越後面越困難；2026-12-14起升級經驗與聲望門檻降為先前的三分之一，同日對戰勝利的經驗/聲望獎勵減半、落敗改為經驗與聲望兩者都扣且扣減金額翻倍，改版前既有等級保留不降，保底以上等級仍可能因扣聲望下降；粉絲數不列入升級門檻，只是對戰勝利的成長與顯示）。",
     request: z.object({}),
     response: roomResponse,
     async handler(ctx): Promise<Room> {
@@ -2173,13 +2519,19 @@ export const Actions = {
       state = withTodaysVisitor(state);
       [state] = ensureDaily(state);
       const now = new Date();
-      // Spend one accrued charge (20-min accrual, uncapped, offline
-      // time counts); the accrual anchor keeps running untouched.
+      // Spend ALL accrued charges at once (2026-12-14, user
+      // request: 累積的次數一次消耗、結算成果×累積的次數 — no
+      // longer 1 charge per press). One concert is performed and
+      // assessed; every settlement amount below is the
+      // single-battle amount × chargesUsed. The accrual anchor
+      // keeps running untouched, so the next charge still lands
+      // on its 20-minute schedule.
       state = settleBattleCharges(state, now);
       if (state.battleCharges <= 0) {
         throw new Error("對戰次數用完了喔！累積到次數再來挑戰吧。");
       }
-      state = { ...state, battleCharges: state.battleCharges - 1 };
+      const chargesUsed = state.battleCharges;
+      state = { ...state, battleCharges: 0 };
       const chargesLeft = state.battleCharges;
       const rankIdx = rankIndexOf(state.battleExp, state.reputation, state.rankFloor);
 
@@ -2231,10 +2583,11 @@ export const Actions = {
         vocal: oppStat(oppAvg - tilt + genreTilt.vocal),
         guitar: oppStat(oppAvg + ((seed % 7) - 3) * tiltUnit + genreTilt.guitar),
       };
-      // Rival reputation stays on the pre-×10 scale (threshold
-      // divided back out): the ×10 thresholds make levelling harder,
-      // they must not quietly strengthen every rival in the
-      // 聲望與粉絲 assessment factor or change battle settlement.
+      // Rival reputation stays on the unscaled base (threshold
+      // scale divided back out): moving the upgrade thresholds
+      // (×10, then a third of that) must not quietly strengthen or
+      // weaken every rival in the 聲望與粉絲 assessment factor or
+      // change battle settlement.
       const oppRep = oppIdx === 0
         ? seed % 9
         : Math.round((RANKS[oppIdx]!.rep / RANK_THRESHOLD_SCALE) * (0.85 + (seed % 31) / 100));
@@ -2473,49 +2826,77 @@ export const Actions = {
       // Rewards: random amounts (allowed), scaled by rival strength;
       // beating a higher-ranked band pays an upset bonus. Losing
       // deducts no coins; it deducts a random proportion of the
-      // current rank's reputation threshold instead (battleRepLoss).
-      let repGain = 0;
-      let expGain = 0;
-      let fansGain = 0;
-      let repLoss = 0;
+      // current rank's exp/rep thresholds instead, doubled
+      // (battleLossPenalty, 2026-12-14).
+      // The *Base amounts are the single-battle settlement; the
+      // settled totals multiply them by chargesUsed (2026-12-14:
+      // all accumulated charges consumed at once, 結算×次數）.
+      let repGainBase = 0;
+      let expGainBase = 0;
+      let fansGainBase = 0;
+      let repLossBaseAmt = 0;
+      let expLossBaseAmt = 0;
       let repLossPct = 0;
       let repLossBase = 0;
+      let expLossBase = 0;
       if (win) {
         const upset = oppIdx > rankIdx ? 1 + 0.3 * (oppIdx - rankIdx) : 1;
-        expGain = Math.max(1, Math.round(10 * Math.pow(1.55, oppIdx) * (0.8 + Math.random() * 0.6) * upset));
-        repGain = Math.max(1, Math.round(6 * Math.pow(1.5, oppIdx) * (0.8 + Math.random() * 0.6) * upset));
+        // 2026-12-14 (user request): win experience and reputation
+        // are halved (fans/coins/diamonds unchanged).
+        expGainBase = Math.max(1, Math.round(10 * Math.pow(1.55, oppIdx) * (0.8 + Math.random() * 0.6) * upset / 2));
+        repGainBase = Math.max(1, Math.round(6 * Math.pow(1.5, oppIdx) * (0.8 + Math.random() * 0.6) * upset / 2));
         // Fans (2026-12-13): winning also grows the fanbase in
         // proportion to the rival's rank — each rank up is worth
         // ~33% more fans, plus the same upset bonus as exp/rep
         // when the rival outranks us. Fans never decrease and are
         // display/growth only (not a rank-up threshold).
-        fansGain = Math.max(1, Math.round(5 * Math.pow(1.33, oppIdx) * (0.8 + Math.random() * 0.6) * upset));
+        fansGainBase = Math.max(1, Math.round(5 * Math.pow(1.33, oppIdx) * (0.8 + Math.random() * 0.6) * upset));
       } else {
-        const penalty = battleRepLoss(rankIdx, state.reputation);
-        repLoss = penalty.loss;
+        const penalty = battleLossPenalty(rankIdx, state.reputation, state.battleExp);
+        repLossBaseAmt = penalty.repLoss;
+        expLossBaseAmt = penalty.expLoss;
         repLossPct = penalty.pct;
-        repLossBase = penalty.base;
+        repLossBase = penalty.repBase;
+        expLossBase = penalty.expBase;
       }
+      const expGain = expGainBase * chargesUsed;
+      const repGain = repGainBase * chargesUsed;
+      const fansGain = fansGainBase * chargesUsed;
+      // The multiplied deduction still never takes reputation
+      // negative; the result shows when it was capped at 0.
+      const repLoss = Math.min(state.reputation, repLossBaseAmt * chargesUsed);
+      const expLoss = Math.min(state.battleExp, expLossBaseAmt * chargesUsed);
       const battleLines = win ? BATTLE_WIN_LINES : BATTLE_LOSE_LINES;
       const battleLineIdx = Math.floor(Math.random() * battleLines.length);
       const line = battleLines[battleLineIdx]!;
       // Win coins + streak (2026-12-13): 10 coins base, +10% per
       // consecutive win beyond the first; a loss resets the streak.
+      // Since 2026-12-14 a win adds all chargesUsed to the streak
+      // at once, and the single-battle coin amount (streak bonus
+      // of the first win in the batch) is multiplied by
+      // chargesUsed, like every other settlement amount.
       const prevWinStreak = state.battleStreak;
-      const winStreak = win ? prevWinStreak + 1 : 0;
-      const streakBonusPct = win ? (winStreak - 1) * 10 : 0;
-      const coinGain = win ? Math.round(10 * (1 + streakBonusPct / 100)) : 0;
+      const winStreak = win ? prevWinStreak + chargesUsed : 0;
+      const streakBonusPct = win ? prevWinStreak * 10 : 0;
+      const coinGainBase = win ? Math.round(10 * (1 + streakBonusPct / 100)) : 0;
+      const coinGain = coinGainBase * chargesUsed;
       // Win diamonds (2026-12-13): random 1~5 鑽石 on top of the
-      // coin reward, spent on 抽卡 (10 per draw).
-      const diamondGain = win ? 1 + Math.floor(Math.random() * 5) : 0;
+      // coin reward, spent on 抽卡 (10 per draw); the single
+      // roll is multiplied by chargesUsed (2026-12-14).
+      const diamondGainBase = win ? 1 + Math.floor(Math.random() * 5) : 0;
+      const diamondGain = diamondGainBase * chargesUsed;
       state = say(
         {
           ...state,
-          battleExp: state.battleExp + expGain,
+          battleExp: Math.max(0, state.battleExp + expGain - expLoss),
           reputation: Math.max(0, state.reputation + repGain - repLoss),
           fans: state.fans + fansGain,
-          battleCount: state.battleCount + 1,
-          battleWins: state.battleWins + (win ? 1 : 0),
+          // Battle count / wins also settle ×chargesUsed
+          // (2026-12-14): the batch counts as that many battles
+          // with this verdict. Mood/energy below stay a single
+          // concert's change.
+          battleCount: state.battleCount + chargesUsed,
+          battleWins: state.battleWins + (win ? chargesUsed : 0),
           battleStreak: winStreak,
           diamonds: state.diamonds + diamondGain,
           battleAt: now,
@@ -2540,15 +2921,23 @@ export const Actions = {
         state = { ...state, dialogue: `${state.dialogue}\n▼ 樂團等級下降：${levelDown.from} → ${levelDown.to}，下次贏回來！` };
       }
       if (coinGain > 0) [state] = earnCoins(state, coinGain);
-      if (win && winStreak >= 2) {
-        state = { ...state, dialogue: `${state.dialogue}\n♪ ${winStreak} 連勝！勝利金幣 +${coinGain}（連勝加成 +${streakBonusPct}%）、粉絲 +${fansGain.toLocaleString("zh-TW")}` };
-      } else if (win) {
-        state = { ...state, dialogue: `${state.dialogue}\n♪ 勝利金幣 +${coinGain}、粉絲 +${fansGain.toLocaleString("zh-TW")}` };
-      }
+      // Batch settlement note (2026-12-14): when more than one
+      // charge was consumed at once, say so and show the
+      // single-battle × count breakdown behind the totals.
+      const batchNote = chargesUsed > 1
+        ? `一次消耗 ${chargesUsed} 次，結算 ×${chargesUsed}！` : "";
+      const timesNote = (base: number) => chargesUsed > 1
+        ? `（單場 ${base.toLocaleString("zh-TW")} × ${chargesUsed} 次）` : "";
       if (win) {
-        state = { ...state, dialogue: `${state.dialogue}\n◆ 鑽石 +${diamondGain}（集滿 10 顆可以抽卡喔！）` };
-      } else if (prevWinStreak >= 2) {
-        state = { ...state, dialogue: `${state.dialogue}\n▼ ${prevWinStreak} 連勝中斷，連勝重置` };
+        state = { ...state, dialogue: `${state.dialogue}\n♪ ${batchNote}${winStreak >= 2 ? `${winStreak} 連勝！` : ""}勝利金幣 +${coinGain.toLocaleString("zh-TW")}${timesNote(coinGainBase)}${streakBonusPct > 0 ? `（連勝加成 +${streakBonusPct}%）` : ""}、粉絲 +${fansGain.toLocaleString("zh-TW")}${timesNote(fansGainBase)}` };
+        state = { ...state, dialogue: `${state.dialogue}\n◆ 鑽石 +${diamondGain.toLocaleString("zh-TW")}${timesNote(diamondGainBase)}（集滿 10 顆可以抽卡喔！）` };
+      } else {
+        if (chargesUsed > 1) {
+          state = { ...state, dialogue: `${state.dialogue}\n▼ ${batchNote}經驗 -${expLoss.toLocaleString("zh-TW")}（單場 -${expLossBaseAmt.toLocaleString("zh-TW")} × ${chargesUsed} 次${expLoss < expLossBaseAmt * chargesUsed ? "，扣到 0 為止" : ""}）、聲望 -${repLoss.toLocaleString("zh-TW")}（單場 -${repLossBaseAmt.toLocaleString("zh-TW")} × ${chargesUsed} 次${repLoss < repLossBaseAmt * chargesUsed ? "，扣到 0 為止" : ""}）` };
+        }
+        if (prevWinStreak >= 2) {
+          state = { ...state, dialogue: `${state.dialogue}\n▼ ${prevWinStreak} 連勝中斷，連勝重置` };
+        }
       }
       state = bumpTask(state, "battle");
       state = addAffection(state, "結束樂團", win ? 2 : 1);
@@ -2570,7 +2959,7 @@ export const Actions = {
       [state, newAchievements] = checkAchievements(state);
       state = await save(ctx, state);
       await addLog(ctx, "battle",
-        `對戰${rival.name}（${RANKS[oppIdx]!.label}）：${win ? `勝利，聲望 +${repGain}，粉絲 +${fansGain}，金幣 +${coinGain}（${winStreak} 連勝${streakBonusPct > 0 ? `，連勝加成 +${streakBonusPct}%` : ""}），鑽石 +${diamondGain}` : repLoss > 0 ? `落敗，聲望 -${repLoss}（${RANKS[rankIdx]!.label}門檻 ${repLossBase} 的 ${repLossPct}%）` : "落敗，聲望不足未扣"}${levelUp ? `，等級提升至 ${levelUp.to}` : ""}${levelDown ? `，等級下降至 ${levelDown.to}` : ""}`);
+        `對戰${rival.name}（${RANKS[oppIdx]!.label}）：${win ? `勝利（一次消耗 ${chargesUsed} 次，結算 ×${chargesUsed}），經驗 +${expGain}，聲望 +${repGain}，粉絲 +${fansGain}，金幣 +${coinGain}（單場 ${coinGainBase} × ${chargesUsed} 次，${winStreak} 連勝${streakBonusPct > 0 ? `，連勝加成 +${streakBonusPct}%` : ""}），鑽石 +${diamondGain}` : repLoss > 0 || expLoss > 0 ? `落敗（一次消耗 ${chargesUsed} 次，結算 ×${chargesUsed}），經驗 -${expLoss}（單場 -${expLossBaseAmt} × ${chargesUsed} 次${expLoss < expLossBaseAmt * chargesUsed ? "，扣到 0 為止" : ""}）、聲望 -${repLoss}（單場 -${repLossBaseAmt} × ${chargesUsed} 次${repLoss < repLossBaseAmt * chargesUsed ? "，扣到 0 為止" : ""}；依${RANKS[rankIdx]!.label}經驗門檻 ${expLossBase}／聲望門檻 ${repLossBase} 的 ${repLossPct}% 隨機扣減並翻倍）` : `落敗（一次消耗 ${chargesUsed} 次，結算 ×${chargesUsed}），經驗與聲望不足未扣`}${levelUp ? `，等級提升至 ${levelUp.to}` : ""}${levelDown ? `，等級下降至 ${levelDown.to}` : ""}`);
       ctx.invalidateQueries();
       return toRoom(ctx, state, {
         newAchievements, coinGain,
@@ -2589,8 +2978,15 @@ export const Actions = {
             rankPower: rankPower(rankIdx), abilityPower: ourAbility,
             memberPower, conditionPower, totalPower: ourTotal,
           },
-          factors, summary, opponentRange, matchNote: match.note, chargesLeft,
+          factors, summary, opponentRange, matchNote: match.note,
+          chargesUsed, chargesLeft, expGain,
+          settlementBase: {
+            exp: expGainBase, rep: repGainBase, fans: fansGainBase,
+            coins: coinGainBase, diamonds: diamondGainBase,
+            repLoss: repLossBaseAmt, expLoss: expLossBaseAmt,
+          },
           duels, rounds, win, verdict, repGain, fansGain, repLoss, repLossPct, repLossBase,
+          expLoss, expLossBase,
           levelUp, levelDown, coinGain, diamondGain, winStreak, prevWinStreak, streakBonusPct, line,
         },
       });

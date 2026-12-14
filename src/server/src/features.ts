@@ -23,7 +23,12 @@ export type Category =
   | "world"
   | "tour"
   | "fest"
-  | "activity";
+  | "activity"
+  | "mount"
+  | "beach"
+  | "mall"
+  | "club"
+  | "joint";
 export const CATEGORY_LABEL: Record<Category, string> = {
   story: "劇情日常",
   taiwan: "台灣旅遊",
@@ -36,6 +41,11 @@ export const CATEGORY_LABEL: Record<Category, string> = {
   tour: "巡迴演唱會",
   fest: "各國節日",
   activity: "特殊活動",
+  mount: "登山健行",
+  beach: "海邊游泳",
+  mall: "百貨購物",
+  club: "夜店駐唱",
+  joint: "聯合演出",
 };
 
 export function categoryOf(def: EventDef): Category {
@@ -53,6 +63,13 @@ export function categoryOf(def: EventDef): Category {
   if (def.id.startsWith("tour_")) return "tour";
   if (def.id.startsWith("fest_")) return "fest";
   if (def.id.startsWith("act_")) return "activity";
+  // Adventure expansion ids are <cat>_<slug>_<0-3>; the trailing
+  // variant digit keeps old story ids like club_recruit in story.
+  if (/^mount_.+_\d$/.test(def.id)) return "mount";
+  if (/^beach_.+_\d$/.test(def.id)) return "beach";
+  if (/^mall_.+_\d$/.test(def.id)) return "mall";
+  if (/^club_.+_\d$/.test(def.id)) return "club";
+  if (/^joint_.+_\d$/.test(def.id)) return "joint";
   if (def.id.startsWith("coast_")) return "coast";
   if (def.id.startsWith("walkold_")) return "taiwan";
   if (def.id === "concert") return "concert";
@@ -134,7 +151,7 @@ export interface OutfitDef {
   festivalFrom?: string;
   festivalTo?: string;
 }
-// 換裝共 132 套（2026-12-12 由 25 套擴充至 99 套，2026-12-13 再
+// 換裝共 165 套（2026-12-12 由 25 套擴充至 99 套，2026-12-13 再
 // +33 套參考世界旅遊／巡迴演唱會新事件：各國傳統服飾與各巡迴城市
 // 舞台服）：七大分類（日常四季／世界風情／職業角色／舞台音樂／
 // 運動武道／奇幻可愛／節慶限定），解鎖方式分散在好感度、金幣購買、
@@ -277,6 +294,41 @@ export const OUTFITS: OutfitDef[] = [
   { id: "kiwi_onesie", name: "紐西蘭奇異鳥連身裝", desc: "圓滾滾奇異鳥連身裝配長喙帽，抱著小奇異鳥，皇后鎮的吉祥物。", unlock: "330 金幣購買", category: "fantasy", price: 330 },
   { id: "cablecar_conductor", name: "舊金山叮噹車車掌裝", desc: "復古車掌制服配帽子，搖著叮噹車鈴爬舊金山的陡坡。", unlock: "達成成就「回憶大師」", category: "job", needAchievement: "postcard30" },
   { id: "toronto_hockey", name: "多倫多冰球裝", desc: "紅白冰球球衣配冰鞋，拿著球桿與冰球，楓葉國的熱血。", unlock: "喜多好感 LV64", category: "sport", needAffection: 64 },
+  // 冒險擴充 +33 套（2026-12-14）：配合登山/海邊/百貨/夜店/聯合演出
+  // 五個新事件分類設計；售價 520~999 金幣，其餘以新成就/好感/圖鑑解鎖。
+  { id: "fuji_sunrise", name: "富士山御來光登山裝", desc: "紅白登山外套配鳥居髮飾，拄著登山杖等御來光。", unlock: "達成成就「登山健行」", category: "sport", needAchievement: "mount10" },
+  { id: "yushan_summit", name: "玉山主峰攻頂裝", desc: "深綠攻頂外套配主峰石碑吊飾，舉拳歡呼登頂臺灣最高峰。", unlock: "達成成就「群山之巔」", category: "sport", needAchievement: "mount30" },
+  { id: "matterhorn_alpine", name: "馬特洪峰阿爾卑斯裝", desc: "紅格紋登山洋裝配白圍裙與牛鈴項鍊，吹著小阿爾卑斯號。", unlock: "650 金幣購買", category: "world", price: 650 },
+  { id: "everest_prayerflag", name: "聖母峰經幡裝", desc: "五色經幡圍巾配彩色羽絨外套與毛帽，基地營的祈福裝。", unlock: "880 金幣購買", category: "sport", price: 880 },
+  { id: "kilimanjaro_safari", name: "吉力馬札羅草原裝", desc: "卡其探險裝配望遠鏡，草原與雪峰同框的非洲屋脊。", unlock: "580 金幣購買", category: "world", price: 580 },
+  { id: "huangshan_pine", name: "黃山迎客松裝", desc: "青綠漢服風登山裝配松紋摺扇，雲海松石的水墨山水。", unlock: "喜多好感 LV55", category: "world", needAffection: 55 },
+  { id: "montblanc_glacier", name: "白朗峰冰河裝", desc: "冰藍毛邊羽絨洋裝配纜車吊飾，冰河上的阿爾卑斯公主。", unlock: "760 金幣購買", category: "sport", price: 760 },
+  { id: "okinawa_snorkel", name: "沖繩浮潛裝", desc: "珊瑚色防曬泳裝配浮潛面鏡與蛙鞋，古宇利島的透明海。", unlock: "520 金幣購買", category: "sport", price: 520 },
+  { id: "kenting_swimring", name: "墾丁泳圈裝", desc: "粉紅防曬上衣抱著粉紅泳圈，白沙灣的夏日少女。", unlock: "喜多好感 LV28", category: "daily", needAffection: 28 },
+  { id: "phuket_clownfish", name: "普吉島小丑魚裝", desc: "橘白條紋防曬泳裝配小丑魚髮夾，提著沙灘小桶。", unlock: "560 金幣購買", category: "sport", price: 560 },
+  { id: "bali_surf", name: "峇里島衝浪裝", desc: "扶桑花防曬上衣抱著花紋衝浪板，庫塔海灘的浪花女孩。", unlock: "達成成就「海邊游泳」", category: "sport", needAchievement: "beach10" },
+  { id: "waikiki_canoe", name: "威基基獨木舟裝", desc: "海洋藍防曬裝配花環，拿著船槳準備出海。", unlock: "620 金幣購買", category: "sport", price: 620 },
+  { id: "maldives_lagoon", name: "馬爾地夫潟湖裝", desc: "透明藍漸層洋裝配魟魚髮飾，捧著椰子飲料看潟湖。", unlock: "達成成就「潟湖假期」", category: "daily", needAchievement: "beach25" },
+  { id: "rio_beachsoccer", name: "里約沙灘足球裝", desc: "黃綠運動泳裝抱著足球，科帕卡巴納的沙灘足球少女。", unlock: "590 金幣購買", category: "sport", price: 590 },
+  { id: "taipei101_shopping", name: "台北101購物裝", desc: "綠色摩天樓紋洋裝配101髮飾，雙手提滿購物袋。", unlock: "680 金幣購買", category: "daily", price: 680 },
+  { id: "ginza_window", name: "銀座櫥窗裝", desc: "黑白優雅洋裝配珍珠髮飾，提著小包逛銀座櫥窗。", unlock: "喜多好感 LV62", category: "daily", needAffection: 62 },
+  { id: "myeongdong_beauty", name: "明洞美妝裝", desc: "粉紅美妝店圍裙洋裝，拿著唇膏與化妝刷招呼客人。", unlock: "540 金幣購買", category: "job", price: 540 },
+  { id: "harbourcity_cruise", name: "海港城郵輪裝", desc: "海軍風洋裝配郵輪髮飾，提著購物袋看維多利亞港。", unlock: "720 金幣購買", category: "daily", price: 720 },
+  { id: "lafayette_dome", name: "巴黎老佛爺穹頂裝", desc: "彩色玻璃穹頂紋禮服，拿著香水瓶的老佛爺百貨公主。", unlock: "達成成就「購物女王」", category: "world", needAchievement: "mall25" },
+  { id: "fifthave_flagship", name: "第五大道旗艦裝", desc: "金黑旗艦禮服配小皇冠，提著名牌購物袋走第五大道。", unlock: "999 金幣購買", category: "daily", price: 999 },
+  { id: "shimokitazawa_livehouse", name: "下北澤Live House裝", desc: "黑紅鉚釘搖滾裝抱著紅色星形電吉他，地下Live House的主唱。", unlock: "達成成就「夜店駐唱」", category: "stage", needAchievement: "club10" },
+  { id: "shinsaibashi_neon", name: "心齋橋霓虹駐唱裝", desc: "霓虹粉舞台洋裝配耳機項鍊，拿著麥克風在心齋橋開唱。", unlock: "660 金幣購買", category: "stage", price: 660 },
+  { id: "hongdae_graffiti", name: "弘大塗鴉俱樂部裝", desc: "塗鴉外套配螢光棒，弘大夜晚最亮的駐唱少女。", unlock: "600 金幣購買", category: "stage", price: 600 },
+  { id: "xinyi_101night", name: "信義區101夜景駐唱裝", desc: "深藍星空禮服配101髮飾，在信義區夜景下深情開唱。", unlock: "喜多好感 LV70", category: "stage", needAffection: 70 },
+  { id: "khaosan_stringlights", name: "考山路燈串駐唱裝", desc: "彩色燈串洋裝搖著沙鈴，曼谷考山路的熱鬧夜晚。", unlock: "570 金幣購買", category: "stage", price: 570 },
+  { id: "brooklyn_underground", name: "布魯克林地下俱樂部裝", desc: "黑銀地下搖滾裝配霓虹耳機，抱著紅色電吉他。", unlock: "達成成就「夜店傳奇」", category: "stage", needAchievement: "club25" },
+  { id: "stardust_legend", name: "星塵列車傳奇舞台裝", desc: "星塵銀黑長外套舞台裝，抱著紅色電吉他與傳奇同台。", unlock: "達成成就「傳奇共演」", category: "stage", needAchievement: "joint30" },
+  { id: "neon_citypop", name: "霓虹海岸線City Pop裝", desc: "夕陽漸層洋裝配薩克斯風吊飾，拿著麥克風唱City Pop。", unlock: "820 金幣購買", category: "stage", price: 820 },
+  { id: "blues_bigband", name: "午夜藍調大樂團裝", desc: "深藍燕尾服風舞台裝，吹著金色小號的藍調之夜。", unlock: "780 金幣購買", category: "stage", price: 780 },
+  { id: "symphony_rock", name: "交響搖滾金色大廳裝", desc: "金色交響禮服拉著小提琴，交響樂團與搖滾的共演。", unlock: "圖鑑收集 1200 個事件", category: "stage", needCollected: 1200 },
+  { id: "aurora_choir", name: "極光合唱團裝", desc: "極光漸層長裙配星星髮飾，捧著歌譜在極光下合唱。", unlock: "喜多好感 LV85", category: "stage", needAffection: 85 },
+  { id: "idol_starlight", name: "星光少女組打歌裝", desc: "星光粉白打歌服配耳麥，比著愛心手勢的女團舞台。", unlock: "達成成就「聯合演出」", category: "stage", needAchievement: "joint10" },
+  { id: "taitung_choir", name: "台東山海合唱裝", desc: "海洋藍白合唱洋裝配小米穗髮飾，提著編織籃唱山海之歌。", unlock: "640 金幣購買", category: "world", price: 640 },
 ];
 
 export interface RecipeDef {
@@ -356,6 +408,18 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: "act25", name: "特殊活動達人", desc: "收集 25 個特殊活動事件" },
   { id: "act54", name: "活動全制霸", desc: "收集全部 54 個特殊活動事件" },
   { id: "collect1500", name: "收藏家・1500", desc: "圖鑑收集 1500 個事件" },
+  // Adventure expansion (2026-12-14): 登山/海邊/百貨/夜店/聯合.
+  { id: "mount10", name: "登山新手", desc: "收集 10 個登山健行事件" },
+  { id: "mount30", name: "世界名山制霸之路", desc: "收集 30 個登山健行事件" },
+  { id: "beach10", name: "海邊玩家", desc: "收集 10 個海邊游泳事件" },
+  { id: "beach25", name: "世界海灘巡禮", desc: "收集 25 個海邊游泳事件" },
+  { id: "mall10", name: "購物達人", desc: "收集 10 個百貨購物事件" },
+  { id: "mall25", name: "世界百貨巡禮", desc: "收集 25 個百貨購物事件" },
+  { id: "club10", name: "駐唱歌手", desc: "收集 10 個夜店駐唱事件" },
+  { id: "club25", name: "夜店駐唱女王", desc: "收集 25 個夜店駐唱事件" },
+  { id: "joint10", name: "聯合演出初體驗", desc: "收集 10 個聯合演出事件" },
+  { id: "joint30", name: "傳奇同台之路", desc: "收集 30 個聯合演出事件" },
+  { id: "collect1700", name: "收藏家・1700", desc: "圖鑑收集 1700 個事件" },
   // 鑽石抽卡收藏 (2026-12-13): the 直播 tab became the 卡片
   // collection; live5 above was repurposed in place.
   { id: "card_draw1", name: "第一次抽卡", desc: "用鑽石抽一次卡" },
@@ -564,11 +628,13 @@ export const AFFECTION_CHAT_LINES = [
 // thresholds below are multiplied by rankThresholdMultiplier, which
 // is ~×1 for early ranks and grows quadratically to ×10 at SSS+.
 // Later the same day the user asked for every rank's experience and
-// reputation requirement to rise a further ×10 (RANK_THRESHOLD_SCALE
-// below; SSS+ exp ~964B / rep ~203B), while battle win/lose
-// settlement amounts stay exactly as they were — see battleRepLoss
-// and the rival reputation draw in actions.ts, which divide the
-// scale back out so neither the penalty nor the assessment moves.
+// reputation requirement to rise a further ×10, then on 2026-12-14
+// asked for the thresholds to drop to one third of that level
+// (RANK_THRESHOLD_SCALE = 10/3 below; SSS+ exp ~321B / rep
+// ~67.7B), while battle win/lose settlement amounts stay exactly
+// as they were — see battleLossPenalty and the rival reputation draw
+// in actions.ts, which divide the scale back out so neither the
+// penalty nor the assessment moves.
 // The rank held before each threshold raise is grandfathered via
 // pet_state.rank_floor (migrations 0019 and 0020), so nobody drops
 // a rank because the thresholds moved; ranks above that floor can
@@ -619,9 +685,17 @@ const RANK_BASE: RankDef[] = [
 export function rankThresholdMultiplier(index: number): number {
   return Math.pow(10, Math.pow(index / (RANK_BASE.length - 1), 2));
 }
-// Flat ×10 on every rank's exp/rep requirement (2026-12-13, user
-// request). Battle settlement does NOT scale with it.
-export const RANK_THRESHOLD_SCALE = 10;
+// Flat scale on every rank's exp/rep requirement: ×10 on
+// 2026-12-13 at the user's request, then cut to one third of that
+// (×10/3) on 2026-12-14 when the user asked for upgrade thresholds
+// to drop to a third of what they were. Battle settlement and
+// rival reputation divide this scale back out (see actions.ts), so
+// only the thresholds move (win/lose settlement amounts were
+// later rebalanced on 2026-12-14: win exp/rep halved, loss
+// exp+rep deduction doubled), and existing exp/rep may
+// immediately qualify for a higher
+// rank under the lower thresholds.
+export const RANK_THRESHOLD_SCALE = 10 / 3;
 export const RANKS: RankDef[] = RANK_BASE.map((r, i) => {
   const m = rankThresholdMultiplier(i) * RANK_THRESHOLD_SCALE;
   return { label: r.label, exp: Math.round(r.exp * m), rep: Math.round(r.rep * m) };
@@ -649,7 +723,7 @@ export function rankIndexOf(
 // real band's name or logo is copied. Each band carries an emblem
 // shape id + two colours + a motto: the client draws the emblem as
 // SVG and shows the band's five members （主唱/吉他手/貝斯手/鼓手/
-// 支持者） as black silhouette poses wearing that emblem during the
+// 支持者） as pale grey-white silhouette poses wearing that emblem during the
 // position duels. Stats are generated from the rival's rank at
 // battle time; per-position strengths are seeded from the band name
 // (see the duel assessment in actions.ts), so e.g. one band may

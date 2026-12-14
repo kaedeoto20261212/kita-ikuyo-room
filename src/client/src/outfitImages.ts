@@ -1,5 +1,6 @@
-// Outfit artwork for all 132 outfits (2026-12-12: 25 -> 99;
-// 2026-12-13: +33 world-tour sets). Transparent chibi full-body art,
+// Outfit artwork for all 165 outfits (2026-12-12: 25 -> 99;
+// 2026-12-13: +33 world-tour sets; 2026-12-14: +33 adventure sets,
+// head-top scan clean on all 33). Transparent chibi full-body art,
 // every set normalized to the school uniform's size (character bbox
 // 780px on an 800px-tall canvas, same bottom line) so room and
 // wardrobe previews show one consistent size; previews lazy-load.
@@ -141,6 +142,39 @@ import outfitSongkranImg from "./assets/outfit-songkran.webp";
 import outfitKiwiOnesieImg from "./assets/outfit-kiwi_onesie.webp";
 import outfitCablecarConductorImg from "./assets/outfit-cablecar_conductor.webp";
 import outfitTorontoHockeyImg from "./assets/outfit-toronto_hockey.webp";
+import outfitFujiSunriseImg from "./assets/outfit-fuji_sunrise.webp";
+import outfitYushanSummitImg from "./assets/outfit-yushan_summit.webp";
+import outfitMatterhornAlpineImg from "./assets/outfit-matterhorn_alpine.webp";
+import outfitEverestPrayerflagImg from "./assets/outfit-everest_prayerflag.webp";
+import outfitKilimanjaroSafariImg from "./assets/outfit-kilimanjaro_safari.webp";
+import outfitHuangshanPineImg from "./assets/outfit-huangshan_pine.webp";
+import outfitMontblancGlacierImg from "./assets/outfit-montblanc_glacier.webp";
+import outfitOkinawaSnorkelImg from "./assets/outfit-okinawa_snorkel.webp";
+import outfitKentingSwimringImg from "./assets/outfit-kenting_swimring.webp";
+import outfitPhuketClownfishImg from "./assets/outfit-phuket_clownfish.webp";
+import outfitBaliSurfImg from "./assets/outfit-bali_surf.webp";
+import outfitWaikikiCanoeImg from "./assets/outfit-waikiki_canoe.webp";
+import outfitMaldivesLagoonImg from "./assets/outfit-maldives_lagoon.webp";
+import outfitRioBeachsoccerImg from "./assets/outfit-rio_beachsoccer.webp";
+import outfitTaipei101ShoppingImg from "./assets/outfit-taipei101_shopping.webp";
+import outfitGinzaWindowImg from "./assets/outfit-ginza_window.webp";
+import outfitMyeongdongBeautyImg from "./assets/outfit-myeongdong_beauty.webp";
+import outfitHarbourcityCruiseImg from "./assets/outfit-harbourcity_cruise.webp";
+import outfitLafayetteDomeImg from "./assets/outfit-lafayette_dome.webp";
+import outfitFifthaveFlagshipImg from "./assets/outfit-fifthave_flagship.webp";
+import outfitShimokitazawaLivehouseImg from "./assets/outfit-shimokitazawa_livehouse.webp";
+import outfitShinsaibashiNeonImg from "./assets/outfit-shinsaibashi_neon.webp";
+import outfitHongdaeGraffitiImg from "./assets/outfit-hongdae_graffiti.webp";
+import outfitXinyi101nightImg from "./assets/outfit-xinyi_101night.webp";
+import outfitKhaosanStringlightsImg from "./assets/outfit-khaosan_stringlights.webp";
+import outfitBrooklynUndergroundImg from "./assets/outfit-brooklyn_underground.webp";
+import outfitStardustLegendImg from "./assets/outfit-stardust_legend.webp";
+import outfitNeonCitypopImg from "./assets/outfit-neon_citypop.webp";
+import outfitBluesBigbandImg from "./assets/outfit-blues_bigband.webp";
+import outfitSymphonyRockImg from "./assets/outfit-symphony_rock.webp";
+import outfitAuroraChoirImg from "./assets/outfit-aurora_choir.webp";
+import outfitIdolStarlightImg from "./assets/outfit-idol_starlight.webp";
+import outfitTaitungChoirImg from "./assets/outfit-taitung_choir.webp";
 
 export const OUTFIT_IMAGES: Record<string, string> = {
   school: kitaImg,
@@ -275,4 +309,37 @@ export const OUTFIT_IMAGES: Record<string, string> = {
   kiwi_onesie: outfitKiwiOnesieImg,
   cablecar_conductor: outfitCablecarConductorImg,
   toronto_hockey: outfitTorontoHockeyImg,
+  fuji_sunrise: outfitFujiSunriseImg,
+  yushan_summit: outfitYushanSummitImg,
+  matterhorn_alpine: outfitMatterhornAlpineImg,
+  everest_prayerflag: outfitEverestPrayerflagImg,
+  kilimanjaro_safari: outfitKilimanjaroSafariImg,
+  huangshan_pine: outfitHuangshanPineImg,
+  montblanc_glacier: outfitMontblancGlacierImg,
+  okinawa_snorkel: outfitOkinawaSnorkelImg,
+  kenting_swimring: outfitKentingSwimringImg,
+  phuket_clownfish: outfitPhuketClownfishImg,
+  bali_surf: outfitBaliSurfImg,
+  waikiki_canoe: outfitWaikikiCanoeImg,
+  maldives_lagoon: outfitMaldivesLagoonImg,
+  rio_beachsoccer: outfitRioBeachsoccerImg,
+  taipei101_shopping: outfitTaipei101ShoppingImg,
+  ginza_window: outfitGinzaWindowImg,
+  myeongdong_beauty: outfitMyeongdongBeautyImg,
+  harbourcity_cruise: outfitHarbourcityCruiseImg,
+  lafayette_dome: outfitLafayetteDomeImg,
+  fifthave_flagship: outfitFifthaveFlagshipImg,
+  shimokitazawa_livehouse: outfitShimokitazawaLivehouseImg,
+  shinsaibashi_neon: outfitShinsaibashiNeonImg,
+  hongdae_graffiti: outfitHongdaeGraffitiImg,
+  xinyi_101night: outfitXinyi101nightImg,
+  khaosan_stringlights: outfitKhaosanStringlightsImg,
+  brooklyn_underground: outfitBrooklynUndergroundImg,
+  stardust_legend: outfitStardustLegendImg,
+  neon_citypop: outfitNeonCitypopImg,
+  blues_bigband: outfitBluesBigbandImg,
+  symphony_rock: outfitSymphonyRockImg,
+  aurora_choir: outfitAuroraChoirImg,
+  idol_starlight: outfitIdolStarlightImg,
+  taitung_choir: outfitTaitungChoirImg,
 };

@@ -2,12 +2,14 @@
 // request): VS intro against one of 50 rival bands (each with its
 // own emblem, colours and motto), then five position duels —
 // 主唱/吉他手/貝斯手/鼓手/支持者 — where our member faces the
-// rival's black-silhouette counterpart wearing the band emblem,
+// rival's pale grey-white silhouette counterpart wearing the band emblem,
 // then the original three-song crowd-heat decider, then the result
 // with the full assessment breakdown. Duel scores and the verdict
 // are deterministic server-side assessment (see actions.ts); the
 // heat tug-of-war swings with each duel but always settles exactly
-// on the real power share. ~7.5s total, skippable; reduced motion
+// on the real power share. 7s total (2026-12-14, user request:
+// VS 0.75s + five duels 1.05s each + decider 1s), skippable;
+// reduced motion
 // jumps straight to the result.
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import {
@@ -92,10 +94,12 @@ export function BandEmblem({ id, color, size = 44 }: { id: string; color: string
 }
 
 // ---- Rival member silhouettes ---------------------------------------
-// Black pictogram poses (the user's 黑人影 idea): one per position,
+// Pale grey-white pictogram poses （白灰人影； originally black, but
+// the user found the dark figures hard to see against the dark
+// panel and asked for white-grey on 2026-12-14): one per position,
 // rim-lit by the band colour. The emblem badge is overlaid by the
 // panel so the same five poses serve all 50 bands.
-const INK = "#17111f";
+const INK = "#e6e3ee";
 function Silhouette({ role, accent }: { role: Duel["role"]; accent: string }) {
   const limb = {
     stroke: INK, strokeWidth: 15, strokeLinecap: "round" as const, fill: "none",
@@ -107,7 +111,7 @@ function Silhouette({ role, accent }: { role: Duel["role"]; accent: string }) {
   return (
     <svg
       viewBox="0 0 200 190" className="battle-silhouette h-full w-full" aria-hidden
-      style={{ filter: `drop-shadow(0 0 9px ${accent}88)` }}
+      style={{ filter: `drop-shadow(0 0 9px ${accent}88) drop-shadow(0 2px 3px rgba(20,10,30,0.55))` }}
     >
       {role === "vocal" && <>
         {legs}{torso}{head}
@@ -183,8 +187,11 @@ const ROLE_SHORT: Record<Duel["role"], string> = {
   vocal: "主唱", guitar: "吉他", bass: "貝斯", drums: "鼓手", supporters: "應援",
 };
 
+// Settlement (2026-12-14): one press consumes all accumulated
+// charges; the result shows totals as single-battle × chargesUsed.
 // Stages: 0 VS, 1-5 position duels, 6 three-song decider, 7 result.
-const BATTLE_DURATIONS = [900, 1150, 1150, 1150, 1150, 1150, 1350];
+// Stage durations sum to exactly 7,000ms (2026-12-14 user request).
+const BATTLE_DURATIONS = [750, 1050, 1050, 1050, 1050, 1050, 1000];
 const RESULT_STAGE = 7;
 
 export function BattleOverlay({
@@ -366,6 +373,13 @@ export function BattleOverlay({
           : "";
 
   const opp = result.opponent;
+  // Batch settlement (2026-12-14): one press consumed all
+  // accumulated charges; totals are single-battle amounts ×
+  // chargesUsed, shown as （單場 X × N 次） when N > 1.
+  const chargesUsed = result.chargesUsed;
+  const settleBase = result.settlementBase;
+  const timesNote = (base: number) => chargesUsed > 1
+    ? `（單場 ${base.toLocaleString("zh-TW")} × ${chargesUsed} 次）` : "";
   const ourPanelLabel = duel ? duel.ourName : "結束樂團";
   const theirPanelLabel = duel ? duel.theirName : opp.name;
 
@@ -375,7 +389,7 @@ export function BattleOverlay({
       <div
         role="dialog"
         aria-label={`樂團對戰：結束樂團對上${opp.name}`}
-        className={`bubble-in relative max-h-[94dvh] w-full max-w-md overflow-y-auto overflow-x-hidden rounded-[28px] bg-gradient-to-b from-[#241228] via-[#3a1630] to-[#1d1226] text-white shadow-2xl ${stage === 6 ? "battle-shake" : ""}`}
+        className={`bubble-in relative max-h-[94dvh] w-full max-w-md overflow-y-auto overflow-x-hidden rounded-[28px] bg-gradient-to-b from-[#241228] via-[#3a1630] to-[#1d1226] text-white shadow-2xl ${stage === 6 ? "battle-shake" : stage >= 1 && stage <= 5 ? (stage % 2 === 1 ? "battle-shake-duel-a" : "battle-shake-duel-b") : ""}`}
       >
         <p className="sr-only" role="status">{narration[stage]}</p>
         {/* Stage spotlights, waves, flying notes, flash, confetti */}
@@ -593,7 +607,7 @@ export function BattleOverlay({
             </div>
             <span
               key={badgeText + stage}
-              className="battle-vs absolute left-1/2 top-[38%] flex h-12 w-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-[#ffd98a] text-sm font-black text-[#6d214f] shadow-xl ring-4 ring-[#3a1630]"
+              className="battle-vs absolute left-1/2 top-[38%] flex h-12 w-12 items-center justify-center rounded-full bg-[#ffd98a] text-sm font-black text-[#6d214f] shadow-xl ring-4 ring-[#3a1630]"
               aria-hidden
             >
               {badgeText}
@@ -742,6 +756,13 @@ export function BattleOverlay({
                 <BandEmblem id={opp.emblem} color={opp.color} size={18} />
                 對手：{opp.name}（{opp.genre}・等級 {opp.rank}）「{opp.motto}」
               </p>
+              {chargesUsed > 1 && (
+                <p className="mt-2 text-center">
+                  <span className="inline-block rounded-full bg-[#ffd98a] px-3 py-1 text-xs font-black text-[#6d214f] shadow">
+                    一次消耗 {chargesUsed} 次對戰・結算 ×{chargesUsed}
+                  </span>
+                </p>
+              )}
               <p className="mt-1.5 break-words text-center text-sm font-bold leading-relaxed text-white/90">{result.line}</p>
               <p className="mt-2 break-words rounded-2xl bg-black/25 px-3 py-2 text-center text-xs font-bold leading-relaxed text-white/85">
                 {result.verdict}
@@ -826,23 +847,23 @@ export function BattleOverlay({
               )}
               <p className="mt-3 break-words text-center text-sm font-black leading-relaxed">
                 {result.win ? (
-                  <span className="text-[#9be3b8]">聲望 +{result.repGain.toLocaleString("zh-TW")}・粉絲 +{result.fansGain.toLocaleString("zh-TW")}，對戰經驗累積中</span>
-                ) : result.repLoss > 0 ? (
+                  <span className="text-[#9be3b8]">經驗 +{result.expGain.toLocaleString("zh-TW")}{timesNote(settleBase.exp)}・聲望 +{result.repGain.toLocaleString("zh-TW")}{timesNote(settleBase.rep)}・粉絲 +{result.fansGain.toLocaleString("zh-TW")}{timesNote(settleBase.fans)}</span>
+                ) : result.repLoss > 0 || result.expLoss > 0 ? (
                   <span className="text-[#ffb9cc]">
-                    聲望 -{result.repLoss.toLocaleString("zh-TW")}（依 {result.ours.rank} 等級門檻 {result.repLossBase.toLocaleString("zh-TW")} 的 {result.repLossPct}% 隨機扣減）・不扣金幣，下次贏回來！
+                    經驗 -{result.expLoss.toLocaleString("zh-TW")}{chargesUsed > 1 ? `（單場 -${settleBase.expLoss.toLocaleString("zh-TW")} × ${chargesUsed} 次${result.expLoss < settleBase.expLoss * chargesUsed ? "，扣到 0 為止" : ""}）` : ""}・聲望 -{result.repLoss.toLocaleString("zh-TW")}{chargesUsed > 1 ? `（單場 -${settleBase.repLoss.toLocaleString("zh-TW")} × ${chargesUsed} 次${result.repLoss < settleBase.repLoss * chargesUsed ? "，扣到 0 為止" : ""}）` : ""}（依 {result.ours.rank} 經驗門檻 {result.expLossBase.toLocaleString("zh-TW")}／聲望門檻 {result.repLossBase.toLocaleString("zh-TW")} 的 {result.repLossPct}% 隨機扣減並翻倍）・不扣金幣，下次贏回來！
                   </span>
                 ) : (
-                  <span className="text-[#ffb9cc]">聲望不足，這次不扣聲望・不扣金幣</span>
+                  <span className="text-[#ffb9cc]">經驗與聲望不足，這次不扣・不扣金幣</span>
                 )}
               </p>
               <p className="mt-2 break-words text-center text-sm font-black leading-relaxed">
                 {result.win ? (
                   <span className="text-[#ffd98a]">
                     <Coins size={15} className="mr-1 inline-block align-[-2px]" aria-hidden />
-                    勝利金幣 +{result.coinGain}・{result.winStreak} 連勝
+                    勝利金幣 +{result.coinGain.toLocaleString("zh-TW")}{timesNote(settleBase.coins)}・{result.winStreak} 連勝
                     {result.streakBonusPct > 0
                       ? `（連勝加成 +${result.streakBonusPct}%）`
-                      : "（下一場贏了連勝加成 +10%）"}
+                      : `（下次勝利連勝加成 +${result.winStreak * 10}%）`}
                   </span>
                 ) : result.prevWinStreak >= 1 ? (
                   <span className="text-white/75">
@@ -856,14 +877,16 @@ export function BattleOverlay({
                 {result.win ? (
                   <span className="text-[#bfe6ff]">
                     <Gem size={15} className="mr-1 inline-block align-[-2px]" aria-hidden />
-                    鑽石 +{result.diamondGain}（集滿 10 顆可以抽卡收藏喔！）
+                    鑽石 +{result.diamondGain.toLocaleString("zh-TW")}{timesNote(settleBase.diamonds)}（集滿 10 顆可以抽卡收藏喔！）
                   </span>
                 ) : (
-                  <span className="text-white/75">贏了還能隨機獲得 1~5 顆鑽石，10 顆抽一次卡</span>
+                  <span className="text-white/75">贏了還能隨機獲得單場 1~5 顆鑽石{chargesUsed > 1 ? ` × ${chargesUsed} 次` : ""}，10 顆抽一次卡</span>
                 )}
               </p>
               <p className="mt-1 text-center text-xs font-bold text-white/65">
-                對戰次數剩 {result.chargesLeft} 次
+                {chargesUsed > 1
+                  ? `已一次消耗 ${chargesUsed} 次對戰次數，剩 ${result.chargesLeft} 次`
+                  : `對戰次數剩 ${result.chargesLeft} 次`}
               </p>
               <button
                 type="button"

@@ -1,0 +1,97 @@
+// 禮物箱序號 (2026-12-14, user request): the 禮物箱 button to the
+// right of the 語音 switch opens a dialog where a code can be
+// entered to claim a specific currency / item reward. The codes
+// themselves are added here, in GIFT_CODES below, whenever 玄音
+// designates a new one. Redemption is settled server-side in
+// actions.ts (redeemGiftCode), each code is claimable once unless
+// `repeatable` is set, and every claim is recorded in
+// pet_state.gift_redemptions so it can never be farmed by
+// re-entering the same code.
+//
+// To add a code, append one entry, e.g.:
+//   {
+//     code: "KITA-2026-OPEN",
+//     title: "開幕禮包",
+//     message: "玄音準備的開幕禮物，閃閃發亮！",
+//     reward: { coins: 200, diamonds: 20 },
+//   },
+// Matching ignores letter case, spaces and hyphens, so
+// "kita2026open" redeems the example above. Optional
+// validFrom / validUntil are Taipei dates (YYYY-MM-DD, inclusive).
+
+export interface GiftReward {
+  // Currencies.
+  coins?: number;
+  diamonds?: number;
+  cardFragments?: number; // 抽卡保底碎片
+  battleCharges?: number; // 對戰次數
+  // Ability stats: flat points, capped at 9,999 like every other
+  // gain (the amount actually credited is what the result shows).
+  band?: number;
+  vocal?: number;
+  guitar?: number;
+  // Band progression.
+  exp?: number; // 對戰經驗
+  reputation?: number; // 聲望
+  fans?: number; // 粉絲數
+  // Condition, clamped to 0~100.
+  energy?: number;
+  mood?: number;
+  hunger?: number;
+  // Affection points (not levels), credited in full — the halving
+  // in addAffection applies to everyday interactions, not gifts.
+  affection?: {
+    kita?: number;
+    bocchi?: number;
+    nijika?: number;
+    ryo?: number;
+  };
+  // Items, by id from the existing catalogs:
+  outfitId?: string; // features.ts OUTFITS — permanently unlocked
+  shopItemId?: string; // features.ts SHOP_ITEMS — granted free, used at once
+  cardId?: string; // cards.ts CARDS — one copy into the collection
+}
+
+export interface GiftCodeDef {
+  code: string;
+  // Display name shown in the dialog and the claim history.
+  title: string;
+  // Optional Kita line / note shown when the gift is claimed.
+  message?: string;
+  reward: GiftReward;
+  // Taipei dates (YYYY-MM-DD, inclusive); omit for no window.
+  validFrom?: string;
+  validUntil?: string;
+  // Default false: one claim per code, ever.
+  repeatable?: boolean;
+}
+
+// 玄音未來新增的指定序號加在這裡。
+export const GIFT_CODES: GiftCodeDef[] = [
+  {
+    // First code, designated by 玄音 on 2026-12-14: 100 coins +
+    // 100 diamonds, claimable once (repeatable omitted = once).
+    // Renamed from 第一組序號禮包 to 演唱會收入DAY1 the same day.
+    code: "20261212",
+    title: "演唱會收入DAY1",
+    message: "哇，是禮物箱的第一組序號！玄音準備的禮物，閃閃發亮，謝謝你！",
+    reward: { coins: 100, diamonds: 100 },
+  },
+];
+
+// Codes are matched forgivingly: full-width characters fold to
+// half-width, letter case is ignored, and spaces / hyphens /
+// underscores are dropped, so a code read off a screenshot or
+// typed with the IME left on still redeems.
+export function normalizeGiftCode(raw: string): string {
+  return raw
+    .replace(/[！-～]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xfee0))
+    .replace(/[\s\-_]+/g, "")
+    .toUpperCase();
+}
+
+export function findGiftCode(raw: string): GiftCodeDef | undefined {
+  const wanted = normalizeGiftCode(raw);
+  if (!wanted) return undefined;
+  return GIFT_CODES.find((def) => normalizeGiftCode(def.code) === wanted);
+}

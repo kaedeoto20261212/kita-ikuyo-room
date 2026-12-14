@@ -367,7 +367,7 @@ function DrawStage({
       {/* Light pillar for UR/LR */}
       {cue && (tier === "ultra" || tier === "legend") && (
         <span
-          className={`draw-pillar pointer-events-none absolute left-1/2 top-1/2 z-10 h-[135%] w-[104px] -translate-x-1/2 -translate-y-1/2 ${
+          className={`draw-pillar pointer-events-none absolute left-1/2 top-1/2 z-10 h-[135%] w-[104px] ${
             tier === "legend" ? "draw-pillar-rainbow" : "draw-pillar-gold"
           }`}
         />
