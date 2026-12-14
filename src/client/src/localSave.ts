@@ -541,37 +541,3 @@ export async function fetchLocalWeather(): Promise<{
   return { temperature, description: WEATHER_CODE_ZH[code] ?? "多雲" };
 }
 
-// Ask the browser for the player's location (only ever from an
-// explicit tap) and resolve a friendly place label. Any failure
-// rejects so the caller can keep Taichung.
-export async function locateWeatherPlace(): Promise<WeatherPlace> {
-  const pos = await new Promise<GeolocationPosition>((resolve, reject) => {
-    if (!navigator.geolocation) {
-      reject(new Error("geolocation unavailable"));
-      return;
-    }
-    navigator.geolocation.getCurrentPosition(resolve, reject, {
-      timeout: 10_000,
-      maximumAge: 30 * 60_000,
-    });
-  });
-  const lat = Math.round(pos.coords.latitude * 1000) / 1000;
-  const lon = Math.round(pos.coords.longitude * 1000) / 1000;
-  let label = "我的地區";
-  try {
-    const res = await fetch(
-      `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=zh`,
-    );
-    if (res.ok) {
-      const data = (await res.json()) as {
-        city?: string;
-        locality?: string;
-        principalSubdivision?: string;
-      };
-      label = data.city || data.locality || data.principalSubdivision || label;
-    }
-  } catch {
-    // Label is cosmetic; coordinates already work for weather.
-  }
-  return { label, lat, lon, geo: true };
-}

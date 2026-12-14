@@ -1939,3 +1939,26 @@
     animation: none !important;
   }
 }
+
+/* 練團室 rhythm game (2026-12-15) */
+.rhythm-judge-pop { animation: rhythm-judge-pop .38s cubic-bezier(.2,1.6,.4,1) both; }
+@keyframes rhythm-judge-pop {
+  0% { opacity: 0; transform: scale(1.55); }
+  45% { opacity: 1; transform: scale(1); }
+  100% { opacity: .96; transform: scale(.97); }
+}
+.rhythm-combo-pop { animation: rhythm-combo-pop .22s ease-out both; }
+@keyframes rhythm-combo-pop {
+  0% { transform: scale(1.28); }
+  100% { transform: scale(1); }
+}
+.rhythm-result-in { animation: rhythm-result-in .55s cubic-bezier(.2,1.4,.4,1) both; }
+@keyframes rhythm-result-in {
+  0% { opacity: 0; transform: scale(.7) translateY(24px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rhythm-judge-pop, .rhythm-combo-pop, .rhythm-result-in {
+    animation: none !important;
+  }
+}

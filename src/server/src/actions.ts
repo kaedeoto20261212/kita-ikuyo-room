@@ -58,6 +58,10 @@ import {
 findGiftCode, normalizeGiftCode, type GiftCodeDef,
 } from "./giftCodes";
 import {
+RHYTHM_FIRST_CLEAR_COINS, RHYTHM_FIRST_CLEAR_DIAMONDS, RHYTHM_SONGS,
+parseRhythmRecords, rhythmForRoom,
+} from "./rhythm";
+import {
 SCRATCH_JACKPOT, SCRATCH_LINES_BIG, SCRATCH_LINES_JACKPOT,
 SCRATCH_LINES_LOSE, SCRATCH_LINES_WIN, SCRATCH_PRICE, SCRATCH_THEMES,
 SCRATCH_TIER_PRIZES, SLOT_BETS, SLOT_LINES_BIG, SLOT_LINES_FREE,
@@ -537,6 +541,28 @@ const roomResponse = z.object({
   giftResult: z.object({
     code: z.string(), title: z.string(),
     rewardText: z.string(), message: z.string(),
+  }).nullable(),
+  // 練團室 rhythm game (2026-12-15): song list (title + band, no
+  // cover) with the player's badges — FC green, AP red — plus the
+  // one-time first-clear reward. rhythmResult carries the just
+  // finished run for the result screen. See server/src/rhythm.ts.
+  rhythm: z.object({
+    firstClearCoins: z.number(),
+    firstClearDiamonds: z.number(),
+    songs: z.array(z.object({
+      id: z.string(), title: z.string(), band: z.string(),
+      bpm: z.number(), noteCount: z.number(), durationSec: z.number(),
+      cleared: z.boolean(), fc: z.boolean(), ap: z.boolean(),
+      bestCombo: z.number(), plays: z.number(),
+      rewardClaimed: z.boolean(),
+    })),
+  }),
+  rhythmResult: z.object({
+    songId: z.string(), title: z.string(),
+    perfect: z.number(), good: z.number(), miss: z.number(),
+    maxCombo: z.number(), fc: z.boolean(), ap: z.boolean(),
+    firstClear: z.boolean(),
+    rewardCoins: z.number(), rewardDiamonds: z.number(),
   }).nullable(),
   log: z.array(
     z.object({ kind: z.string(), line: z.string(), created_at: z.string() }),
@@ -1530,7 +1556,7 @@ function festivalDef(id: string): EventDef | undefined {
 function findEvent(id: string): EventDef | undefined {
   return ALL_EVENTS.find((e) => e.id === id) ?? festivalDef(id) ?? forcedDef(id);
 }
-type Extras = Partial<Pick<Room, "walkResult" | "visitResult" | "newAchievements" | "coinGain" | "signinReward" | "dream" | "groupChat" | "growth" | "battleResult" | "statDecay" | "affectionDecay" | "shopResult" | "tarotFresh" | "slotResult" | "scratchResult" | "cardResult" | "giftResult">>;
+type Extras = Partial<Pick<Room, "walkResult" | "visitResult" | "newAchievements" | "coinGain" | "signinReward" | "dream" | "groupChat" | "growth" | "battleResult" | "statDecay" | "affectionDecay" | "shopResult" | "tarotFresh" | "slotResult" | "scratchResult" | "cardResult" | "giftResult" | "rhythmResult">>;
 
 // Casino mood/energy effect (2026-12-12, tuned same day per user):
 // a miss — slot spin with no payout, or a scratch ticket with no
@@ -1910,6 +1936,8 @@ async function toRoom(
       return { redeemedCount: history.length, history };
     })(),
     giftResult: extra?.giftResult ?? null,
+    rhythm: rhythmForRoom(state.rhythmRecords),
+    rhythmResult: extra?.rhythmResult ?? null,
     log: logRows.map((r) => ({
       kind: r.kind,
       line: r.line,
@@ -3344,6 +3372,73 @@ export const Actions = {
     },
   }),
 
+  finishRhythm: defineAction({
+    description:
+      "練團室節奏遊戲結算（刮刮樂右邊的「練團室」按鈕，單一高手難度譜面）：四軌落下音符，單點／連點／雙押（滑鍵、長按已取消，開場無倒數、直接配合音樂開始），判定只有 PERFECT／GOOD／MISS，不計分只看 COMBO，只有 MISS 斷連；全接 FULL COMBO（歌曲清單綠色 FC 徽章）、全 PERFECT 顯示 ALL PERFECT（紅色 AP 徽章）。每首歌首次過關獎勵 100 金幣＋100 鑽石，只發一次。目前歌曲共 14 首（皆結束樂團、每首 700 音符、譜面照拍子走）：青春情結、小小海洋、吉他,孤獨與藍色星球、有什麼不好、那個樂團、孤身一人的東京、若能化為星座、破音!!、秘密基地、紛亂嘈雜、追憶、唱不出情歌、絕不會忘記、翻轉岩石,晨光灑落你身。歌曲清單只顯示歌名＋樂團名。",
+    request: z.object({
+      songId: z.string().min(1).max(64),
+      perfect: z.number().int().min(0).max(100000),
+      good: z.number().int().min(0).max(100000),
+      miss: z.number().int().min(0).max(100000),
+      maxCombo: z.number().int().min(0).max(100000),
+    }),
+    response: roomResponse,
+    async handler(ctx, args): Promise<Room> {
+      let state = decayed(await ensureState(ctx), new Date());
+      state = withTodaysVisitor(state);
+      [state] = ensureDaily(state);
+      const song = RHYTHM_SONGS.find((s) => s.id === args.songId);
+      if (!song) throw new Error("這首歌不在練團室的歌曲清單裡喔！");
+      if (args.perfect + args.good + args.miss !== song.noteCount) {
+        throw new Error("演奏紀錄對不起來，再打一次試試看吧！");
+      }
+      if (args.maxCombo > args.perfect + args.good) {
+        throw new Error("演奏紀錄對不起來，再打一次試試看吧！");
+      }
+      const fc = args.miss === 0;
+      const ap = fc && args.good === 0;
+      const records = parseRhythmRecords(state.rhythmRecords);
+      const prev = records[song.id] ?? {
+        cleared: false, fc: false, ap: false,
+        bestCombo: 0, plays: 0, rewardClaimed: false,
+      };
+      const firstClear = !prev.rewardClaimed;
+      const rewardCoins = firstClear ? RHYTHM_FIRST_CLEAR_COINS : 0;
+      const rewardDiamonds = firstClear ? RHYTHM_FIRST_CLEAR_DIAMONDS : 0;
+      records[song.id] = {
+        cleared: true,
+        fc: prev.fc || fc,
+        ap: prev.ap || ap,
+        bestCombo: Math.max(prev.bestCombo, args.maxCombo),
+        plays: prev.plays + 1,
+        rewardClaimed: true,
+      };
+      state = { ...state, rhythmRecords: JSON.stringify(records) };
+      if (rewardCoins > 0) [state] = earnCoins(state, rewardCoins);
+      if (rewardDiamonds > 0)
+        state = { ...state, diamonds: state.diamonds + rewardDiamonds };
+      state = await save(ctx, state);
+      await addLog(
+        ctx,
+        "rhythm",
+        ap
+          ? `練團室《${song.title}》ALL PERFECT！${args.maxCombo} COMBO`
+          : fc
+            ? `練團室《${song.title}》FULL COMBO！${args.maxCombo} COMBO`
+            : `練團室《${song.title}》過關，MAX ${args.maxCombo} COMBO`,
+      );
+      ctx.invalidateQueries();
+      return toRoom(ctx, state, {
+        coinGain: rewardCoins,
+        rhythmResult: {
+          songId: song.id, title: song.title,
+          perfect: args.perfect, good: args.good, miss: args.miss,
+          maxCombo: args.maxCombo, fc, ap, firstClear,
+          rewardCoins, rewardDiamonds,
+        },
+      });
+    },
+  }),
   refreshRoom: defineAction({
     description:
       "刷新房間：臺中市天氣快取約 3 小時，進房先顯示上次快取、背景更新（快取未過期時不重抓、直接回傳快取，不等待讀取）；force=true 為手動強制更新。另輪替今日串門團員、套用時間狀態變化，窗外景色依天氣同步變化。",

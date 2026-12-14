@@ -4130,6 +4130,101 @@
   "sha256": "5d9605eac0fd7341aee8e13ce55dc18b7148147b8602409a0a6173b035562b10"
  },
  {
+  "name": "song-ano-band-tcmmkqjh.mp3",
+  "bytes": 5132165,
+  "sha256": "cdbca20413eea59ef251e55439c3253cafc1a1ae9340376d609b7dd175c8da5f"
+ },
+ {
+  "name": "song-chiisana-umi-gn93p3pt.mp3",
+  "bytes": 5374164,
+  "sha256": "3530da18e15e8e7cdaef4f429ff854108a901d666588ab8de1a6147a61318c97"
+ },
+ {
+  "name": "song-clamor-a83ccxh3.mp3",
+  "bytes": 6364100,
+  "sha256": "b3108f290dcea159030775194985e41248611b2743f15d998af314e88c2fdbd9"
+ },
+ {
+  "name": "song-distortion-wzyywma5.mp3",
+  "bytes": 4885151,
+  "sha256": "1ce7e34a2001e9c822b6b029e93420043361908ff3da77c6460ace22ecf59f6b"
+ },
+ {
+  "name": "song-guitar-to-kodoku-emc9g6qc.mp3",
+  "bytes": 5496417,
+  "sha256": "7b364ab416cf11dd967c6e39728b0e72c15b585cb84178cc7a1f334eb23afc15"
+ },
+ {
+  "name": "song-himitsu-kichi-j445vgw0.mp3",
+  "bytes": 5575411,
+  "sha256": "9fa224ecee9b3c1f7dc7805bd861f5b5d2d3af3a41dd2cf3373cb2b49c85d193"
+ },
+ {
+  "name": "song-hitoribocchi-tokyo-a2yjw447.mp3",
+  "bytes": 5575411,
+  "sha256": "d000f231b225966650cf9f181d6539dda022dc6020729718b116c2a8e3053228"
+ },
+ {
+  "name": "song-korogaru-iwa-tsan12r0.mp3",
+  "bytes": 6524596,
+  "sha256": "032edcfa683c406429b44bc3d55da90eadfb2cc7869b070178a1b9d2f41ee903"
+ },
+ {
+  "name": "song-love-song-zeymkscy.mp3",
+  "bytes": 4537200,
+  "sha256": "a7e62680ca543a5ea9e82e62cdae678846ae89011cbbd3d518708d60c04c4cfd"
+ },
+ {
+  "name": "song-nani-ga-warui-a9sk4rvz.mp3",
+  "bytes": 5458174,
+  "sha256": "d0fcd6cb6cfb9b6196013cf8936756f37df9f712e9f0c350ae70e31f7b7847bf"
+ },
+ {
+  "name": "song-reminiscence-6k1vpbea.mp3",
+  "bytes": 6612368,
+  "sha256": "111caf376ab8326737a4cb20b0bb9e49637d9c03e7a6e9d436813426f4fc18da"
+ },
+ {
+  "name": "song-seisyun-complex-da4yrptr.mp3",
+  "bytes": 4995923,
+  "sha256": "6ae3f0f939519d4d46a1010c53ee42f9df98db19ba7f706205655df39506fa34"
+ },
+ {
+  "name": "song-seiza-ni-naretara-sme8xtdv.mp3",
+  "bytes": 6197334,
+  "sha256": "3346bf14cb25189f528286525cb9cf5ca4fa19278a7e6aab1e7621fc4003eb20"
+ },
+ {
+  "name": "song-wasurete-yaranai-hmsy89hy.mp3",
+  "bytes": 5361625,
+  "sha256": "602e4e4bb4d2efaaa8801853a272f032a0b87ba55148c43647ea84db1b04c2ec"
+ },
+ {
+  "name": "story-s1-ch1-3642g2rc.jpg",
+  "bytes": 34750,
+  "sha256": "b4e9b48a16102593acced5d46390433243e5e1d3f3157b33cf26eacdbac99d4b"
+ },
+ {
+  "name": "story-s1-ch2-m11hv3zq.png",
+  "bytes": 418020,
+  "sha256": "88abcf3978ebf0eea578799ce24070bb6f77cb90d1c0f3724aa9bf54ad2e0042"
+ },
+ {
+  "name": "story-s1-ch3-seyyg1f1.png",
+  "bytes": 363393,
+  "sha256": "65484688e0fc8c4c3f3524be8a92725de2b021254d4e1a74c25487cc5e591aba"
+ },
+ {
+  "name": "story-s1-ch4-6cfs19zz.png",
+  "bytes": 524208,
+  "sha256": "26a0da278f92861e9560ef90b9d0e09b0c2a06c956b41dafc931312151cc9f85"
+ },
+ {
+  "name": "story-s1-cover-qsc3zpg6.jpg",
+  "bytes": 207843,
+  "sha256": "a1b76fc35bf757254193dab50d664211d21c021a96b0d85d268bee186220b47d"
+ },
+ {
   "name": "story3_01-eky5wxsb.webp",
   "bytes": 60580,
   "sha256": "02df1f33fe7c7b5c5cad5b97be86561e8d96ef70377a48f8ef6803529a7b4db2"
