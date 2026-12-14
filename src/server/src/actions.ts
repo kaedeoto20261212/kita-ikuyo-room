@@ -478,15 +478,22 @@ const roomResponse = z.object({
       tiers: z.array(z.number()),
       themes: z.array(z.object({
         id: z.string(), name: z.string(), tagline: z.string(),
-        target: z.string(), targetLabel: z.string(),
+        play: z.string(),
       })),
       pending: z.object({
-        id: z.string(), theme: z.string(),
+        id: z.string(), theme: z.string(), play: z.string(),
+        cells: z.array(z.object({
+          symbol: z.string(),
+          n: z.number().nullable(), prize: z.number().nullable(),
+        })),
+        prize: z.number(),
         lucky: z.array(z.number()),
-        yours: z.array(z.object({ n: z.number(), prize: z.number() })),
-        grid: z.array(z.string()),
-        linePrize: z.number(), targetPrize: z.number(),
-        bonus: z.object({ symbol: z.string(), prize: z.number() }),
+        legacy: z.object({
+          yours: z.array(z.object({ n: z.number(), prize: z.number() })),
+          grid: z.array(z.string()),
+          linePrize: z.number(), targetPrize: z.number(),
+          bonus: z.object({ symbol: z.string(), prize: z.number() }),
+        }).nullable(),
         multiplier: z.number(),
       }).nullable(),
     }),
@@ -506,7 +513,7 @@ const roomResponse = z.object({
     theme: z.string(), payout: z.number(), basePrize: z.number(),
     multiplier: z.number(), net: z.number(),
     wins: z.array(z.object({
-      kind: z.enum(["number", "line", "target", "bonus"]),
+      kind: z.enum(["collect", "line", "match3", "chest", "number", "target", "bonus"]),
       label: z.string(), amount: z.number(),
     })),
     moodDelta: z.number(), energyDelta: z.number(), line: z.string(),
@@ -1566,8 +1573,7 @@ function casinoForRoom(state: State): Room["casino"] {
       wagered: state.scratchWagered, paid: state.scratchPaid,
       tiers: [...SCRATCH_TIER_PRIZES],
       themes: SCRATCH_THEMES.map((t) => ({
-        id: t.id, name: t.name, tagline: t.tagline,
-        target: t.target, targetLabel: t.targetLabel,
+        id: t.id, name: t.name, tagline: t.tagline, play: t.play,
       })),
       pending: c.scratch ? scratchFace(c.scratch) : null,
     },
@@ -3228,7 +3234,7 @@ export const Actions = {
 
   buyScratch: defineAction({
     description:
-      "買一張刮刮樂（轉蛋下一行的「刮刮樂」按鈕，老虎機旁）：每張 10 金幣（與房間金幣連動，金幣不足會提示、輸光不負債），五種票面主題（結束樂團/演唱會之夜/海線夕陽/奇幻冒險/溫泉旅行）任選。玩法參考國內外刮刮樂：一張票四個遊戲區同在一層塗層下——對號碼（2 個幸運號碼對您的 6 個號碼，中獎號碼下方獎金加總）、圖案區 3×3（任一直線 3 個相同圖案得連線獎金、找到 3 個主題圖案得找圖案獎金）、金幣獎勵區（刮出金幣得該格獎金）與倍數區（×1/×2/×5/×10 乘總獎金）。獎金分級 10/20/40/100/200/500/1,000/頭獎 2,000 金幣，中獎率約 42.4%、頭獎機率約 1/2,500、長期還原率約 93%（2026-12-13 整體中獎率再加倍 21.2%→42.4%：獎金金額不變，新增中獎主要在 10/20 金幣小獎，中大獎機率略降、頭獎機率不變）。買票先扣 10 金幣並保存待刮票面，離開房間再回來可繼續刮；刮開結算用 revealScratch。已有待刮票時重複呼叫不會重複扣款。",
+      "買一張刮刮樂（轉蛋下一行的「刮刮樂」按鈕，老虎機旁）：每張 10 金幣（與房間金幣連動，金幣不足會提示、輸光不負債），五種票面各有不同玩法（2026-12-14 改版，封面同步重新設計；規則只寫在這裡，畫面不放規則小字）：結束樂團＝刮出團員頭像、集齊四人中獎（未中票只差一人）；演唱會之夜＝3×3 螢光棒、同色連成一直線中獎；海線夕陽＝9 個貝殼、找到 3 個相同圖案中獎；奇幻冒險＝6 個寶箱、金幣寶箱金額加總派彩，但刮到陷阱寶箱全部沒收（未中票必藏一個陷阱）；溫泉旅行＝2 個幸運號碼對 6 顆溫泉蛋號碼、對中蛋的獎金加總。獎金分級五種相同：10/20/40/100/200/500/1,000/頭獎 2,000 金幣，中獎率約 42.4%、頭獎機率約 1/2,500、長期還原率約 93%（與改版前完全相同）。買票先扣 10 金幣並保存待刮票面，離開房間再回來可繼續刮；刮開結算用 revealScratch。已有待刮票時重複呼叫不會重複扣款，改版前買的舊票維持原票面結算。",
     request: z.object({
       theme: z.enum(["band", "concert", "coast", "fantasy", "onsen"]).optional(),
     }),
@@ -3273,7 +3279,7 @@ export const Actions = {
 
   revealScratch: defineAction({
     description:
-      "刮開結算待刮的刮刮樂：塗層刮開（手指刮除過半自動結算，或一鍵刮開）後呼叫，依票面四個遊戲區（對號碼/圖案連線/找圖案/金幣獎勵區）加總基礎獎金再乘倍數區倍數（×1/×2/×5/×10）派彩到房間金幣。中大獎（200 金幣以上）有四人點陣小人跳舞慶祝；中獎加喜多的心情與精神，沒中心情一次隨機扣 1~10（結果會顯示扣減數字）。沒有待刮票時會提示先買一張。",
+      "刮開結算待刮的刮刮樂：塗層刮開（手指刮除過半自動結算，或一鍵刮開）後呼叫，依該票玩法判定派彩到房間金幣（集齊四人／螢光棒連線／三個相同貝殼得票面獎金；寶箱金幣加總、刮到陷阱沒收；溫泉蛋對中號碼獎金加總；改版前舊票依原四遊戲區×倍數結算）。中大獎（200 金幣以上）有四人點陣小人跳舞慶祝；中獎加喜多的心情與精神，沒中心情一次隨機扣 1~10（結果會顯示扣減數字）。沒有待刮票時會提示先買一張。",
     request: z.object({}),
     response: roomResponse,
     async handler(ctx): Promise<Room> {

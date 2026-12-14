@@ -1546,7 +1546,7 @@
   background: rgba(60, 20, 5, 0.45);
 }
 .scratch-theme-card {
-  position: relative; display: block; height: 76px; overflow: hidden;
+  position: relative; display: block; height: 92px; overflow: hidden;
   border-radius: 18px; text-align: left; color: #fff;
   box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.25), 0 4px 12px rgba(0, 0, 0, 0.35);
   transition: transform 0.08s ease;
@@ -1557,7 +1557,7 @@
 }
 .scratch-theme-img {
   position: absolute; inset: 0; width: 100%; height: 100%;
-  object-fit: cover; object-position: 50% 30%;
+  object-fit: cover; object-position: 50% 28%;
 }
 .scratch-theme-shade {
   position: absolute; inset: 0;
@@ -1666,6 +1666,82 @@
 @media (prefers-reduced-motion: reduce) {
   .scratch-cell-win { animation: none !important; }
   .scratch-canvas, .scratch-progress-fill { transition: none; }
+}
+
+/* Five distinct scratch gameplays (2026-12-14): prize banner,
+   member tracker, light sticks, patterned shells, chests, eggs.
+   No rule small-print on screen (user preference). */
+.scratch-theme-play {
+  position: absolute; right: 9px; bottom: 9px;
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 34px; height: 34px; border-radius: 999px; color: #fff;
+  background: rgba(30, 12, 20, 0.55);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.65);
+}
+.scratch-prize-banner {
+  display: flex; align-items: center; justify-content: center; gap: 7px;
+  padding: 7px 12px; border-radius: 999px;
+  background: linear-gradient(90deg, #e5484d, #e8a33d);
+  color: #fff; font-size: 17px; font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1.5px 0 rgba(90, 20, 10, 0.45);
+  box-shadow: 0 5px 14px rgba(201, 122, 20, 0.4), inset 0 1px 0 rgba(255,255,255,0.5);
+}
+.scratch-tracker {
+  display: flex; justify-content: center; gap: 10px; padding: 2px 0 1px;
+}
+.scratch-tracker-off { filter: grayscale(1); opacity: 0.35; }
+.scratch-cell-wide { width: auto; }
+.scratch-stick {
+  display: block; width: 17px; height: 52px; margin: 3px 0;
+  border-radius: 9px 9px 6px 6px; position: relative;
+}
+.scratch-stick::after {
+  content: ""; position: absolute; left: 50%; bottom: -9px;
+  width: 9px; height: 11px; transform: translateX(-50%);
+  border-radius: 3px; background: #4a3a5e;
+}
+.scratch-stick-red { background: linear-gradient(90deg, #ff8a7a, #e5484d 55%, #9e1b30); box-shadow: 0 0 14px 3px rgba(229,72,77,0.55); }
+.scratch-stick-pink { background: linear-gradient(90deg, #ffc4da, #f2708f 55%, #c2436b); box-shadow: 0 0 14px 3px rgba(242,112,143,0.55); }
+.scratch-stick-yellow { background: linear-gradient(90deg, #ffe9a8, #f5c542 55%, #c77f14); box-shadow: 0 0 14px 3px rgba(245,197,66,0.55); }
+.scratch-stick-blue { background: linear-gradient(90deg, #8ec9ff, #3a7bd5 55%, #1d4390); box-shadow: 0 0 14px 3px rgba(58,123,213,0.55); }
+.scratch-shell { position: relative; display: inline-flex; padding: 5px 2px 9px; }
+.scratch-shell-badge {
+  position: absolute; right: -3px; bottom: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 26px; height: 26px; border-radius: 999px; color: #fff;
+  box-shadow: inset 0 0 0 1.5px rgba(255,255,255,0.8), 0 2px 6px rgba(90,50,10,0.35);
+}
+.scratch-shell-star { color: #c77f14; } .scratch-shell-star .scratch-shell-badge { background: #e8a33d; }
+.scratch-shell-heart { color: #c2436b; } .scratch-shell-heart .scratch-shell-badge { background: #e5484d; }
+.scratch-shell-wave { color: #1d6fa5; } .scratch-shell-wave .scratch-shell-badge { background: #3a7bd5; }
+.scratch-shell-sun { color: #d96a1e; } .scratch-shell-sun .scratch-shell-badge { background: #f2701e; }
+.scratch-shell-note { color: #6f4fc4; } .scratch-shell-note .scratch-shell-badge { background: #8c5cff; }
+.scratch-chest-cell { padding: 7px 2px 6px; min-height: 82px; justify-content: center; }
+.scratch-chest-prize { font-size: 13px; font-weight: 900; color: #c97a14; font-variant-numeric: tabular-nums; }
+.scratch-chest-trap-label {
+  display: inline-flex; align-items: center; gap: 3px;
+  font-size: 13px; font-weight: 900; color: #b91c2e;
+}
+.scratch-cell-trap {
+  background: radial-gradient(circle, rgba(255, 180, 180, 0.95), rgba(229, 72, 77, 0.3) 78%);
+  box-shadow: inset 0 0 0 2.5px #b91c2e, 0 0 14px 2px rgba(229, 72, 77, 0.55);
+}
+.scratch-trap-chip { color: #ffb9cc; box-shadow: inset 0 0 0 1px rgba(255, 150, 170, 0.7); }
+.scratch-egg-cell {
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+  padding: 7px 2px 6px; border-radius: 14px;
+  background: linear-gradient(180deg, #ffffff, #fdf0dd);
+  box-shadow: inset 0 0 0 1.5px rgba(201, 122, 20, 0.3);
+}
+.scratch-egg {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 46px; height: 56px;
+  border-radius: 50% 50% 50% 50% / 58% 58% 42% 42%;
+  background: radial-gradient(circle at 35% 26%, #fffdf6, #f7e3c2 62%, #dfb57e);
+  box-shadow: inset 0 0 0 2px rgba(201, 122, 20, 0.45), 0 3px 8px rgba(160, 100, 40, 0.3);
+  color: #8a5a10; font-size: 19px; font-weight: 900;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Scratch controls stay thumb-reachable while the ticket scrolls */

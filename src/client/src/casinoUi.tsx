@@ -3,7 +3,7 @@
 // returns a structured result and this file stages the machine演出
 // around it (reels braking in sequence with a reach slow-mo, payline
 // flashes, coin bursts, 777 confetti); the scratch card (2026-12-13,
-// replacing 柏青哥） is bought for 50 coins, stored pending on the
+// replacing 柏青哥） is bought for 10 coins, stored pending on the
 // server, and revealed by scratching the coating off a canvas (finger
 // / mouse, or one-tap reveal), which settles payout + mood on the
 // server. Big wins share the four pixel-dancer celebration.
@@ -16,9 +16,9 @@
 import { memo, useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
-Anchor, Bath, Cherry, Cloud, Coffee, Coins, Crown, Droplet, Drum, Eraser,
+Anchor, Bath, Bomb, Cherry, Cloud, Coffee, Coins, Crown, Droplet, Drum, Egg, Eraser,
 FastForward, Fish, Flame, Flashlight, Gem, Guitar, Heart, Leaf, Mic,
-Moon, Mountain, Music2, Pill, Sailboat, Scroll, Shell, Sparkles, Star,
+Moon, Mountain, Music2, Pill, Sailboat, Scroll, Shell, Sparkles, Star, Users,
 Sun, Sword, Ticket, Trophy, Umbrella, Waves, Wind, X, Zap,
 type LucideIcon,
 } from "lucide-react";
@@ -27,11 +27,11 @@ import kitaImg from "./assets/event2-kita.webp";
 import bocchiImg from "./assets/member-bocchi.webp";
 import nijikaImg from "./assets/member-nijika.webp";
 import ryoImg from "./assets/member-ryo.webp";
-import groupImg from "./assets/event2-group.webp";
-import concertImg from "./assets/event2-concert.webp";
-import coastImg from "./assets/ev/coast_qingshui_gaomei.webp";
-import fantasyImg from "./assets/event2-festival.webp";
-import onsenImg from "./assets/jp-onsen-hakone.webp";
+import bandCover from "./assets/scratch-cover-band.webp";
+import concertCover from "./assets/scratch-cover-concert.webp";
+import coastCover from "./assets/scratch-cover-coast.webp";
+import fantasyCover from "./assets/scratch-cover-fantasy.webp";
+import onsenCover from "./assets/scratch-cover-onsen.webp";
 
 type Room = ApiResponse<typeof api, "getRoom">;
 type SlotResult = NonNullable<Room["slotResult"]>;
@@ -449,7 +449,7 @@ function WinAmount({ win }: { win: number }) {
     let raf = 0;
     const start = performance.now();
     const tick = (t: number) => {
-      const p = Math.min(1, (t - start) / 900);
+      const p = Math.max(0, Math.min(1, (t - start) / 900));
       setShown(Math.round(win * p));
       if (p < 1) raf = requestAnimationFrame(tick);
     };
@@ -794,24 +794,27 @@ export function SlotDialog({ data, onClose }: { data: Room; onClose: () => void 
   );
 }
 
-// ---- 刮刮樂 (2026-12-13, replaces 柏青哥) ----------------------------
-// Buy a 50-coin ticket in one of five themes, scratch the coating
-// off with finger/mouse (canvas destination-out erasing, progress
-// sampled from alpha; ≥50% cleared auto-settles) or one-tap reveal.
-// The ticket face has four play areas: 對號碼 / 3×3 圖案連線+找圖案 /
-// 金幣獎勵區 / 倍數區. Settlement is server-side (revealScratch);
-// a bought-but-unscratched ticket persists, so reopening resumes it.
+// ---- 刮刮樂 (2026-12-13; five distinct gameplays + new covers
+// 2026-12-14) -------------------------------------------------------
+// Each theme plays differently: band = collect all four members,
+// concert = 3x3 light-stick line, coast = 3 matching shells,
+// fantasy = coin chests with a confiscating trap, onsen = numbered
+// eggs vs lucky numbers. Rules live in the server/action
+// descriptions only — no rule small-print on screen (user
+// preference 2026-12-14). Tickets bought before the redesign keep
+// their legacy four-area face. Settlement is server-side
+// (revealScratch); a bought-but-unscratched ticket persists.
 
 type ScratchThemeId = "band" | "concert" | "coast" | "fantasy" | "onsen";
 
-const SCRATCH_THEME_ART: Record<string, { img: string; accent: string }> = {
-  band: { img: groupImg, accent: "#e5484d" },
-  concert: { img: concertImg, accent: "#8c5cff" },
-  coast: { img: coastImg, accent: "#e8a33d" },
-  fantasy: { img: fantasyImg, accent: "#5b3a9e" },
+const SCRATCH_THEME_ART: Record<string, { img: string; accent: string; Icon: LucideIcon }> = {
+  band: { img: bandCover, accent: "#e5484d", Icon: Users },
+  concert: { img: concertCover, accent: "#8c5cff", Icon: Flashlight },
+  coast: { img: coastCover, accent: "#e8a33d", Icon: Shell },
+  fantasy: { img: fantasyCover, accent: "#2e8b6e", Icon: Gem },
   // Tickets bought before the 2026-12-13 theme rename carry the old id.
-  xian: { img: fantasyImg, accent: "#5b3a9e" },
-  onsen: { img: onsenImg, accent: "#3a7bd5" },
+  xian: { img: fantasyCover, accent: "#2e8b6e", Icon: Gem },
+  onsen: { img: onsenCover, accent: "#3a7bd5", Icon: Egg },
 };
 
 const SCRATCH_SYMBOL_META: Record<string, { label: string; Icon?: LucideIcon; cls: string }> = {
@@ -884,6 +887,274 @@ const MEMBER_BULBS = [
   "casino-bulb-kita", "casino-bulb-bocchi",
   "casino-bulb-nijika", "casino-bulb-ryo",
 ];
+
+const MEMBERS = ["kita", "bocchi", "nijika", "ryo"] as const;
+
+const STICK_META: Record<string, { label: string; cls: string }> = {
+  stick_red: { label: "紅色螢光棒", cls: "scratch-stick-red" },
+  stick_pink: { label: "粉色螢光棒", cls: "scratch-stick-pink" },
+  stick_yellow: { label: "黃色螢光棒", cls: "scratch-stick-yellow" },
+  stick_blue: { label: "藍色螢光棒", cls: "scratch-stick-blue" },
+};
+
+const SHELL_META: Record<string, { label: string; Icon: LucideIcon; cls: string }> = {
+  shell_star: { label: "星星貝殼", Icon: Star, cls: "scratch-shell-star" },
+  shell_heart: { label: "愛心貝殼", Icon: Heart, cls: "scratch-shell-heart" },
+  shell_wave: { label: "海浪貝殼", Icon: Waves, cls: "scratch-shell-wave" },
+  shell_sun: { label: "夕陽貝殼", Icon: Sun, cls: "scratch-shell-sun" },
+  shell_note: { label: "音符貝殼", Icon: Music2, cls: "scratch-shell-note" },
+};
+
+function ChestArt({ kind }: { kind: string }) {
+  const lid = kind === "chest_trap" ? "#8f2b3a" : kind === "chest_empty" ? "#b08968" : "#a86414";
+  const body = kind === "chest_trap" ? "#6e1f2c" : kind === "chest_empty" ? "#8a6a4a" : "#7c4a10";
+  return (
+    <svg width="52" height="42" viewBox="0 0 52 42" role="img"
+      aria-label={kind === "chest_trap" ? "陷阱寶箱" : kind === "chest_empty" ? "空寶箱" : "金幣寶箱"}>
+      <path d="M4 16 Q4 4 26 4 Q48 4 48 16 L48 18 L4 18 Z" fill={lid} />
+      <rect x="4" y="18" width="44" height="20" rx="3" fill={body} />
+      <rect x="4" y="18" width="44" height="4" fill="rgba(255,233,168,0.55)" />
+      <rect x="22" y="14" width="8" height="12" rx="2" fill="#ffd98a" stroke="#8a5a10" strokeWidth="1.5" />
+      <circle cx="26" cy="20" r="2" fill="#8a5a10" />
+      {kind === "chest_coin" && (
+        <>
+          <circle cx="13" cy="13" r="4.5" fill="#ffd98a" stroke="#c97a14" strokeWidth="1.5" />
+          <circle cx="39" cy="12" r="4" fill="#ffe9a8" stroke="#c97a14" strokeWidth="1.5" />
+        </>
+      )}
+    </svg>
+  );
+}
+
+// The printed face under the coating, one layout per gameplay.
+function ScratchFaceView({
+  ticket, result,
+}: {
+  ticket: ScratchTicketFace;
+  result: ScratchResult | null;
+}) {
+  const won = !!result && result.payout > 0;
+  const prizeBanner = ticket.prize > 0 && (
+    <div className="scratch-prize-banner">
+      <Trophy size={17} aria-hidden />
+      獎金 {ticket.prize.toLocaleString()} 金幣
+    </div>
+  );
+
+  if (ticket.play === "collect") {
+    const seen = new Set<string>();
+    return (
+      <div className="scratch-face">
+        {prizeBanner}
+        <div className="scratch-tracker" aria-hidden>
+          {MEMBERS.map((m) => (
+            <span key={m} className={ticket.cells.some((c) => c.symbol === m)
+              ? "scratch-tracker-on" : "scratch-tracker-off"}>
+              <ScratchSymbol id={m} size={34} />
+            </span>
+          ))}
+        </div>
+        <div className="grid grid-cols-4 gap-1.5">
+          {ticket.cells.map((c, i) => {
+            const first = (MEMBERS as readonly string[]).includes(c.symbol) && !seen.has(c.symbol);
+            if (first) seen.add(c.symbol);
+            return (
+              <div key={i} className={`scratch-grid-cell scratch-cell-wide ${
+                won && first ? "scratch-cell-win" : ""}`}>
+                <ScratchSymbol id={c.symbol} size={42} />
+                <span className="scratch-grid-label">
+                  {SCRATCH_SYMBOL_META[c.symbol]?.label ?? c.symbol}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
+  if (ticket.play === "line") {
+    const lineCells = new Set<number>();
+    if (won) {
+      for (const cells of SCRATCH_GRID_LINES) {
+        if (cells.every((c) => ticket.cells[c]?.symbol === ticket.cells[cells[0] ?? 0]?.symbol)) {
+          cells.forEach((c) => lineCells.add(c));
+        }
+      }
+    }
+    return (
+      <div className="scratch-face">
+        {prizeBanner}
+        <div className="mx-auto grid w-fit grid-cols-3 gap-1.5">
+          {ticket.cells.map((c, i) => {
+            const meta = STICK_META[c.symbol] ?? STICK_META.stick_red!;
+            return (
+              <div key={i} className={`scratch-grid-cell ${
+                lineCells.has(i) ? "scratch-cell-win" : ""}`}>
+                <span className={`scratch-stick ${meta.cls}`} role="img" aria-label={meta.label} />
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
+  if (ticket.play === "match3") {
+    const counts = new Map<string, number>();
+    ticket.cells.forEach((c) => counts.set(c.symbol, (counts.get(c.symbol) ?? 0) + 1));
+    return (
+      <div className="scratch-face">
+        {prizeBanner}
+        <div className="mx-auto grid w-fit grid-cols-3 gap-1.5">
+          {ticket.cells.map((c, i) => {
+            const meta = SHELL_META[c.symbol] ?? SHELL_META.shell_star!;
+            const Icon = meta.Icon;
+            return (
+              <div key={i} className={`scratch-grid-cell ${
+                won && (counts.get(c.symbol) ?? 0) >= 3 ? "scratch-cell-win" : ""}`}>
+                <span className={`scratch-shell ${meta.cls}`} role="img" aria-label={meta.label}>
+                  <Shell size={46} strokeWidth={1.8} aria-hidden />
+                  <span className="scratch-shell-badge" aria-hidden>
+                    <Icon size={15} strokeWidth={2.6} />
+                  </span>
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
+  if (ticket.play === "chest") {
+    return (
+      <div className="scratch-face">
+        <div className="grid grid-cols-3 gap-1.5">
+          {ticket.cells.map((c, i) => (
+            <div key={i} className={`scratch-grid-cell scratch-cell-wide scratch-chest-cell ${
+              won && c.symbol === "chest_coin" ? "scratch-cell-win" : ""} ${
+              result && c.symbol === "chest_trap" ? "scratch-cell-trap" : ""}`}>
+              <ChestArt kind={c.symbol} />
+              {c.symbol === "chest_coin" ? (
+                <span className="scratch-chest-prize">
+                  {(c.prize ?? 0).toLocaleString()} 金幣
+                </span>
+              ) : c.symbol === "chest_trap" ? (
+                <span className="scratch-chest-trap-label">
+                  <Bomb size={14} aria-hidden /> 陷阱
+                </span>
+              ) : (
+                <span className="scratch-grid-label">空空的</span>
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  if (ticket.play === "number") {
+    return (
+      <div className="scratch-face">
+        <div className="flex items-center justify-center gap-2">
+          {ticket.lucky.map((n) => (
+            <span key={n} className="scratch-lucky-ball">
+              {String(n).padStart(2, "0")}
+            </span>
+          ))}
+        </div>
+        <div className="grid grid-cols-3 gap-1.5">
+          {ticket.cells.map((c, i) => {
+            const hit = !!result && c.n !== null && ticket.lucky.includes(c.n);
+            return (
+              <div key={i} className={`scratch-egg-cell ${hit ? "scratch-cell-win" : ""}`}>
+                <span className="scratch-egg" role="img" aria-label={`溫泉蛋 ${c.n ?? ""} 號`}>
+                  {String(c.n ?? 0).padStart(2, "0")}
+                </span>
+                <span className="scratch-number-prize">
+                  {(c.prize ?? 0).toLocaleString()} 金幣
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
+  // Legacy four-area face (bought before 2026-12-14).
+  const legacy = ticket.legacy;
+  if (!legacy) return <div className="scratch-face" />;
+  const winKinds = new Set((result?.wins ?? []).map((w) => w.kind));
+  const lineCells = new Set<number>();
+  if (result && winKinds.has("line")) {
+    for (const cells of SCRATCH_GRID_LINES) {
+      if (cells.every((c) => legacy.grid[c] === legacy.grid[cells[0] ?? 0])) {
+        cells.forEach((c) => lineCells.add(c));
+      }
+    }
+  }
+  return (
+    <div className="scratch-face">
+      <section aria-label="對號碼區" className="scratch-zone">
+        <div className="scratch-zone-head">
+          <span className="scratch-zone-title">對號碼</span>
+        </div>
+        <div className="mt-1.5 flex items-center gap-2">
+          {ticket.lucky.map((n) => (
+            <span key={n} className="scratch-lucky-ball">
+              {String(n).padStart(2, "0")}
+            </span>
+          ))}
+        </div>
+        <div className="mt-2 grid grid-cols-3 gap-1.5">
+          {legacy.yours.map((y, i) => (
+            <div key={i} className={`scratch-number-cell ${
+              result && ticket.lucky.includes(y.n) ? "scratch-cell-win" : ""}`}>
+              <span className="scratch-number">{String(y.n).padStart(2, "0")}</span>
+              <span className="scratch-number-prize">{y.prize.toLocaleString()} 金幣</span>
+            </div>
+          ))}
+        </div>
+      </section>
+      <section aria-label="圖案區" className="scratch-zone">
+        <div className="scratch-zone-head">
+          <span className="scratch-zone-title">圖案區</span>
+          <span className="scratch-zone-rule">
+            {legacy.linePrize.toLocaleString()}・{legacy.targetPrize.toLocaleString()}
+          </span>
+        </div>
+        <div className="mx-auto mt-2 grid w-fit grid-cols-3 gap-1.5">
+          {legacy.grid.map((id, i) => (
+            <div key={i} className={`scratch-grid-cell ${
+              result && lineCells.has(i) ? "scratch-cell-win" : ""}`}>
+              <ScratchSymbol id={id} size={38} />
+              <span className="scratch-grid-label">
+                {SCRATCH_SYMBOL_META[id]?.label ?? id}
+              </span>
+            </div>
+          ))}
+        </div>
+      </section>
+      <div className="grid grid-cols-2 gap-2">
+        <section aria-label="金幣獎勵區" className="scratch-zone">
+          <div className="scratch-bonus-cell">
+            <ScratchSymbol id={legacy.bonus.symbol} size={38} />
+            <span className="scratch-bonus-prize">
+              {legacy.bonus.prize.toLocaleString()} 金幣
+            </span>
+          </div>
+        </section>
+        <section aria-label="倍數區" className="scratch-zone">
+          <div className="scratch-bonus-cell">
+            <span className="scratch-multiplier">×{ticket.multiplier}</span>
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+}
 
 export function ScratchDialog({ data, onClose }: { data: Room; onClose: () => void }) {
   const queryClient = useQueryClient();
@@ -981,7 +1252,6 @@ export function ScratchDialog({ data, onClose }: { data: Room; onClose: () => vo
       ctx.globalAlpha = 0.16;
       ctx.fillRect(0, 0, w, h);
       ctx.globalAlpha = 1;
-      // Diagonal sheen stripes.
       ctx.strokeStyle = "rgba(255,255,255,0.35)";
       ctx.lineWidth = 10;
       for (let x = -h; x < w + h; x += 44) {
@@ -990,7 +1260,6 @@ export function ScratchDialog({ data, onClose }: { data: Room; onClose: () => vo
         ctx.lineTo(x + h, 0);
         ctx.stroke();
       }
-      // Speckles.
       for (let i = 0; i < 260; i++) {
         ctx.fillStyle = Math.random() < 0.5
           ? "rgba(255,255,255,0.5)" : "rgba(90,90,120,0.35)";
@@ -998,7 +1267,6 @@ export function ScratchDialog({ data, onClose }: { data: Room; onClose: () => vo
         ctx.arc(Math.random() * w, Math.random() * h, 1 + Math.random() * 1.6, 0, Math.PI * 2);
         ctx.fill();
       }
-      // Lettering.
       ctx.textAlign = "center";
       ctx.fillStyle = "rgba(70,60,110,0.75)";
       ctx.font = `900 ${Math.min(44, w / 7)}px "Noto Sans TC", sans-serif`;
@@ -1006,7 +1274,6 @@ export function ScratchDialog({ data, onClose }: { data: Room; onClose: () => vo
       ctx.font = "900 15px sans-serif";
       ctx.fillStyle = "rgba(70,60,110,0.55)";
       ctx.fillText("S C R A T C H", w / 2, h / 2 + 24);
-      // Four member-colour dots.
       ["#e5484d", "#f49ac1", "#f5c542", "#5b8dd9"].forEach((c, i) => {
         ctx.fillStyle = c;
         ctx.beginPath();
@@ -1077,17 +1344,12 @@ export function ScratchDialog({ data, onClose }: { data: Room; onClose: () => vo
     }
   };
 
-  const winKinds = new Set((result?.wins ?? []).map((w) => w.kind));
-  const lineCells = new Set<number>();
-  if (ticket && result && winKinds.has("line")) {
-    for (const cells of SCRATCH_GRID_LINES) {
-      if (cells.every((c) => ticket.grid[c] === ticket.grid[cells[0] ?? 0])) {
-        cells.forEach((c) => lineCells.add(c));
-      }
-    }
-  }
   const bigWin = result != null && result.big;
   const jackpot = result != null && result.jackpot;
+  const trapHit = !!result && ticket?.play === "chest" && result.payout === 0;
+  const missingMember = result && ticket?.play === "collect" && result.payout === 0
+    ? MEMBERS.find((m) => !ticket.cells.some((c) => c.symbol === m))
+    : undefined;
 
   return (
     <MachineShell
@@ -1121,13 +1383,14 @@ export function ScratchDialog({ data, onClose }: { data: Room; onClose: () => vo
           >
             {scratch.themes.map((t, i) => {
               const tArt = SCRATCH_THEME_ART[t.id] ?? SCRATCH_THEME_ART.band!;
+              const PlayIcon = tArt.Icon;
               const selected = themeId === t.id;
               return (
                 <button
                   key={t.id}
                   type="button"
                   aria-pressed={selected}
-                  aria-label={`主題 ${t.name}，${t.tagline}，找 ${t.targetLabel}`}
+                  aria-label={`主題 ${t.name}，${t.tagline}`}
                   onClick={() => setThemeId(t.id as ScratchThemeId)}
                   className={`scratch-theme-card ${selected ? "scratch-theme-card-on" : ""} ${
                     i === scratch.themes.length - 1 ? "col-span-2" : ""
@@ -1139,16 +1402,13 @@ export function ScratchDialog({ data, onClose }: { data: Room; onClose: () => vo
                     <span className="scratch-theme-name">{t.name}</span>
                     <span className="scratch-theme-tag">{t.tagline}</span>
                   </span>
+                  <span className="scratch-theme-play" aria-hidden>
+                    <PlayIcon size={19} strokeWidth={2.4} />
+                  </span>
                 </button>
               );
             })}
           </div>
-          <p className="mt-2.5 text-center text-xs font-bold leading-relaxed text-white/75">
-            一張票四個遊戲區：對號碼・圖案連線・找圖案・金幣獎勵區，再乘倍數區
-            <span className="block tabular-nums text-white/55">
-              獎金 {scratch.tiers.map((v) => v.toLocaleString()).join(" / ")} 金幣
-            </span>
-          </p>
           {notice && (
             <p role="alert" className="mt-2 text-center text-sm font-bold text-[#ffb9cc]">{notice}</p>
           )}
@@ -1170,14 +1430,13 @@ export function ScratchDialog({ data, onClose }: { data: Room; onClose: () => vo
       ) : (
         <>
           <div className="scratch-ticket relative mt-3 overflow-hidden rounded-[24px]">
-            {/* Ticket header (always visible, like a printed ticket) */}
-            <div className="relative h-[78px]">
+            <div className="relative h-[92px]">
               <img
                 src={art.img}
                 alt=""
                 draggable={false}
                 className="absolute inset-0 h-full w-full object-cover"
-                style={{ objectPosition: "50% 30%" }}
+                style={{ objectPosition: "50% 24%" }}
               />
               <span
                 className="absolute inset-0"
@@ -1193,113 +1452,11 @@ export function ScratchDialog({ data, onClose }: { data: Room; onClose: () => vo
                 <span className="text-xs font-bold text-white/90">
                   {theme?.tagline}・頭獎 {scratch.jackpot.toLocaleString()} 金幣
                 </span>
-                <span className="mt-0.5 text-[10px] font-bold tabular-nums text-white/70">
-                  票號 {ticket.id}・面額 {scratch.price} 金幣
-                </span>
               </div>
             </div>
 
-            {/* Play area under the coating */}
             <div ref={wrapRef} className="relative">
-              <div className="scratch-face">
-                {/* A 對號碼 */}
-                <section aria-label="對號碼區" className="scratch-zone">
-                  <div className="scratch-zone-head">
-                    <span className="scratch-zone-title">對號碼</span>
-                    <span className="scratch-zone-rule">對中幸運號碼，贏該號碼下方獎金</span>
-                  </div>
-                  <div className="mt-1.5 flex items-center gap-2">
-                    <span className="scratch-lucky-label">幸運號碼</span>
-                    {ticket.lucky.map((n) => (
-                      <span key={n} className="scratch-lucky-ball">
-                        {String(n).padStart(2, "0")}
-                      </span>
-                    ))}
-                  </div>
-                  <div className="mt-2 grid grid-cols-3 gap-1.5">
-                    {ticket.yours.map((y, i) => {
-                      const hit = !!result && ticket.lucky.includes(y.n);
-                      return (
-                        <div
-                          key={i}
-                          className={`scratch-number-cell ${hit ? "scratch-cell-win" : ""}`}
-                        >
-                          <span className="scratch-number">
-                            {String(y.n).padStart(2, "0")}
-                          </span>
-                          <span className="scratch-number-prize">
-                            {y.prize.toLocaleString()} 金幣
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </section>
-
-                {/* B 圖案區 */}
-                <section aria-label="圖案區" className="scratch-zone">
-                  <div className="scratch-zone-head">
-                    <span className="scratch-zone-title">圖案區</span>
-                    <span className="scratch-zone-rule">
-                      連線得 {ticket.linePrize.toLocaleString()}・找 3 個{theme?.targetLabel}得{" "}
-                      {ticket.targetPrize.toLocaleString()}
-                    </span>
-                  </div>
-                  <div className="mx-auto mt-2 grid w-fit grid-cols-3 gap-1.5">
-                    {ticket.grid.map((id, i) => {
-                      const hit = !!result && (
-                        lineCells.has(i) ||
-                        (winKinds.has("target") && id === theme?.target)
-                      );
-                      return (
-                        <div
-                          key={i}
-                          className={`scratch-grid-cell ${hit ? "scratch-cell-win" : ""}`}
-                        >
-                          <ScratchSymbol id={id} size={38} />
-                          <span className="scratch-grid-label">
-                            {SCRATCH_SYMBOL_META[id]?.label ?? id}
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </section>
-
-                {/* C 獎金區 + 倍數區 */}
-                <div className="grid grid-cols-2 gap-2">
-                  <section aria-label="金幣獎勵區" className="scratch-zone">
-                    <div className="scratch-zone-head">
-                      <span className="scratch-zone-title">獎勵區</span>
-                      <span className="scratch-zone-rule">刮出金幣得獎</span>
-                    </div>
-                    <div
-                      className={`scratch-bonus-cell ${
-                        result && winKinds.has("bonus") ? "scratch-cell-win" : ""
-                      }`}
-                    >
-                      <ScratchSymbol id={ticket.bonus.symbol} size={38} />
-                      <span className="scratch-bonus-prize">
-                        {ticket.bonus.prize.toLocaleString()} 金幣
-                      </span>
-                    </div>
-                  </section>
-                  <section aria-label="倍數區" className="scratch-zone">
-                    <div className="scratch-zone-head">
-                      <span className="scratch-zone-title">倍數區</span>
-                      <span className="scratch-zone-rule">總獎金倍數</span>
-                    </div>
-                    <div
-                      className={`scratch-bonus-cell ${
-                        result && result.payout > 0 && ticket.multiplier > 1
-                          ? "scratch-cell-win" : ""
-                      }`}
-                    >
-                      <span className="scratch-multiplier">×{ticket.multiplier}</span>
-                    </div>
-                  </section>
-                </div>
-              </div>
+              <ScratchFaceView ticket={ticket} result={result} />
 
               {!result && (
                 <canvas
@@ -1360,9 +1517,6 @@ export function ScratchDialog({ data, onClose }: { data: Room; onClose: () => vo
                   style={{ width: `${Math.min(100, pct)}%` }}
                 />
               </div>
-              <p className="mt-1.5 text-center text-xs font-bold text-white/75">
-                用手指或滑鼠刮開塗層，刮過一半自動結算（已刮 {Math.min(100, pct)}%）
-              </p>
               {notice && (
                 <p role="alert" className="mt-2 text-center text-sm font-bold text-[#ffb9cc]">{notice}</p>
               )}
@@ -1396,7 +1550,7 @@ export function ScratchDialog({ data, onClose }: { data: Room; onClose: () => vo
                   </span>
                 )}
               </div>
-              {result.wins.length > 0 && (
+              {(result.wins.length > 0 || trapHit || missingMember) && (
                 <div className="mt-2 flex flex-wrap justify-center gap-1.5">
                   {result.wins.map((w) => (
                     <span key={w.kind} className="scratch-win-chip">
@@ -1404,6 +1558,16 @@ export function ScratchDialog({ data, onClose }: { data: Room; onClose: () => vo
                       {result.multiplier > 1 ? `（×${result.multiplier} 前）` : ""}
                     </span>
                   ))}
+                  {trapHit && (
+                    <span className="scratch-win-chip scratch-trap-chip">
+                      陷阱！金幣被沒收
+                    </span>
+                  )}
+                  {missingMember && (
+                    <span className="scratch-win-chip">
+                      差一點，{SCRATCH_SYMBOL_META[missingMember]?.label}沒出現
+                    </span>
+                  )}
                 </div>
               )}
               <p className="mt-2 text-center text-sm font-bold leading-relaxed text-white/90">
