@@ -17,6 +17,7 @@ import { COAST_EVENTS } from "./events-coast";
 import { WORLD_EVENTS } from "./events-world";
 import { FESTIVAL_EVENTS } from "./events-festival";
 import { ADVENTURE_EVENTS } from "./events-adventure";
+import { BAIYUE_EVENTS } from "./events-baiyue";
 
 export type Speaker =
   | "喜多郁代"
@@ -771,6 +772,12 @@ export const OLD_WALK_EVENTS: EventDef[] = WALK_PLACES.map((place) => {
 // districts x4), 夜店駐唱 32 (8 music clubs x4), 聯合演出 48
 // (12 joint shows with invented famous bands x4) — so the gacha
 // pool holds 1622 events and the album totals 1733.
+// 2026-12-14 Taiwan Baiyue expansion (events-baiyue): +108 events
+// in the new 台灣百岳 category — 27 famous Taiwan peaks (Yushan,
+// Xueshan, Xiuguluan, Nanhu, Hehuan group, Jiaming Lake/Sancha,
+// Beidawu, Dabajian, Qilai South, ...) x 4 variants （出發/攻頂/
+// 補給美食/日出雲海） — so the gacha pool holds 1730 events and
+// the album totals 1841.
 export const EVENTS: EventDef[] = [
   ...BASE_EVENTS,
   ...EXTRA_EVENTS.map(fromTuple),
@@ -781,6 +788,7 @@ export const EVENTS: EventDef[] = [
   ...WORLD_EVENTS.map(fromTuple),
   ...FESTIVAL_EVENTS.map(fromTuple),
   ...ADVENTURE_EVENTS.map(fromTuple),
+  ...BAIYUE_EVENTS.map(fromTuple),
 ];
 
 export const COAST_EVENT_DEFS: EventDef[] = COAST_EVENTS.map(fromTuple);

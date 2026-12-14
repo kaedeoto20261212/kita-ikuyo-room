@@ -5,13 +5,14 @@
 // visiting bandmate, a cached Taichung weather reading, interaction
 // cooldown timestamps, and any pending random event. Stats drift down
 // gently with elapsed time (精神 very slowly, 心情/肚子 faster;
-// kind floors — she never gets miserable). Random events (1622 in the
+// kind floors — she never gets miserable). Random events (1730 in the
 // gacha pool: story 252, Taiwan travel 260 incl. the ten old walk
 // spots, Japan travel 250, onsen 67, concert 81 incl. the rare
 // four-person concert special, battle win/lose 100, world travel 152,
 // world tour concerts 152, world festivals 54, special activities 54,
 // adventure 200 since 2026-12-14: 登山健行 48, 海邊游泳 40,
-// 百貨購物 32, 夜店駐唱 32, 聯合演出 48)
+// 百貨購物 32, 夜店駐唱 32, 聯合演出 48; 台灣百岳 108 since
+// 2026-12-14: 27 Taiwan peaks x 4 variants)
 // trigger on
 // entering the room,
 // after interactions, on the client's periodic refresh, or manually;
@@ -1282,6 +1283,8 @@ function checkAchievements(state: State): [State, string[]] {
     club10: byCat("club") >= 10, club25: byCat("club") >= 25,
     joint10: byCat("joint") >= 10, joint30: byCat("joint") >= 30,
     collect1700: ids.length >= 1700,
+    baiyue10: byCat("baiyue") >= 10, baiyue25: byCat("baiyue") >= 25,
+    baiyue50: byCat("baiyue") >= 50, collect1800: ids.length >= 1800,
     rank_d: rankIndexOf(state.battleExp, state.reputation, state.rankFloor) >= 3,
     rank_b: rankIndexOf(state.battleExp, state.reputation, state.rankFloor) >= 9,
     rank_s: rankIndexOf(state.battleExp, state.reputation, state.rankFloor) >= 15,
@@ -1321,7 +1324,7 @@ function collectEvent(state: State, def: EventDef): State {
   const ids = collectedIds(state);
   let next = ids.includes(def.id) ? state : { ...state, collected: JSON.stringify([...ids, def.id]) };
   const cat = categoryOf(def);
-  if (cat === "taiwan" || cat === "japan" || cat === "onsen" || cat === "coast" || cat === "world" || cat === "tour" || cat === "fest" || cat === "activity" || cat === "mount" || cat === "beach" || cat === "mall" || cat === "club" || cat === "joint") {
+  if (cat === "taiwan" || cat === "japan" || cat === "onsen" || cat === "coast" || cat === "world" || cat === "tour" || cat === "fest" || cat === "activity" || cat === "mount" || cat === "beach" || cat === "mall" || cat === "club" || cat === "joint" || cat === "baiyue") {
     const cards = parsePostcards(next.postcards);
     if (!cards.some((c) => c.id === def.id)) {
       const card: Postcard = { id: def.id, title: def.title, image: def.image, date: taipeiDay(), text: def.dialogue.zh.split("\n")[0] ?? def.dialogue.zh };
@@ -2015,7 +2018,7 @@ export const Actions = {
 
   interact: defineAction({
     description:
-      "與喜多郁代互動：feed 餵食（冷卻1小時）、guitar 陪練（冷卻1小時，吉他數值隨機增加、增幅隨目前數值比例放大，上限9,999）、rest 休息隨機回復精神50~90（冷卻1小時，報告顯示實際回復數字）、chat 聊天（冷卻1小時）、walk 散步到臺中海線隨機景點（冷卻1小時，大甲/大安/外埔/清水/沙鹿/梧棲/龍井/大肚共111個海線散步事件，團員隨機同行，事件卡有地點敘述、感想與2個選擇，完成後收進圖鑑海線散步分類並留下回憶）、visit 邀請團員串門子（冷卻1小時，friend 指定後藤一里/伊地知虹夏/山田涼）。會改變狀態、換一句對話並保存。",
+      "與喜多郁代互動：feed 餵食（冷卻1小時）、guitar 陪練（冷卻1小時，吉他數值隨機增加、增幅隨目前數值比例放大，上限9,999）、rest 休息隨機回復精神50~90（冷卻1小時，報告顯示實際回復數字）、chat 聊天（冷卻1小時）、walk 散步到臺中隨機景點（冷卻1小時，大甲/大安/外埔/清水/沙鹿/梧棲/龍井/大肚共111個散步事件，團員隨機同行，事件卡有地點敘述、感想與2個選擇，完成後收進圖鑑散步分類並留下回憶）、visit 邀請團員串門子（冷卻1小時，friend 指定後藤一里/伊地知虹夏/山田涼）。會改變狀態、換一句對話並保存。",
     request: z.object({
       kind: z.enum(["feed", "guitar", "rest", "chat", "walk", "visit"]),
       friend: z.enum(FRIENDS).optional(),
@@ -2133,10 +2136,10 @@ export const Actions = {
           // of the 111 coastal walk events as the pending event, so
           // the usual event card shows its scenery illustration,
           // impressions and two choices, and chooseEvent collects it
-          // into the album's 海線散步 category with a postcard. The
+          // into the album's 散步 category with a postcard. The
           // old all-Taiwan walk spots now live in the gacha pool.
           if (state.pendingEvent) {
-            throw new Error("有進行中的事件喔，先完成它再去海線散步吧！");
+            throw new Error("有進行中的事件喔，先完成它再去散步吧！");
           }
           const recent = parseList(state.recentEvents);
           const pool = COAST_EVENT_DEFS.filter(
@@ -2158,7 +2161,7 @@ export const Actions = {
             },
             def.dialogue,
           );
-          logLine = `海線散步：${def.title}`;
+          logLine = `散步：${def.title}`;
           break;
         }
         case "visit": {
@@ -2219,7 +2222,7 @@ export const Actions = {
 
   triggerEvent: defineAction({
     description:
-      "轉蛋：花費10金幣立刻觸發一個隨機事件（轉蛋池共1622個：劇情日常252、台灣旅遊260含原散步10個景點的散步回憶、日本旅遊250、溫泉67、演唱會81、對戰勝利/敗北100、世界旅遊152（38處世界景點各4篇）、巡迴演唱會152（38座巡迴城市各4場）、各國節日54（18個節日各3篇：台灣端午龍舟烤肉、中秋、春節、元宵、媽祖遶境、日本櫻花祭夏日祭典雪祭、泰國潑水節、印度排燈節、巴西嘉年華、西班牙番茄節、墨西哥亡靈節、德國啤酒節等）、特殊活動54（18種活動各3篇：泰國電音節、大港開唱、富士搖滾、K-POP音樂祭、熱氣球嘉年華、海上花火、冰雪節、燈光節、沙雕、風箏、馬拉松應援、衝浪、滑雪、觀星、侯麗節、巴黎時裝週、阿波舞等）、登山健行48（12座世界名山各4篇：富士山、玉山、馬特洪峰、聖母峰基地營、吉力馬札羅、馬丘比丘、優勝美地半圓頂、黃山、庫克山、教會山、漢拏山、白朗峰）、海邊游泳40（10處海灘各4篇：沖繩、墾丁、普吉島、峇里島、邦代、威基基、馬爾地夫、聖托里尼、里約科帕卡巴納、釜山海雲台，泳裝圖為運動型防曬衣與泳褲）、百貨購物32（8處百貨商圈各4篇：台北101、銀座、明洞、海港城、烏節路、巴黎老佛爺、倫敦哈洛德、紐約第五大道）、夜店駐唱32（8間音樂夜店各4篇：下北澤、心齋橋、弘大、信義區、蘭桂坊、考山路、倫敦Soho、布魯克林，只喝檸檬汽水與汽水）、聯合演出48（12場與原創知名樂團的聯合演出各4篇，夜店駐唱與聯合演出完成也會提升樂團／唱功與聲望），出遊組合含四人、兩兩與單人，避免短期重複；低機率出現結束樂團四人演唱會特別事件；111個海線散步事件只由散步功能抽取、不在轉蛋池；圖鑑總計1733個，新五類完成後也會留下回憶）。已有進行中事件時直接回傳該事件。",
+      "轉蛋：花費10金幣立刻觸發一個隨機事件（轉蛋池共1730個：劇情日常252、台灣旅遊260含原散步10個景點的散步回憶、日本旅遊250、溫泉67、演唱會81、對戰勝利/敗北100、世界旅遊152（38處世界景點各4篇）、巡迴演唱會152（38座巡迴城市各4場）、各國節日54（18個節日各3篇：台灣端午龍舟烤肉、中秋、春節、元宵、媽祖遶境、日本櫻花祭夏日祭典雪祭、泰國潑水節、印度排燈節、巴西嘉年華、西班牙番茄節、墨西哥亡靈節、德國啤酒節等）、特殊活動54（18種活動各3篇：泰國電音節、大港開唱、富士搖滾、K-POP音樂祭、熱氣球嘉年華、海上花火、冰雪節、燈光節、沙雕、風箏、馬拉松應援、衝浪、滑雪、觀星、侯麗節、巴黎時裝週、阿波舞等）、登山健行48（12座世界名山各4篇：富士山、玉山、馬特洪峰、聖母峰基地營、吉力馬札羅、馬丘比丘、優勝美地半圓頂、黃山、庫克山、教會山、漢拏山、白朗峰）、海邊游泳40（10處海灘各4篇：沖繩、墾丁、普吉島、峇里島、邦代、威基基、馬爾地夫、聖托里尼、里約科帕卡巴納、釜山海雲台，泳裝圖為運動型防曬衣與泳褲）、百貨購物32（8處百貨商圈各4篇：台北101、銀座、明洞、海港城、烏節路、巴黎老佛爺、倫敦哈洛德、紐約第五大道）、夜店駐唱32（8間音樂夜店各4篇：下北澤、心齋橋、弘大、信義區、蘭桂坊、考山路、倫敦Soho、布魯克林，只喝檸檬汽水與汽水）、聯合演出48（12場與原創知名樂團的聯合演出各4篇，夜店駐唱與聯合演出完成也會提升樂團／唱功與聲望）、台灣百岳108（27座台灣百岳各4篇：玉山主峰、雪山主峰、秀姑巒山、南湖大山、玉山東峰、奇萊北峰、合歡主峰、合歡東峰、合歡北峰、石門山、三叉山嘉明湖、向陽山、北大武山、關山、塔關山、庫哈諾辛山、畢祿山、羊頭山、屏風山、白姑大山、品田山、桃山、志佳陽大山、大霸尖山、小霸尖山、奇萊南峰、郡大山，出發／攻頂／補給美食／日出雲海，過場圖為寫實山林背景配登山裝備角色），出遊組合含四人、兩兩與單人，避免短期重複；低機率出現結束樂團四人演唱會特別事件；111個散步事件只由散步功能抽取、不在轉蛋池；圖鑑總計1841個，新五類完成後也會留下回憶）。已有進行中事件時直接回傳該事件。",
     request: z.object({}),
     response: roomResponse,
     async handler(ctx): Promise<Room> {
@@ -2243,7 +2246,7 @@ export const Actions = {
   }),
 
   spinGacha: defineAction({
-    description: "轉蛋：花費10金幣隨機抽一個事件（共1622個：劇情日常252、台灣旅遊260含原散步景點的散步回憶、日本旅遊250、溫泉67、演唱會81、對戰100、世界旅遊152、巡迴演唱會152、各國節日54、特殊活動54、登山健行48、海邊游泳40、百貨購物32、夜店駐唱32、聯合演出48，低機率四人演唱會特別事件；海線散步111個只由散步抽取，圖鑑總計1733個）；已有進行中事件時不收費直接回傳。金幣不足會提示賺幣方式。",
+    description: "轉蛋：花費10金幣隨機抽一個事件（共1730個：劇情日常252、台灣旅遊260含原散步景點的散步回憶、日本旅遊250、溫泉67、演唱會81、對戰100、世界旅遊152、巡迴演唱會152、各國節日54、特殊活動54、登山健行48、海邊游泳40、百貨購物32、夜店駐唱32、聯合演出48、台灣百岳108（27座百岳各4篇），低機率四人演唱會特別事件；散步111個只由散步抽取，圖鑑總計1841個）；已有進行中事件時不收費直接回傳。金幣不足會提示賺幣方式。",
     request: z.object({}),
     response: roomResponse,
     async handler(ctx): Promise<Room> {
@@ -2253,7 +2256,7 @@ export const Actions = {
 
   chooseEvent: defineAction({
     description:
-      "選擇進行中隨機事件的選項（choice 為 0 或 1），套用精神/心情/肚子變化、換上喜多的回應台詞並記錄事件次數；演唱會、巡迴、音樂祭活動、夜店駐唱與聯合演出事件完成時樂團與唱功隨機增加（四人演唱會特別事件增幅更大，巡迴、音樂祭、夜店駐唱與聯合演出另加聲望），對戰勝利事件增加聲望與能力、敗北事件檢討後增加吉他與樂團；各國節日、特殊活動、登山健行、海邊游泳、百貨購物、夜店駐唱與聯合演出完成後留下回憶。",
+      "選擇進行中隨機事件的選項（choice 為 0 或 1），套用精神/心情/肚子變化、換上喜多的回應台詞並記錄事件次數；演唱會、巡迴、音樂祭活動、夜店駐唱與聯合演出事件完成時樂團與唱功隨機增加（四人演唱會特別事件增幅更大，巡迴、音樂祭、夜店駐唱與聯合演出另加聲望），對戰勝利事件增加聲望與能力、敗北事件檢討後增加吉他與樂團；各國節日、特殊活動、登山健行、海邊游泳、百貨購物、夜店駐唱、聯合演出與台灣百岳完成後留下回憶。",
     request: z.object({ choice: z.union([z.literal(0), z.literal(1)]) }),
     response: roomResponse,
     async handler(ctx, args): Promise<Room> {

@@ -23,6 +23,11 @@
 // music-club residencies and joint concerts with instruments,
 // semi-realistic painted backgrounds; 12 mismatched panels
 // redrawn, white-border scan clean on all 50.
+// 2026-12-14 Taiwan Baiyue expansion: 27 panels (baiyue_<slug>,
+// 880x550) for the 108 new gacha events — 27 Taiwan peaks in hiking
+// gear against detailed semi-realistic painted mountain-forest
+// scenery with each peak's own landmark; member counts and hair
+// checked per panel, white-border scan clean on all 27.
 // 2026-12-13 festival expansion: 18 world-festival panels
 // (fest_<slug>) and 18 special-activity panels (act_<slug>), members,
 // festival clothing, actions and scenery matching each narration
@@ -670,6 +675,33 @@ import img636 from "./assets/ev/joint_bollywood.webp";
 import img637 from "./assets/ev/joint_folk.webp";
 import img638 from "./assets/ev/joint_broadway.webp";
 import img639 from "./assets/ev/joint_sahara.webp";
+import img640 from "./assets/ev/baiyue_yushan_main.webp";
+import img641 from "./assets/ev/baiyue_xueshan.webp";
+import img642 from "./assets/ev/baiyue_xiuguluan.webp";
+import img643 from "./assets/ev/baiyue_nanhu.webp";
+import img644 from "./assets/ev/baiyue_yushan_east.webp";
+import img645 from "./assets/ev/baiyue_qilai_north.webp";
+import img646 from "./assets/ev/baiyue_hehuan_main.webp";
+import img647 from "./assets/ev/baiyue_hehuan_east.webp";
+import img648 from "./assets/ev/baiyue_hehuan_north.webp";
+import img649 from "./assets/ev/baiyue_shimen.webp";
+import img650 from "./assets/ev/baiyue_sancha.webp";
+import img651 from "./assets/ev/baiyue_xiangyang.webp";
+import img652 from "./assets/ev/baiyue_beidawu.webp";
+import img653 from "./assets/ev/baiyue_guanshan.webp";
+import img654 from "./assets/ev/baiyue_taguan.webp";
+import img655 from "./assets/ev/baiyue_kuhanuoxin.webp";
+import img656 from "./assets/ev/baiyue_bilu.webp";
+import img657 from "./assets/ev/baiyue_yangtou.webp";
+import img658 from "./assets/ev/baiyue_pingfeng.webp";
+import img659 from "./assets/ev/baiyue_baigu.webp";
+import img660 from "./assets/ev/baiyue_pintian.webp";
+import img661 from "./assets/ev/baiyue_taoshan.webp";
+import img662 from "./assets/ev/baiyue_zhijiayang.webp";
+import img663 from "./assets/ev/baiyue_dabajian.webp";
+import img664 from "./assets/ev/baiyue_xiaobajian.webp";
+import img665 from "./assets/ev/baiyue_qilai_south.webp";
+import img666 from "./assets/ev/baiyue_junda.webp";
 
 export const EV_IMAGES: Record<string, string> = {
   battlel_01: img0,
@@ -1312,4 +1344,31 @@ export const EV_IMAGES: Record<string, string> = {
   joint_folk: img637,
   joint_broadway: img638,
   joint_sahara: img639,
+  baiyue_yushan_main: img640,
+  baiyue_xueshan: img641,
+  baiyue_xiuguluan: img642,
+  baiyue_nanhu: img643,
+  baiyue_yushan_east: img644,
+  baiyue_qilai_north: img645,
+  baiyue_hehuan_main: img646,
+  baiyue_hehuan_east: img647,
+  baiyue_hehuan_north: img648,
+  baiyue_shimen: img649,
+  baiyue_sancha: img650,
+  baiyue_xiangyang: img651,
+  baiyue_beidawu: img652,
+  baiyue_guanshan: img653,
+  baiyue_taguan: img654,
+  baiyue_kuhanuoxin: img655,
+  baiyue_bilu: img656,
+  baiyue_yangtou: img657,
+  baiyue_pingfeng: img658,
+  baiyue_baigu: img659,
+  baiyue_pintian: img660,
+  baiyue_taoshan: img661,
+  baiyue_zhijiayang: img662,
+  baiyue_dabajian: img663,
+  baiyue_xiaobajian: img664,
+  baiyue_qilai_south: img665,
+  baiyue_junda: img666,
 };

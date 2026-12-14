@@ -492,7 +492,7 @@ const ACTIONS: {
   { kind: "guitar", label: "陪練", icon: <Guitar size={22} />, bg: "#2e7d8c", cooldown: "guitar", hint: "每1小時" },
   { kind: "rest", label: "休息", icon: <MoonStar size={22} />, bg: "#7c6bb0", cooldown: "rest", hint: "每1小時" },
   { kind: "chat", label: "聊天", icon: <MessagesSquare size={22} />, bg: "#e5484d", cooldown: "chat", hint: "每1小時" },
-  { kind: "walk", label: "散步", icon: <Footprints size={22} />, bg: "#e8833a", cooldown: "walk", hint: "台中海線・每1小時" },
+  { kind: "walk", label: "散步", icon: <Footprints size={22} />, bg: "#e8833a", cooldown: "walk", hint: "每1小時" },
 ];
 
 // 轉蛋 / 抽卡 / 對戰 / 商店 / 塔羅 share one button shape: same
@@ -691,6 +691,13 @@ export function App() {
   const [outfitOnlyUnlocked, setOutfitOnlyUnlocked] = useState(false);
   const [cookOpen, setCookOpen] = useState(false);
   const [shopOpen, setShopOpen] = useState(false);
+  // 禮物箱 (2026-12-14): code entry dialog opened from the button
+  // right of the 語音 switch. The input/error/success are local
+  // in-flight state; the claim history itself comes from the room.
+  const [giftOpen, setGiftOpen] = useState(false);
+  const [giftCode, setGiftCode] = useState("");
+  const [giftError, setGiftError] = useState("");
+  const [giftSuccess, setGiftSuccess] = useState<Room["giftResult"]>(null);
   const [tarotOpen, setTarotOpen] = useState(false);
   const [slotOpen, setSlotOpen] = useState(false);
   const [scratchOpen, setScratchOpen] = useState(false);
@@ -770,8 +777,8 @@ export function App() {
     }
     if (data?.affectionDecay) parts.push(affectionDecayText(data.affectionDecay));
     if (parts.length) {
-      setToast(parts.join("　"));
-      const t = setTimeout(() => setToast(""), parts.length > 1 ? 8000 : 6000);
+      setToast(parts.join("\n"));
+      const t = setTimeout(() => setToast(""), parts.length > 1 ? 10000 : 6000);
       return () => clearTimeout(t);
     }
   }, [data?.statDecay, data?.affectionDecay, data?.signinReward, data?.signinStreak]);
@@ -830,7 +837,7 @@ export function App() {
       else speak(next.voiceKey);
       setPresentFriend(args.kind === "visit" ? (args.friend ?? null) : null);
       if (args.kind === "walk" && next.event) {
-        // Coastal walk: the drawn 海線散步 event card carries the
+        // Coastal walk: the drawn 散步 event card carries the
         // scenery illustration, impressions and choices.
         setEventOpen(true);
       } else if (next.visitResult) {
@@ -929,7 +936,7 @@ export function App() {
     if (d) notes.push(`今日能力削弱：樂團 -${d.band}（-${d.bandPct}%）、唱功 -${d.vocal}（-${d.vocalPct}%）、吉他 -${d.guitar}（-${d.guitarPct}%）`);
     if (next.affectionDecay) notes.push(affectionDecayText(next.affectionDecay));
     for (const a of next.newAchievements) notes.push(`成就達成：${a}！`);
-    if (notes.length) { setToast(notes.join("　")); setTimeout(() => setToast(""), 5000); }
+    if (notes.length) { setToast(notes.join("\n")); setTimeout(() => setToast(""), notes.length > 1 ? 8000 : 5000); }
     if (next.dream) setDreamData(next.dream);
   };
   const feature = useMutation({
@@ -969,7 +976,42 @@ export function App() {
     onError: (error) => setNotice(error instanceof Error && error.message ? error.message : "抽卡機卡住了，再點一次試試看？"),
   });
 
-  const busy = interact.isPending || triggerEvent.isPending || chooseEvent.isPending || feature.isPending || battle.isPending || tarot.isPending || drawCard.isPending;
+  // 禮物箱序號兌換 (2026-12-14): errors (unknown / already claimed /
+  // outside its window) stay inside the dialog next to the input;
+  // success shows the claimed reward there and updates the room
+  // (balances, dialogue, history) from the same response.
+  const redeemGift = useMutation({
+    mutationFn: (code: string) => api.redeemGiftCode({ code }),
+    onSuccess: (next) => {
+      queryClient.setQueryData(["room"], next);
+      setNotice("");
+      setGiftError("");
+      setGiftSuccess(next.giftResult);
+      setGiftCode("");
+      if (next.newAchievements.length) {
+        setToast(next.newAchievements.map((a) => `成就達成：${a}！`).join("\n"));
+        setTimeout(() => setToast(""), 5000);
+      }
+    },
+    onError: (error) =>
+      setGiftError(
+        error instanceof Error && error.message
+          ? error.message
+          : "禮物箱卡住了，再試一次好嗎？",
+      ),
+  });
+  const submitGiftCode = () => {
+    const code = giftCode.trim();
+    if (!code) {
+      setGiftError("先輸入序號喔！");
+      return;
+    }
+    setGiftError("");
+    setGiftSuccess(null);
+    redeemGift.mutate(code);
+  };
+
+  const busy = interact.isPending || triggerEvent.isPending || chooseEvent.isPending || feature.isPending || battle.isPending || tarot.isPending || drawCard.isPending || redeemGift.isPending;
 
   // Auto outfit hourly change: checked on entry, on each room
   // refetch, and once a minute while the room stays open. Only
@@ -1128,7 +1170,7 @@ export function App() {
                 <StatChip icon={<Guitar size={15} />} label="吉他" value={data.stats.guitar} cap={data.stats.cap} color="#2e7d8c" />
               </div>
 
-              <div className="mt-3 grid grid-cols-[1.15fr_1fr_1fr_0.85fr] items-center gap-1.5">
+              <div className="mt-3 grid grid-cols-[1.2fr_0.95fr_1fr_0.8fr] items-center gap-1.5">
                 <button
                   type="button"
                   aria-expanded={expanded}
@@ -1147,7 +1189,7 @@ export function App() {
                   aria-pressed={voiceOn}
                   aria-label={voiceOn ? "關閉喜多語音" : "開啟喜多語音"}
                   onClick={toggleVoice}
-                  className={`flex items-center gap-1 rounded-full px-3 py-1.5 text-sm font-black shadow-sm transition-transform active:scale-95 ${
+                  className={`flex items-center justify-center gap-1 whitespace-nowrap rounded-full px-2 py-1.5 text-sm font-black shadow-sm transition-transform active:scale-95 ${
                     voiceOn
                       ? "bg-[#f06a8a] text-white"
                       : "bg-black/[0.06] text-[var(--dim)] dark:bg-white/10"
@@ -1155,6 +1197,21 @@ export function App() {
                 >
                   {voiceOn ? <Volume2 size={15} aria-hidden /> : <VolumeX size={15} aria-hidden />}
                   語音{voiceOn ? "開" : "關"}
+                </button>
+                {/* 禮物箱 (2026-12-14): immediately right of the 語音
+                    switch, same pill size as the 存檔 button. */}
+                <button
+                  type="button"
+                  aria-label="開啟禮物箱，輸入序號領取獎勵"
+                  onClick={() => {
+                    setGiftError("");
+                    setGiftSuccess(null);
+                    setGiftOpen(true);
+                  }}
+                  className="flex items-center justify-center gap-1 whitespace-nowrap rounded-full bg-[#fff0c9] px-2 py-1.5 text-sm font-black text-[#9a6a12] shadow-sm transition-transform active:scale-95 dark:bg-[#57451c] dark:text-[#ffd98a]"
+                >
+                  <Gift size={15} aria-hidden />
+                  禮物箱
                 </button>
                 <button
                   type="button"
@@ -1212,7 +1269,7 @@ export function App() {
                     語音：喜多會用日文可愛語音說話，畫面上的繁體中文就是字幕。進房問候、簽到、餵食／料理、陪練、休息、聊天、團員來訪時喜多的回應、對戰勝敗都是逐句配音；轉蛋與散步的事件卡依分類播放代表語音（四人演唱會特別事件逐句配音），換裝／商店／抽卡／塔羅各有一句代表台詞。所有聲音（語音、對戰與抽卡的音樂音效）統一由展開資訊旁的「語音」大開關控制，預設開啟、設定會保存；點一下房間場景會播問候（或簽到）台詞。團員來訪時只有喜多的回應有語音，團員的台詞以文字呈現。
                   </p>
                   <p className="font-medium leading-relaxed text-[var(--dim)]">
-                    餵食／陪練／休息／聊天／散步冷卻統一每1小時（散步改走臺中海線（大甲/大安/外埔/清水/沙鹿/梧棲/龍井/大肚共56個景點111個事件，團員隨機同行，有選項、收圖鑑留回憶），休息精神隨機+50~90（報告顯示實際回復數字）；精神隨時間消耗已放慢為原來的一半，心情與肚子消耗已加快為原來的四倍；精神降到10以下後，精神的持續消耗改由心情與肚子各分攤一半；精神/心情/肚子任兩項低於10、或任一項歸零時，會觸發強制事件「喜多的大爆發：怒吃大喝之夜」——喜多生氣跑去大吃大喝、扣100金幣（金幣不足扣到0為止），吃飽後三項數值回復至安全值）、團員來訪也每1小時；樂團對戰改為每20分鐘累積1次、可累積（離線也累積、無上限），按下對戰一次消耗全部累積次數（不再一次只扣1次），只打一場演出判定勝負，結算成果乘上消耗次數（贏的經驗／聲望（減半）／粉絲／金幣／鑽石、輸的扣經驗／聲望（翻倍）、場次／勝場／連勝都×次數，結果顯示單場金額×次數明細；心情／精神／好感／每日任務照一場演出），按鈕只顯示可用次數、不顯示冷卻。演唱會事件會提升樂團／唱功，陪練提升吉他（上限9,999；增幅會隨目前數值比例放大，數值越高一次增加越多）；每天首次進房結算一次：樂團／唱功／吉他三項能力各隨機削弱1%～5%（三項各自抽比例、顯示結算提示，不低於初始保底值，數值越高扣的點數越多），靠陪練、演唱會與商店道具維持；四人好感度也每天首次進房各隨機衰減1～3級（不低於LV1、顯示結算提示，已解鎖的換裝保留不會被鎖回去），靠互動、事件與群聊補回來。對戰對手等級在我方等級-30%～+150%內出現（至少上下各1階，範圍內都遇得到），並依勝率調整匹配：以55%勝率為基準，總勝率與近10場勝率偏離基準越高、對手在範圍內越偏強，低於基準則偏弱（偏離越大偏向越明顯），按鈕下方會顯示勝率、55%基準與匹配說明；勝負由確定性多要素戰力評估決定、不擲骰：等級權重、樂團/唱功/吉他能力、三圍均衡、聲望與粉絲、好感羈絆、精神/心情/肚子與團員到場、換裝造型、圖鑑與成就、近期事件氣勢、對戰戰績、舞台經驗、簽到與每日任務累積、塔羅運勢、曲風相性共14項加權（能力超過999的部分以對數壓縮換算戰力，高等級對手三圍也會成長到數千），對手也有對應的聲望/粉絲/狀態/默契等細項，結果會顯示逐項評估明細與優勢劣勢摘要；贏了增加聲望、對戰經驗與粉絲數，粉絲增量依對手等級等比例放大（對手每高一階約多33%、越級挑戰再加成，輸了粉絲不減少），經驗與聲望兩者達標就升級、粉絲數不列入升級門檻（聲望與右邊粉絲數在樂團等級列內都以萬為單位）（E-到SSS+，越後面越困難；升級經驗與聲望門檻已降為先前的三分之一，對戰勝利經驗／聲望獎勵減半、落敗扣除經驗／聲望且金額翻倍，改版前既有等級保留不降），並額外獲得單場10金幣、連勝每多1場金幣再多10%（1連勝10、2連勝11、3連勝12枚依此類推，一次消耗多次時單場金幣×次數、連勝一次加上消耗次數，結果顯示連勝與加成）；對手共50個原創樂團（不同團名、曲風、標誌、配色與口號）；演出先打五場對位對決——主唱對決（喜多）、吉他手對決（小孤獨）、貝斯手對決（涼）、鼓手對決（虹夏）、支持者對決，對手成員是佩戴樂團標誌的白灰人影剪影，每個樂團各位置強弱固定不同，五場分數由對應能力、團員好感、當日狀態、粉絲數與總戰力差距推導（單場可輸、不改變勝負），接著三首歌熱度決勝，整段7秒可跳過、震動特效加強（每場對位對決與三曲決勝都會震屏，被壓制的一方面板劇烈搖晃），結果附五場對決戰績；對戰演出有合成的背景音樂與音效（原創搖滾循環＋五場對決各有專屬樂器音效、勝利金幣聲），由頂部語音大開關統一控制；輸了連勝重置為0且不扣金幣、改依目前樂團等級的經驗與聲望門檻隨機比例扣單場經驗與聲望再×消耗次數（經驗與聲望兩者都扣、扣減金額翻倍，比例隨等級遞減、金額隨等級增加，結果顯示扣減比例與數字，不扣成負數，跌破門檻時等級會下降、但不低於改版前既有等級），對戰後常會接著出現對戰勝利／敗北事件。對戰勝利另外隨機獲得單場1~5顆鑽石×消耗次數，轉蛋右邊的「抽卡」10顆鑽石抽一次收藏卡片：孤獨搖滾7位角色（喜多郁代、後藤一里、伊地知虹夏、山田涼、伊地知星歌、廣井菊里、後藤二里）各15張共105張，R每角色1種卡面、SR2種、SSR3種、UR4種、LR5種，越稀有卡面與卡框越華麗，機率R70%、SR25%、SSR4%、UR0.9%、LR0.1%；抽到重複卡另外獲得保底碎片（基礎R1個、SR2個、SSR10個、UR25個、LR100個；同一張卡持有滿100張後重複碎片以200%結算、滿200張300%，每多100張再+100%，例如R卡持有100張時重複+2個、200張時+3個），集滿1000個下次抽卡必出UR或LR並扣除1000個；卡片純收藏沒有能力效果，在「卡片」分頁觀看（可依角色/稀有度篩選、未收集剪影、點開大圖）。換裝共165套（2026-12-14 新增33套冒險主題服裝：登山、海邊、百貨、夜店與聯合演出造型，售價520~999金幣或以成就/好感/圖鑑解鎖）。轉蛋10金幣一次，事件共1622個：劇情日常252、台灣旅遊260（含原散步10個景點移入轉蛋的散步回憶）、日本旅遊250、溫泉67、演唱會81（含低機率四人演唱會特別事件）、對戰100、世界旅遊152（38處世界景點各4篇：初訪／再訪／黃昏／美食）、巡迴演唱會152（38座巡迴城市各4場：開場曲／新歌首演／安可／壓軸，巡迴場次也會提升樂團／唱功與聲望）、各國節日54（18個節日各3篇：台灣端午龍舟與河岸烤肉、中秋烤肉賞月、春節年貨大街、元宵燈會、大甲媽祖遶境、日本櫻花祭／夏日祭典／札幌雪祭、泰國潑水節、印度排燈節、巴西嘉年華、西班牙番茄節、墨西哥亡靈節、德國慕尼黑啤酒節、越南春節花市、美國獨立日、荷蘭鬱金香節、韓國燃燈會）、特殊活動54（18種活動各3篇：泰國曼谷電音節、高雄大港開唱、富士搖滾、英國草地音樂祭、首爾K-POP音樂祭、台東熱氣球嘉年華、澎湖海上花火、加拿大冰雪節、雪梨燈光節、福隆沙雕、峇里島風箏節、紐約馬拉松應援、黃金海岸衝浪、瑞士滑雪、蒂卡波觀星、印度侯麗節、巴黎時裝週、德島阿波舞，音樂祭活動也會提升樂團／唱功與聲望）、登山健行48（12座世界名山各4篇：富士山、玉山、馬特洪峰、聖母峰基地營、吉力馬札羅、馬丘比丘、優勝美地半圓頂、黃山、庫克山、教會山、漢拏山、白朗峰）、海邊游泳40（10處海灘各4篇：沖繩、墾丁、普吉島、峇里島、邦代、威基基、馬爾地夫、聖托里尼、里約科帕卡巴納、釜山海雲台）、百貨購物32（8處百貨商圈各4篇：台北101、銀座、明洞、海港城、烏節路、巴黎老佛爺、倫敦哈洛德、紐約第五大道）、夜店駐唱32（8間音樂夜店各4篇：下北澤、心齋橋、弘大、信義區、蘭桂坊、考山路、倫敦Soho、布魯克林）、聯合演出48（12場與原創知名樂團的聯合演出各4篇，夜店駐唱與聯合演出也會提升樂團／唱功與聲望）；圖鑑另有海線散步111個，只由散步抽取，總計1733個。世界旅遊、巡迴演唱會、各國節日、特殊活動、登山健行、海邊游泳、百貨購物、夜店駐唱與聯合演出完成後也會留下回憶，收進圖鑑右邊的「回憶」。每日簽到首次進房 +50 金幣，連續簽到有額外獎勵。商店每300分鐘上架8種一次性道具（共50種，其中20種是吉他道具，價格與吉他增幅依道具敘述由便宜小幅到昂貴大幅；原價18～180金幣、現價每日浮動漲跌33%以內且不設金額上下限，介面顯示原價／現價／漲跌，貨架每300分鐘換一次、介面顯示下次更新倒數），買了立刻使用，小幅提升能力（增幅隨目前數值比例放大、貨架顯示實際增加量，上限9,999）、經驗或聲望。商店右邊的「塔羅」每天可占卜一次今日運勢：完整78張牌（22張大阿爾克那＋權杖/聖杯/寶劍/錢幣各14張）洗牌抽過去/現在/未來三張牌陣，含正位/逆位，喜多會逐張講解並給出整體、工作/學業、感情、人際、健康與幸運小物的綜合解讀，結果保存、附歷史紀錄（僅供娛樂參考）。所有冷卻倒數都以剩餘分鐘顯示。轉蛋下方有「老虎機」與「刮刮樂」（純娛樂金幣）：老虎機3轉輪5條賠付線、圖案是四人＋吉他貝斯鼓棒麥克風星星、777與淡紫音符空白格（不賠付），吉他3把進免費旋轉（獎金×2），總勝率約14.8%、還原率約94.5%（2026-12-13 總勝率先加倍到約7.4%再加倍到約14.8%，獎金賠率不變，新增命中主要來自鼓棒/星星小役兩連，還原率不破100%無法刷錢）；刮刮樂每張10金幣，五種票面（結束樂團/演唱會之夜/海線夕陽/奇幻冒險/溫泉旅行）各有不同玩法，買好還沒刮的票會保存、離開再回來繼續刮，中大獎有四人點陣小人跳舞。兩台機器都與房間金幣連動，中獎加喜多的心情與精神；老虎機未中獎、刮刮樂沒中時，一次心情隨機扣1～10（結果會顯示數字），金幣輸光也沒關係、不會負債。語音開關右邊的「禮物箱」可以輸入指定序號，領取該序號設定的特定貨幣或道具獎勵（金幣、鑽石、道具、換裝等依序號而定）；比對不分大小寫、空格與連字號可有可無，每組序號只能領一次（另有註明可重複者除外），領過的紀錄會留在禮物箱裡。
+                    餵食／陪練／休息／聊天／散步冷卻統一每1小時（散步走臺中（大甲/大安/外埔/清水/沙鹿/梧棲/龍井/大肚共56個景點111個事件，團員隨機同行，有選項、收圖鑑留回憶），休息精神隨機+50~90（報告顯示實際回復數字）；精神隨時間消耗已放慢為原來的一半，心情與肚子消耗已加快為原來的四倍；精神降到10以下後，精神的持續消耗改由心情與肚子各分攤一半；精神/心情/肚子任兩項低於10、或任一項歸零時，會觸發強制事件「喜多的大爆發：怒吃大喝之夜」——喜多生氣跑去大吃大喝、扣100金幣（金幣不足扣到0為止），吃飽後三項數值回復至安全值）、團員來訪也每1小時；樂團對戰改為每20分鐘累積1次、可累積（離線也累積、無上限），按下對戰一次消耗全部累積次數（不再一次只扣1次），只打一場演出判定勝負，結算成果乘上消耗次數（贏的經驗／聲望（減半）／粉絲／金幣／鑽石、輸的扣經驗／聲望（翻倍）、場次／勝場／連勝都×次數，結果顯示單場金額×次數明細；心情／精神／好感／每日任務照一場演出），按鈕只顯示可用次數、不顯示冷卻。演唱會事件會提升樂團／唱功，陪練提升吉他（上限9,999；增幅會隨目前數值比例放大，數值越高一次增加越多）；每天首次進房結算一次：樂團／唱功／吉他三項能力各隨機削弱1%～5%（三項各自抽比例、顯示結算提示，不低於初始保底值，數值越高扣的點數越多），靠陪練、演唱會與商店道具維持；四人好感度也每天首次進房各隨機衰減1～3級（不低於LV1、顯示結算提示，已解鎖的換裝保留不會被鎖回去），靠互動、事件與群聊補回來。對戰對手等級在我方等級-30%～+150%內出現（至少上下各1階，範圍內都遇得到），並依勝率調整匹配：以55%勝率為基準，總勝率與近10場勝率偏離基準越高、對手在範圍內越偏強，低於基準則偏弱（偏離越大偏向越明顯），按鈕下方會顯示勝率、55%基準與匹配說明；勝負由確定性多要素戰力評估決定、不擲骰：等級權重、樂團/唱功/吉他能力、三圍均衡、聲望與粉絲、好感羈絆、精神/心情/肚子與團員到場、換裝造型、圖鑑與成就、近期事件氣勢、對戰戰績、舞台經驗、簽到與每日任務累積、塔羅運勢、曲風相性共14項加權（能力超過999的部分以對數壓縮換算戰力，高等級對手三圍也會成長到數千），對手也有對應的聲望/粉絲/狀態/默契等細項，結果會顯示逐項評估明細與優勢劣勢摘要；贏了增加聲望、對戰經驗與粉絲數，粉絲增量依對手等級等比例放大（對手每高一階約多33%、越級挑戰再加成，輸了粉絲不減少），經驗與聲望兩者達標就升級、粉絲數不列入升級門檻（聲望與右邊粉絲數在樂團等級列內都以萬為單位）（E-到SSS+，越後面越困難；升級經驗與聲望門檻已降為先前的三分之一，對戰勝利經驗／聲望獎勵減半、落敗扣除經驗／聲望且金額翻倍，改版前既有等級保留不降），並額外獲得單場10金幣、連勝每多1場金幣再多10%（1連勝10、2連勝11、3連勝12枚依此類推，一次消耗多次時單場金幣×次數、連勝一次加上消耗次數，結果顯示連勝與加成）；對手共50個原創樂團（不同團名、曲風、標誌、配色與口號）；演出先打五場對位對決——主唱對決（喜多）、吉他手對決（小孤獨）、貝斯手對決（涼）、鼓手對決（虹夏）、支持者對決，對手成員是佩戴樂團標誌的白灰人影剪影，每個樂團各位置強弱固定不同，五場分數由對應能力、團員好感、當日狀態、粉絲數與總戰力差距推導（單場可輸、不改變勝負），接著三首歌熱度決勝，整段7秒可跳過、震動特效加強（每場對位對決與三曲決勝都會震屏，被壓制的一方面板劇烈搖晃），結果附五場對決戰績；對戰演出有合成的背景音樂與音效（原創搖滾循環＋五場對決各有專屬樂器音效、勝利金幣聲），由頂部語音大開關統一控制；輸了連勝重置為0且不扣金幣、改依目前樂團等級的經驗與聲望門檻隨機比例扣單場經驗與聲望再×消耗次數（經驗與聲望兩者都扣、扣減金額翻倍，比例隨等級遞減、金額隨等級增加，結果顯示扣減比例與數字，不扣成負數，跌破門檻時等級會下降、但不低於改版前既有等級），對戰後常會接著出現對戰勝利／敗北事件。對戰勝利另外隨機獲得單場1~5顆鑽石×消耗次數，轉蛋右邊的「抽卡」10顆鑽石抽一次收藏卡片：孤獨搖滾7位角色（喜多郁代、後藤一里、伊地知虹夏、山田涼、伊地知星歌、廣井菊里、後藤二里）各15張共105張，R每角色1種卡面、SR2種、SSR3種、UR4種、LR5種，越稀有卡面與卡框越華麗，機率R70%、SR25%、SSR4%、UR0.9%、LR0.1%；抽到重複卡另外獲得保底碎片（基礎R1個、SR2個、SSR10個、UR25個、LR100個；同一張卡持有滿100張後重複碎片以200%結算、滿200張300%，每多100張再+100%，例如R卡持有100張時重複+2個、200張時+3個），集滿1000個下次抽卡必出UR或LR並扣除1000個；卡片純收藏沒有能力效果，在「卡片」分頁觀看（可依角色/稀有度篩選、未收集剪影、點開大圖）。換裝共165套（2026-12-14 新增33套冒險主題服裝：登山、海邊、百貨、夜店與聯合演出造型，售價520~999金幣或以成就/好感/圖鑑解鎖）。轉蛋10金幣一次，事件共1730個：劇情日常252、台灣旅遊260（含原散步10個景點移入轉蛋的散步回憶）、日本旅遊250、溫泉67、演唱會81（含低機率四人演唱會特別事件）、對戰100、世界旅遊152（38處世界景點各4篇：初訪／再訪／黃昏／美食）、巡迴演唱會152（38座巡迴城市各4場：開場曲／新歌首演／安可／壓軸，巡迴場次也會提升樂團／唱功與聲望）、各國節日54（18個節日各3篇：台灣端午龍舟與河岸烤肉、中秋烤肉賞月、春節年貨大街、元宵燈會、大甲媽祖遶境、日本櫻花祭／夏日祭典／札幌雪祭、泰國潑水節、印度排燈節、巴西嘉年華、西班牙番茄節、墨西哥亡靈節、德國慕尼黑啤酒節、越南春節花市、美國獨立日、荷蘭鬱金香節、韓國燃燈會）、特殊活動54（18種活動各3篇：泰國曼谷電音節、高雄大港開唱、富士搖滾、英國草地音樂祭、首爾K-POP音樂祭、台東熱氣球嘉年華、澎湖海上花火、加拿大冰雪節、雪梨燈光節、福隆沙雕、峇里島風箏節、紐約馬拉松應援、黃金海岸衝浪、瑞士滑雪、蒂卡波觀星、印度侯麗節、巴黎時裝週、德島阿波舞，音樂祭活動也會提升樂團／唱功與聲望）、登山健行48（12座世界名山各4篇：富士山、玉山、馬特洪峰、聖母峰基地營、吉力馬札羅、馬丘比丘、優勝美地半圓頂、黃山、庫克山、教會山、漢拏山、白朗峰）、海邊游泳40（10處海灘各4篇：沖繩、墾丁、普吉島、峇里島、邦代、威基基、馬爾地夫、聖托里尼、里約科帕卡巴納、釜山海雲台）、百貨購物32（8處百貨商圈各4篇：台北101、銀座、明洞、海港城、烏節路、巴黎老佛爺、倫敦哈洛德、紐約第五大道）、夜店駐唱32（8間音樂夜店各4篇：下北澤、心齋橋、弘大、信義區、蘭桂坊、考山路、倫敦Soho、布魯克林）、聯合演出48（12場與原創知名樂團的聯合演出各4篇，夜店駐唱與聯合演出也會提升樂團／唱功與聲望）、台灣百岳108（27座台灣百岳各4篇：玉山主峰、雪山主峰、秀姑巒山、南湖大山、玉山東峰、奇萊北峰、合歡主峰、合歡東峰、合歡北峰、石門山、三叉山嘉明湖、向陽山、北大武山、關山、塔關山、庫哈諾辛山、畢祿山、羊頭山、屏風山、白姑大山、品田山、桃山、志佳陽大山、大霸尖山、小霸尖山、奇萊南峰、郡大山，出發／攻頂／補給美食／日出雲海，過場圖是寫實山林背景、角色穿登山裝備）；圖鑑另有散步111個，只由散步抽取，總計1841個。世界旅遊、巡迴演唱會、各國節日、特殊活動、登山健行、海邊游泳、百貨購物、夜店駐唱、聯合演出與台灣百岳完成後也會留下回憶，收進圖鑑右邊的「回憶」。每日簽到首次進房 +50 金幣，連續簽到有額外獎勵。商店每300分鐘上架8種一次性道具（共50種，其中20種是吉他道具，價格與吉他增幅依道具敘述由便宜小幅到昂貴大幅；原價18～180金幣、現價每日浮動漲跌33%以內且不設金額上下限，介面顯示原價／現價／漲跌，貨架每300分鐘換一次、介面顯示下次更新倒數），買了立刻使用，小幅提升能力（增幅隨目前數值比例放大、貨架顯示實際增加量，上限9,999）、經驗或聲望。商店右邊的「塔羅」每天可占卜一次今日運勢：完整78張牌（22張大阿爾克那＋權杖/聖杯/寶劍/錢幣各14張）洗牌抽過去/現在/未來三張牌陣，含正位/逆位，喜多會逐張講解並給出整體、工作/學業、感情、人際、健康與幸運小物的綜合解讀，結果保存、附歷史紀錄（僅供娛樂參考）。所有冷卻倒數都以剩餘分鐘顯示。轉蛋下方有「老虎機」與「刮刮樂」（純娛樂金幣）：老虎機3轉輪5條賠付線、圖案是四人＋吉他貝斯鼓棒麥克風星星、777與淡紫音符空白格（不賠付），吉他3把進免費旋轉（獎金×2），總勝率約14.8%、還原率約94.5%（2026-12-13 總勝率先加倍到約7.4%再加倍到約14.8%，獎金賠率不變，新增命中主要來自鼓棒/星星小役兩連，還原率不破100%無法刷錢）；刮刮樂每張10金幣，五種票面（結束樂團/演唱會之夜/海線夕陽/奇幻冒險/溫泉旅行）各有不同玩法，買好還沒刮的票會保存、離開再回來繼續刮，中大獎有四人點陣小人跳舞。兩台機器都與房間金幣連動，中獎加喜多的心情與精神；老虎機未中獎、刮刮樂沒中時，一次心情隨機扣1～10（結果會顯示數字），金幣輸光也沒關係、不會負債。語音開關右邊的「禮物箱」可以輸入指定序號，領取該序號設定的特定貨幣或道具獎勵（金幣、鑽石、道具、換裝等依序號而定）；比對不分大小寫、空格與連字號可有可無，每組序號只能領一次（另有註明可重複者除外），領過的紀錄會留在禮物箱裡。
                   </p>
                   <div className="flex items-center justify-end gap-2">
                     <button
@@ -1470,7 +1527,7 @@ export function App() {
 
           {/* Stat deltas */}
           {deltas.length > 0 && (
-            <div className="absolute bottom-[70%] right-[6%] z-20 flex gap-1.5 sm:bottom-[80%]" aria-hidden>
+            <div className="absolute bottom-[70%] right-[6%] z-20 flex max-w-[92%] flex-wrap justify-end gap-1.5 sm:bottom-[80%]" aria-hidden>
               {deltas.map((d) => (
                 <span
                   key={d.label}
@@ -1591,7 +1648,7 @@ export function App() {
                   disabled={busy || !data || available <= 0}
                   aria-label={
                     available > 0
-                      ? `樂團對戰，與我方等級-30%至+150%內的樂團比拼演唱會，可用次數 ${available} 次。${bc?.matchNote ?? ""}`
+                      ? `樂團對戰，與我方等級-30%至+150%內的樂團比拼演唱會，一次消耗全部 ${available} 次，結算成果 ×${available}。${bc?.matchNote ?? ""}`
                       : "樂團對戰次數用完了，累積到次數再來挑戰"
                   }
                   onClick={() => { primeBattleAudio(); battle.mutate(); }}
@@ -1771,7 +1828,7 @@ export function App() {
                   ))}
                 </div>
                 {data.collection.collectedCount === 0 && (
-                  <p className="mt-2 text-sm font-bold text-[var(--dim)]">還沒有收集到事件，轉蛋、等隨機事件出現，或去臺中海線散步，完成的事件都會收進圖鑑喔！</p>
+                  <p className="mt-2 text-sm font-bold text-[var(--dim)]">還沒有收集到事件，轉蛋、等隨機事件出現，或去臺中散步，完成的事件都會收進圖鑑喔！</p>
                 )}
               </div>
             )}
@@ -1947,7 +2004,7 @@ export function App() {
             {tab === "postcard" && (
               <div className="mt-3">
                 {data.postcards.length === 0 ? (
-                  <p className="text-sm font-bold text-[var(--dim)]">還沒有回憶。完成台灣／日本／世界旅遊、溫泉、海線散步、巡迴演唱會、各國節日、特殊活動、登山健行、海邊游泳、百貨購物、夜店駐唱或聯合演出事件後，就會留下當地的旅遊回憶喔！</p>
+                  <p className="text-sm font-bold text-[var(--dim)]">還沒有回憶。完成台灣／日本／世界旅遊、溫泉、散步、巡迴演唱會、各國節日、特殊活動、登山健行、海邊游泳、百貨購物、夜店駐唱、聯合演出或台灣百岳事件後，就會留下當地的旅遊回憶喔！</p>
                 ) : (
                   <>
                   <p className="mb-2 text-sm font-black">旅遊回憶 <span className="tabular-nums text-[var(--dim)]">{data.postcards.length} 段</span></p>
@@ -2048,9 +2105,14 @@ export function App() {
         />
       )}
 
-      {/* Toast: coins / achievements / sign-in */}
+      {/* Toast: coins / achievements / sign-in. Rounded rectangle
+          (not a pill) with generous padding so the long daily
+          first-entry message (signin + ability weakening + affection
+          decay) stays inside the frame instead of spilling past the
+          curved edges (2026-12-14 user report). Multi-part toasts
+          join with newlines and render one part per line. */}
       {toast && (
-        <div role="status" className="bubble-in pointer-events-none fixed inset-x-0 top-4 z-[60] mx-auto w-fit max-w-[92vw] rounded-full bg-[#5b3a2e] px-4 py-2.5 text-center text-sm font-black text-[#ffe9c9] shadow-xl">
+        <div role="status" className="bubble-in pointer-events-none fixed inset-x-0 top-4 z-[60] mx-auto w-fit max-w-[94vw] whitespace-pre-line break-words rounded-[28px] bg-[#5b3a2e] px-6 py-4 text-center text-[15px] font-black leading-relaxed text-[#ffe9c9] shadow-xl sm:max-w-[560px]">
           {toast}
         </div>
       )}
@@ -2147,6 +2209,123 @@ export function App() {
         </div>
       )}
 
+      {/* 禮物箱：序號兌換 (2026-12-14) */}
+      {giftOpen && data && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center p-3 pb-safe-offset-4 sm:items-center">
+          <button type="button" aria-label="關閉禮物箱" onClick={() => setGiftOpen(false)} className="absolute inset-0 bg-black/45 backdrop-blur-[2px]" />
+          <div role="dialog" aria-label="禮物箱" className="bubble-in relative max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-[28px] bg-[var(--surface)] p-4 shadow-2xl">
+            <h2 className="flex items-center gap-2 text-lg font-black">
+              <Gift size={20} className="text-[#e8a33d]" aria-hidden /> 禮物箱
+              <span className="ml-auto flex items-center gap-2 text-sm font-black tabular-nums">
+                <span className="flex items-center gap-1 text-[#9a6a12] dark:text-[#ffd98a]">
+                  <Coins size={15} aria-hidden /> {data.coins}
+                </span>
+                <span className="flex items-center gap-1 text-[#1d5f8c] dark:text-[#bfe6ff]">
+                  <Gem size={15} aria-hidden /> {data.diamonds}
+                </span>
+              </span>
+            </h2>
+            <p className="mt-1 text-xs font-bold leading-relaxed text-[var(--dim)]">
+              輸入序號，領取金幣、鑽石或道具獎勵。每組序號只能領一次（另有註明可重複者除外），大小寫、空格與連字號可有可無。
+            </p>
+            <form
+              className="mt-3"
+              onSubmit={(e) => {
+                e.preventDefault();
+                submitGiftCode();
+              }}
+            >
+              <label htmlFor="gift-code-input" className="text-sm font-black">
+                序號
+              </label>
+              <div className="mt-1.5 flex gap-2">
+                <input
+                  id="gift-code-input"
+                  value={giftCode}
+                  onChange={(e) => {
+                    setGiftCode(e.target.value);
+                    if (giftError) setGiftError("");
+                  }}
+                  placeholder="輸入序號"
+                  autoComplete="off"
+                  autoCapitalize="characters"
+                  spellCheck={false}
+                  aria-invalid={giftError ? true : undefined}
+                  className="min-w-0 flex-1 rounded-2xl bg-black/[0.04] px-3.5 py-3 text-[15px] font-black tracking-wide outline-none ring-[#e8a33d] placeholder:font-bold placeholder:text-[var(--dim)] focus:ring-2 dark:bg-white/[0.07]"
+                />
+                <button
+                  type="submit"
+                  disabled={redeemGift.isPending}
+                  aria-label="兌換序號獎勵"
+                  className="flex shrink-0 items-center gap-1 rounded-2xl bg-[#e8a33d] px-4 py-3 text-sm font-black text-white shadow-sm transition-transform active:scale-95 disabled:opacity-50"
+                >
+                  <Gift size={15} aria-hidden />
+                  {redeemGift.isPending ? "兌換中…" : "兌換"}
+                </button>
+              </div>
+              {giftError && (
+                <p role="alert" className="mt-2 text-sm font-black text-[#c0392b] dark:text-[#ff9d8a]">
+                  {giftError}
+                </p>
+              )}
+            </form>
+            {giftSuccess && (
+              <div role="status" className="mt-3 rounded-2xl bg-[#fff0c9] px-3.5 py-3 dark:bg-[#57451c]">
+                <p className="text-sm font-black text-[#9a6a12] dark:text-[#ffd98a]">
+                  🎁 領到了「{giftSuccess.title}」！
+                </p>
+                <p className="mt-1 text-sm font-black leading-relaxed">
+                  {giftSuccess.rewardText}
+                </p>
+                <p className="mt-1 text-xs font-bold leading-relaxed text-[var(--dim)]">
+                  {giftSuccess.message}
+                </p>
+              </div>
+            )}
+            <h3 className="mt-4 text-sm font-black">
+              已領取紀錄
+              <span className="ml-1.5 text-xs font-bold tabular-nums text-[var(--dim)]">
+                共 {data.giftBox.redeemedCount} 組
+              </span>
+            </h3>
+            {data.giftBox.history.length > 0 ? (
+              <ul className="mt-2 space-y-2">
+                {data.giftBox.history.map((h, i) => (
+                  <li
+                    key={`${h.code}-${h.at}-${i}`}
+                    className="rounded-2xl bg-black/[0.04] px-3 py-2.5 dark:bg-white/[0.07]"
+                  >
+                    <p className="flex items-baseline justify-between gap-2 text-sm font-black">
+                      <span className="min-w-0">{h.title}</span>
+                      <span className="shrink-0 text-xs font-bold tabular-nums text-[var(--dim)]">
+                        {new Date(h.at).toLocaleString("zh-TW", {
+                          month: "numeric",
+                          day: "numeric",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                          timeZone: "Asia/Taipei",
+                        })}
+                      </span>
+                    </p>
+                    <p className="mt-0.5 text-xs font-bold leading-relaxed text-[var(--dim)]">
+                      {h.rewardText}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-2 rounded-2xl bg-black/[0.04] px-3 py-2.5 text-xs font-bold text-[var(--dim)] dark:bg-white/[0.07]">
+                還沒有領過序號獎勵，領到的禮物會記錄在這裡。
+              </p>
+            )}
+            <button type="button" onClick={() => setGiftOpen(false)}
+              className="mt-3 w-full rounded-2xl bg-black/[0.06] py-3 text-sm font-black dark:bg-white/10">
+              關閉禮物箱
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Tarot fortune-telling */}
       {tarotOpen && data && (
         <TarotDialog
@@ -2189,7 +2368,7 @@ export function App() {
               : data.event.special
                 ? "特別事件"
               : data.event.id.startsWith("coast_")
-                ? "海線散步"
+                ? "散步"
                 : data.event.id.startsWith("walkold_")
                   ? "散步回憶"
                   : "隨機事件"
@@ -2228,7 +2407,7 @@ export function App() {
         >
           <p className="mt-3 text-[13px] font-black leading-none tracking-[0.06em] text-[#c2436b]">
             {data.event.id.startsWith("coast_")
-              ? "海線散步的感想："
+              ? "散步的感想："
               : `${data.event.speaker} 說：`}
           </p>
           <p className="mt-2 whitespace-pre-line text-[15px] font-medium leading-[1.75]">

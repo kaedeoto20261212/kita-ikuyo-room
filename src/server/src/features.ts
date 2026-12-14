@@ -28,7 +28,8 @@ export type Category =
   | "beach"
   | "mall"
   | "club"
-  | "joint";
+  | "joint"
+  | "baiyue";
 export const CATEGORY_LABEL: Record<Category, string> = {
   story: "劇情日常",
   taiwan: "台灣旅遊",
@@ -36,7 +37,7 @@ export const CATEGORY_LABEL: Record<Category, string> = {
   onsen: "溫泉",
   concert: "演唱會",
   battle: "對戰",
-  coast: "海線散步",
+  coast: "散步",
   world: "世界旅遊",
   tour: "巡迴演唱會",
   fest: "各國節日",
@@ -46,6 +47,7 @@ export const CATEGORY_LABEL: Record<Category, string> = {
   mall: "百貨購物",
   club: "夜店駐唱",
   joint: "聯合演出",
+  baiyue: "台灣百岳",
 };
 
 export function categoryOf(def: EventDef): Category {
@@ -70,6 +72,7 @@ export function categoryOf(def: EventDef): Category {
   if (/^mall_.+_\d$/.test(def.id)) return "mall";
   if (/^club_.+_\d$/.test(def.id)) return "club";
   if (/^joint_.+_\d$/.test(def.id)) return "joint";
+  if (/^baiyue_.+_\d$/.test(def.id)) return "baiyue";
   if (def.id.startsWith("coast_")) return "coast";
   if (def.id.startsWith("walkold_")) return "taiwan";
   if (def.id === "concert") return "concert";
@@ -390,7 +393,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: "concert20", name: "舞台常客", desc: "收集 20 個演唱會事件" },
   { id: "battle_collect20", name: "對戰紀錄員", desc: "收集 20 個對戰事件" },
   // Taichung coastal walk (2026-12-12).
-  { id: "coast30", name: "海線散步家", desc: "收集 30 個海線散步事件" },
+  { id: "coast30", name: "散步家", desc: "收集 30 個散步事件" },
   // World travel + world tour expansion (2026-12-13).
   { id: "world20", name: "世界走透透", desc: "收集 20 個世界旅遊事件" },
   { id: "world50", name: "環遊世界", desc: "收集 50 個世界旅遊事件" },
@@ -420,6 +423,11 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: "joint10", name: "聯合演出初體驗", desc: "收集 10 個聯合演出事件" },
   { id: "joint30", name: "傳奇同台之路", desc: "收集 30 個聯合演出事件" },
   { id: "collect1700", name: "收藏家・1700", desc: "圖鑑收集 1700 個事件" },
+  // Taiwan Baiyue expansion (2026-12-14): 27 peaks x 4 variants.
+  { id: "baiyue10", name: "百岳新手", desc: "收集 10 個台灣百岳事件" },
+  { id: "baiyue25", name: "百岳登山家", desc: "收集 25 個台灣百岳事件" },
+  { id: "baiyue50", name: "百岳達人", desc: "收集 50 個台灣百岳事件" },
+  { id: "collect1800", name: "收藏家・1800", desc: "圖鑑收集 1800 個事件" },
   // 鑽石抽卡收藏 (2026-12-13): the 直播 tab became the 卡片
   // collection; live5 above was repurposed in place.
   { id: "card_draw1", name: "第一次抽卡", desc: "用鑽石抽一次卡" },
