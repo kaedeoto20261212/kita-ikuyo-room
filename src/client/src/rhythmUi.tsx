@@ -1,16 +1,16 @@
 // 練團室 rhythm game (2026-12-15): four-lane falling-note game,
 // single expert chart per song, 14 songs （青春情結 plus the 13
-// 玄音 supplied one by one later the same day, each to the same
+// 玩家 supplied one by one later the same day, each to the same
 // spec). 單點 / 連點 (same-lane repeats) /
 // 雙押 (double notes) only: 滑鍵 and 長按 were both removed
-// 2026-12-15 (玄音: 打起來好不順 / 手感怪怪的）, and every chart
+// 2026-12-15 (玩家: 打起來好不順 / 手感怪怪的）, and every chart
 // is exactly 700 notes — see rhythmChart.ts. The song list
 // shows title + band only (no BPM / note count / duration). There is no opening 3-2-1
-// countdown either （玄音 asked for it gone): notes start
+// countdown either （玩家 asked for it gone): notes start
 // falling the moment the playfield opens and the music kicks in
 // after a short lead-in so the first note gets its fall time
 // instead of landing instantly. No lyrics anywhere (2026-12-15,
-// 玄音: 歌詞會影響打點快慢； the 聽歌 listening mode that briefly
+// 玩家: 歌詞會影響打點快慢； the 聽歌 listening mode that briefly
 // held them was removed the same night at his request).
 // Combo and
 // judgement sit at the top right at half their original size.
@@ -21,10 +21,10 @@
 // diamonds once, and every FC/AP settlement adds 吉他 (FC 5~20,
 // AP 15~30, never stacked) — both server-side, see
 // server/src/rhythm.ts. The result screen shows the actual 吉他
-// gained and nothing else about the rule (no explanatory small
-// print on screen).
+// gained and nothing else about the rule (玩家： no explanatory
+// small print on screen).
 //
-// Timing (reworked 2026-12-15 after 玄音 said the accuracy felt
+// Timing (reworked 2026-12-15 after 玩家 said the accuracy felt
 // off, then again the same night after the opening lagged ~1s
 // and the notes visibly slid backwards): the chart itself sits
 // on the recording's beat grid, so the fix is in the clock. The
@@ -35,8 +35,10 @@
 // playback while the pipeline fills and updates coarsely, so the
 // drift correction snapped the clock backwards and the notes
 // retreated up the lanes. Now the song is fetched and decoded
-// into an AudioBuffer while the song list is on screen, played
-// through WebAudio scheduled at an exact context time, and the
+// into an AudioBuffer after 演奏 is tapped (the list itself loads
+// no audio; downloads stream with a percent on the button and
+// persist on-device — see rhythmSongLoader.ts), played through
+// WebAudio scheduled at an exact context time, and the
 // song clock is ctx.currentTime minus that start — monotonic
 // and sample-accurate, with pause as ctx.suspend(). A fixed
 // output-latency compensation shifts both the visuals and
@@ -53,6 +55,11 @@ Coins, Gem, Guitar, Pause, Play, RotateCcw, X,
 } from "lucide-react";
 import { api, type ApiResponse } from "./api";
 import { RHYTHM_CHARTS, type ChartNote, type RhythmChart } from "./rhythmChart";
+import {
+  fetchSongBytes,
+  type SongBytesResult,
+  type SongLoadProgress,
+} from "./rhythmSongLoader";
 import { stopVoice } from "./voice";
 import seisyunAudio from "./assets/song-seisyun-complex.mp3";
 import chiisanaUmiAudio from "./assets/song-chiisana-umi.mp3";
@@ -70,7 +77,7 @@ import wasureteYaranaiAudio from "./assets/song-wasurete-yaranai.mp3";
 import korogaruIwaAudio from "./assets/song-korogaru-iwa.mp3";
 
 // Audio file per song id (server/src/rhythm.ts catalog order:
-// 青春情結 plus the 13 songs 玄音 supplied 2026-12-15).
+// 青春情結 plus the 13 songs 玩家 supplied 2026-12-15).
 const SONG_AUDIO: Record<string, string> = {
   seisyun_complex: seisyunAudio,
   chiisana_umi: chiisanaUmiAudio,
@@ -94,7 +101,7 @@ type RhythmResult = NonNullable<Room["rhythmResult"]>;
 
 const PERFECT_SEC = 0.07;
 const GOOD_SEC = 0.15;
-// Fall speed doubled 2026-12-15 at 玄音's request （譜面下落速度
+// Fall speed doubled 2026-12-15 at 玩家's request （譜面下落速度
 // 調快成現在的兩倍）: approach time halved from 1.45s to 0.725s,
 // so notes (and the beat lines travelling with them) cross the
 // playfield in half the time. Judgement windows are unchanged.
@@ -147,7 +154,7 @@ const JUDGE_STYLE: Record<Judge, { text: string; color: string; glow: string }> 
 };
 
 // Bright tambourine （鈴鼓） jingle on a successful hit
-// (2026-12-15, 玄音's request: 清脆的鈴鼓聲音且大聲點 — replacing
+// (2026-12-15, 玩家's request: 清脆的鈴鼓聲音且大聲點 — replacing
 // the low bass thump from earlier the same day). Synthesized live
 // so there is no extra audio file: a band-passed noise shake plus
 // inharmonic metal partials for the jingles, a faint skin tap
@@ -205,19 +212,34 @@ function primeHitAudio(): void {
 // Song playback through WebAudio (2026-12-15): the mp3 is fetched
 // and decoded into an AudioBuffer before the run starts, and the
 // game clock runs on ctx.currentTime — see the timing note at
-// the top of the file. With 14 songs in the list (2026-12-15)
-// decoding everything up front would fetch ~75MB and hold 14
-// PCM buffers, so songs load on demand: the first song preloads
-// while the list is on screen, tapping 演奏 on any other song
-// loads just that one (button shows 載入中…） and starts the run
-// the moment it is decoded — the playfield never opens on a
+// the top of the file. With 14 songs in the list, decoding
+// everything up front would fetch ~75MB and hold 14 PCM buffers,
+// so songs load strictly on demand: opening the list requests no
+// audio at all (the old first-song preload stole bandwidth from
+// whichever song was actually tapped and doubled the wait —
+// removed 2026-12-15). Tapping 演奏 loads just that song: the
+// button streams a percent, then 解碼中， and the run starts the
+// moment it is decoded — the playfield never opens on a
 // half-loaded song, which is what caused the original lag.
-// Decoded buffers are cached module-wide (small LRU), so
-// replays and recently played songs start instantly.
+// Downloaded bytes persist on-device (Cache Storage → IndexedDB,
+// 8 songs / 48MB LRU — rhythmSongLoader.ts), so a replayed song
+// skips the network and only pays decode. Decoded buffers are
+// cached module-wide (LRU of 4, unchanged), so recent songs
+// start instantly.
 let songCtx: AudioContext | null = null;
 const songBuffers = new Map<string, AudioBuffer>();
-const songLoads = new Map<string, Promise<AudioBuffer>>();
 const MAX_CACHED_SONGS = 4;
+// Songs whose last bytes failed to decode: the next attempt
+// refetches with cache:"reload" instead of trusting any cache.
+const decodeFailedSongs = new Set<string>();
+
+interface SongLoadEntry {
+  controller: AbortController;
+  listeners: Set<(progress: SongLoadProgress) => void>;
+  lastProgress: SongLoadProgress | null;
+  promise: Promise<AudioBuffer>;
+}
+const songLoads = new Map<string, SongLoadEntry>();
 
 function songAudioCtx(): AudioContext | null {
   try {
@@ -237,42 +259,147 @@ function cachedSongBuffer(songId: string): AudioBuffer | null {
   return songBuffers.get(songId) ?? null;
 }
 
-/** Fetch + decode one song (deduped, LRU-cached). */
-function loadSong(songId: string): Promise<AudioBuffer> {
+function rememberSongBuffer(songId: string, buffer: AudioBuffer): void {
+  songBuffers.delete(songId);
+  songBuffers.set(songId, buffer);
+  while (songBuffers.size > MAX_CACHED_SONGS) {
+    const oldest = songBuffers.keys().next().value;
+    if (oldest === undefined) break;
+    songBuffers.delete(oldest);
+  }
+}
+
+/** Let the button paint 解碼中 before decode work begins. */
+function paintTick(): Promise<void> {
+  return Promise.race([
+    new Promise<void>((resolve) => requestAnimationFrame(() => resolve())),
+    new Promise<void>((resolve) => setTimeout(resolve, 50)),
+  ]);
+}
+
+async function decodeSongBytes(
+  ctx: AudioContext,
+  result: SongBytesResult,
+  report: (progress: SongLoadProgress) => void,
+): Promise<AudioBuffer> {
+  report({ phase: "decoding" });
+  await paintTick();
+  // Decode a copy: decodeAudioData may detach the buffer it is
+  // given, and the original is still needed for the background
+  // persistent-cache write.
+  return ctx.decodeAudioData(result.bytes.slice(0));
+}
+
+async function loadSongInternal(
+  songId: string,
+  entry: SongLoadEntry,
+): Promise<AudioBuffer> {
+  const ctx = songAudioCtx();
+  const url = SONG_AUDIO[songId];
+  if (!ctx || !url) throw new Error("song unavailable");
+  const report = (progress: SongLoadProgress) => {
+    entry.lastProgress = progress;
+    for (const listener of entry.listeners) {
+      try {
+        listener(progress);
+      } catch {
+        // Progress display must never break loading.
+      }
+    }
+  };
+  const currentUrls = Object.values(SONG_AUDIO);
+  const forceReload = decodeFailedSongs.has(songId);
+  let result = await fetchSongBytes(url, {
+    currentUrls,
+    onProgress: report,
+    signal: entry.controller.signal,
+    forceReload,
+  });
+  let buffer: AudioBuffer;
+  try {
+    buffer = await decodeSongBytes(ctx, result, report);
+  } catch (decodeError) {
+    if (result.source === "network" || forceReload) {
+      decodeFailedSongs.add(songId);
+      throw decodeError;
+    }
+    // A persistent copy that no longer decodes is corrupt: delete
+    // it and refetch once past every cache, then decode that.
+    await result.invalidate().catch(() => undefined);
+    result = await fetchSongBytes(url, {
+      currentUrls,
+      onProgress: report,
+      signal: entry.controller.signal,
+      forceReload: true,
+    });
+    try {
+      buffer = await decodeSongBytes(ctx, result, report);
+    } catch (retryError) {
+      decodeFailedSongs.add(songId);
+      throw retryError;
+    }
+  }
+  decodeFailedSongs.delete(songId);
+  rememberSongBuffer(songId, buffer);
+  // Persist in the background: the run starts now, the cache
+  // write (best-effort) finishes whenever it finishes.
+  if (result.persist) {
+    void result.persist().catch(() => undefined);
+  }
+  return buffer;
+}
+
+/**
+ * Load + decode one song (deduped, memory-LRU-cached), reporting
+ * download percent / decoding to the caller. The caller's signal
+ * aborts the download (dialog closed mid-load).
+ */
+function loadSong(
+  songId: string,
+  onProgress?: (progress: SongLoadProgress) => void,
+  signal?: AbortSignal,
+): Promise<AudioBuffer> {
   const cached = songBuffers.get(songId);
   if (cached) {
     // Refresh LRU position.
-    songBuffers.delete(songId);
-    songBuffers.set(songId, cached);
+    rememberSongBuffer(songId, cached);
     return Promise.resolve(cached);
   }
-  const pending = songLoads.get(songId);
-  if (pending) return pending;
-  const ctx = songAudioCtx();
-  const url = SONG_AUDIO[songId];
-  if (!ctx || !url) return Promise.reject(new Error("song unavailable"));
-  const load = fetch(url)
-    .then((r) => {
-      if (!r.ok) throw new Error(`song fetch ${r.status}`);
-      return r.arrayBuffer();
-    })
-    .then((bytes) => ctx.decodeAudioData(bytes))
-    .then((buffer) => {
-      songLoads.delete(songId);
-      songBuffers.set(songId, buffer);
-      while (songBuffers.size > MAX_CACHED_SONGS) {
-        const oldest = songBuffers.keys().next().value;
-        if (oldest === undefined) break;
-        songBuffers.delete(oldest);
-      }
-      return buffer;
-    })
-    .catch((err: unknown) => {
-      songLoads.delete(songId);
-      throw err;
+  let entry = songLoads.get(songId);
+  if (!entry) {
+    entry = {
+      controller: new AbortController(),
+      listeners: new Set(),
+      lastProgress: null,
+      // Replaced immediately below, before any caller can await it.
+      promise: Promise.resolve(undefined as unknown as AudioBuffer),
+    };
+    songLoads.set(songId, entry);
+    const created = entry;
+    created.promise = loadSongInternal(songId, created).finally(() => {
+      if (songLoads.get(songId) === created) songLoads.delete(songId);
     });
-  songLoads.set(songId, load);
-  return load;
+  }
+  if (onProgress) {
+    entry.listeners.add(onProgress);
+    if (entry.lastProgress) {
+      try {
+        onProgress(entry.lastProgress);
+      } catch {
+        // See report() above.
+      }
+    }
+  }
+  if (signal) {
+    const controller = entry.controller;
+    if (signal.aborted) controller.abort(signal.reason);
+    else {
+      signal.addEventListener("abort", () => controller.abort(signal.reason), {
+        once: true,
+      });
+    }
+  }
+  return entry.promise;
 }
 
 /** Call from the 演奏 tap so the song context is unlocked by the gesture. */
@@ -376,21 +503,36 @@ export function RhythmDialog({
   const [localCounts, setLocalCounts] = useState<Counts | null>(null);
   const [saveError, setSaveError] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [loadingId, setLoadingId] = useState<string | null>(null);
+  // The one song currently loading (percent null = 載入中…,
+  // decoding = 解碼中）; while set, every 演奏 button is disabled
+  // so downloads never compete for bandwidth.
+  const [loadState, setLoadState] = useState<{
+    id: string;
+    percent: number | null;
+    decoding: boolean;
+  } | null>(null);
+  const loadingId = loadState?.id ?? null;
   const [loadErrorId, setLoadErrorId] = useState<string | null>(null);
+  // Load token: bumped on every start and on unmount, so a load
+  // that finishes after the dialog closed can never start a run.
+  const loadTokenRef = useRef(0);
+  const mountedRef = useRef(true);
+  const activeLoadRef = useRef<AbortController | null>(null);
   const song: Song | undefined =
     data.rhythm.songs.find((s) => s.id === selectedId) ?? data.rhythm.songs[0];
   const chart: RhythmChart | undefined = song ? RHYTHM_CHARTS[song.id] : undefined;
   const buffer = song ? cachedSongBuffer(song.id) : null;
 
   useEffect(() => {
+    mountedRef.current = true;
+    // Opening the list loads no audio: songs fetch on tap only.
     stopVoice();
-    // Preload the first song while the list is on screen so its
-    // 演奏 starts instantly; the rest load on demand (see the
-    // song-loading note above).
-    const first = data.rhythm.songs[0];
-    if (first) void loadSong(first.id).catch(() => undefined);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    return () => {
+      mountedRef.current = false;
+      loadTokenRef.current += 1;
+      activeLoadRef.current?.abort();
+      activeLoadRef.current = null;
+    };
   }, []);
 
   const finish = useMutation({
@@ -411,8 +553,10 @@ export function RhythmDialog({
   });
 
   const startRun = (target: Song) => {
+    if (loadingId !== null) return;
     primeHitAudio();
     primeSongAudio();
+    const token = ++loadTokenRef.current;
     setSelectedId(target.id);
     setResult(null);
     setLocalCounts(null);
@@ -423,17 +567,34 @@ export function RhythmDialog({
       setPhase("playing");
       return;
     }
-    // Not decoded yet: load just this song, then start the run
-    // as soon as it is ready (button shows 載入中… meanwhile).
-    setLoadingId(target.id);
-    loadSong(target.id)
+    // Not decoded yet: load just this song (percent / 解碼中 on
+    // its button), then start the run as soon as it is ready.
+    const controller = new AbortController();
+    activeLoadRef.current = controller;
+    setLoadState({ id: target.id, percent: null, decoding: false });
+    loadSong(
+      target.id,
+      (progress) => {
+        if (!mountedRef.current || loadTokenRef.current !== token) return;
+        setLoadState({
+          id: target.id,
+          percent: progress.phase === "loading" ? progress.percent : null,
+          decoding: progress.phase === "decoding",
+        });
+      },
+      controller.signal,
+    )
       .then(() => {
-        setLoadingId((cur) => (cur === target.id ? null : cur));
+        if (!mountedRef.current || loadTokenRef.current !== token) return;
+        if (activeLoadRef.current === controller) activeLoadRef.current = null;
+        setLoadState(null);
         setRunId((v) => v + 1);
         setPhase("playing");
       })
       .catch(() => {
-        setLoadingId((cur) => (cur === target.id ? null : cur));
+        if (!mountedRef.current || loadTokenRef.current !== token) return;
+        if (activeLoadRef.current === controller) activeLoadRef.current = null;
+        setLoadState(null);
         setLoadErrorId(target.id);
       });
   };
@@ -541,9 +702,19 @@ export function RhythmDialog({
             <button
               type="button"
               onClick={() => startRun(song)}
-              className="flex min-h-[52px] items-center justify-center gap-1.5 rounded-2xl bg-gradient-to-b from-[#f0565b] to-[#c2253c] px-3 text-[15px] font-black text-white shadow-[0_8px_24px_rgba(229,72,77,0.45),inset_0_1px_0_rgba(255,255,255,0.35)] transition-transform active:scale-[0.97]"
+              disabled={loadingId !== null}
+              className="flex min-h-[52px] items-center justify-center gap-1.5 rounded-2xl bg-gradient-to-b from-[#f0565b] to-[#c2253c] px-3 text-[15px] font-black text-white shadow-[0_8px_24px_rgba(229,72,77,0.45),inset_0_1px_0_rgba(255,255,255,0.35)] transition-transform active:scale-[0.97] disabled:opacity-70"
             >
-              <RotateCcw size={17} aria-hidden /> 再來一次
+              <RotateCcw size={17} aria-hidden />{" "}
+              {loadState?.id === song.id
+                ? loadState.decoding
+                  ? "解碼中"
+                  : loadState.percent !== null
+                    ? `${loadState.percent}%`
+                    : "載入中…"
+                : loadErrorId === song.id
+                  ? "重新載入"
+                  : "再來一次"}
             </button>
             <button
               type="button"
@@ -579,6 +750,18 @@ export function RhythmDialog({
             <X size={19} aria-hidden />
           </button>
         </div>
+
+        <p className="mt-3 rounded-2xl bg-black/[0.04] px-3 py-2.5 text-[13px] font-bold leading-snug dark:bg-white/[0.07]">
+          <span className="font-black">鍵盤</span> D F J K 四鍵對應四條軌道
+        </p>
+        <p className="mt-2.5 text-center text-[13px] font-black leading-snug tracking-wide">
+          <span className="text-[#d99a2b]">PERFECT</span>
+          <span className="mx-1.5 text-[var(--dim)]">/</span>
+          <span className="text-[#22a06b]">GOOD</span>
+          <span className="mx-1.5 text-[var(--dim)]">/</span>
+          <span className="text-[var(--dim)]">MISS</span>
+          <span className="ml-2 font-bold text-[var(--dim)]">不計分，只看 COMBO</span>
+        </p>
 
         <div className="mt-3 space-y-2">
           {data.rhythm.songs.map((s) => (
@@ -622,42 +805,66 @@ export function RhythmDialog({
                 onClick={() => startRun(s)}
                 disabled={loadingId !== null}
                 aria-label={
-                  loadErrorId === s.id
-                    ? `重新載入 ${s.title}`
-                    : `開始演奏 ${s.title}`
+                  loadState?.id === s.id
+                    ? loadState.decoding
+                      ? `解碼中 ${s.title}`
+                      : loadState.percent !== null
+                        ? `載入中 ${s.title} ${loadState.percent}%`
+                        : `載入中 ${s.title}`
+                    : loadErrorId === s.id
+                      ? `重新載入 ${s.title}`
+                      : `開始演奏 ${s.title}`
                 }
-                className="flex h-[76px] w-[76px] shrink-0 flex-col items-center justify-center gap-1 rounded-2xl bg-gradient-to-b from-[#f0565b] to-[#b91c3f] px-1 text-[15px] font-black leading-none text-white shadow-[0_8px_24px_rgba(229,72,77,0.45),inset_0_1px_0_rgba(255,255,255,0.35)] transition-transform active:scale-[0.96] disabled:opacity-55"
+                className={`relative flex h-[76px] w-[76px] shrink-0 flex-col items-center justify-center gap-1 overflow-hidden rounded-2xl bg-gradient-to-b from-[#f0565b] to-[#b91c3f] px-1 text-[15px] font-black leading-none text-white shadow-[0_8px_24px_rgba(229,72,77,0.45),inset_0_1px_0_rgba(255,255,255,0.35)] transition-transform active:scale-[0.96] ${
+                  loadingId === s.id ? "" : "disabled:opacity-55"
+                }`}
               >
-                <Play size={22} aria-hidden />
-                {loadingId === s.id
-                  ? "載入中…"
-                  : loadErrorId === s.id
-                    ? "重新載入"
-                    : "演奏"}
+                {loadState?.id === s.id ? (
+                  loadState.decoding ? (
+                    <span>解碼中</span>
+                  ) : loadState.percent !== null ? (
+                    <span className="text-[22px] tabular-nums">
+                      {loadState.percent}%
+                    </span>
+                  ) : (
+                    <span>載入中…</span>
+                  )
+                ) : loadErrorId === s.id ? (
+                  <>
+                    <RotateCcw size={22} aria-hidden />
+                    <span>重新載入</span>
+                  </>
+                ) : (
+                  <>
+                    <Play size={22} aria-hidden />
+                    <span>演奏</span>
+                  </>
+                )}
+                {loadState?.id === s.id && (
+                  <span
+                    aria-hidden
+                    className="absolute inset-x-0 bottom-0 h-[6px] bg-black/25"
+                  >
+                    <span
+                      className={`block h-full bg-white/90 transition-[width] duration-150 ${
+                        loadState.decoding || loadState.percent === null
+                          ? "animate-pulse"
+                          : ""
+                      }`}
+                      style={{
+                        width: loadState.decoding
+                          ? "100%"
+                          : loadState.percent !== null
+                            ? `${loadState.percent}%`
+                            : "33%",
+                      }}
+                    />
+                  </span>
+                )}
               </button>
             </div>
           ))}
         </div>
-
-        <div className="mt-3 grid grid-cols-2 gap-2 text-[13px] font-bold leading-snug">
-          <p className="rounded-2xl bg-black/[0.04] px-3 py-2.5 dark:bg-white/[0.07]">
-            <span className="font-black">單點／雙押</span> 音符到判定線時點該軌道
-          </p>
-          <p className="rounded-2xl bg-black/[0.04] px-3 py-2.5 dark:bg-white/[0.07]">
-            <span className="font-black">連點</span> 同一軌道連續快速點
-          </p>
-          <p className="col-span-2 rounded-2xl bg-black/[0.04] px-3 py-2.5 dark:bg-white/[0.07]">
-            <span className="font-black">鍵盤</span> D F J K 四鍵對應四條軌道
-          </p>
-        </div>
-        <p className="mt-3 text-center text-[13px] font-black tracking-wide">
-          <span className="text-[#d99a2b]">PERFECT</span>
-          <span className="mx-1.5 text-[var(--dim)]">/</span>
-          <span className="text-[#22a06b]">GOOD</span>
-          <span className="mx-1.5 text-[var(--dim)]">/</span>
-          <span className="text-[var(--dim)]">MISS</span>
-          <span className="ml-2 font-bold text-[var(--dim)]">不計分，只看 COMBO</span>
-        </p>
       </div>
     </div>
   );
@@ -948,8 +1155,8 @@ function RhythmGame({
   }, []);
 
   // Main loop: schedule playback, miss sweep, drawing.
-  // The song buffer was decoded while the song list was on
-  // screen, so scheduling here is instant; the source is set to
+  // The song buffer was fully decoded before this screen opened,
+  // so scheduling here is instant; the source is set to
   // start one lead-in from now on the context clock, which also
   // means a still-suspended context simply delays the start
   // (currentTime does not advance) instead of desyncing.
