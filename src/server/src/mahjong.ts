@@ -1,7 +1,7 @@
 // 日麻館 coin economy (2026-12-15, 玩家's rules): starting a
 // tonpuu-sen match costs 100 room coins (the selection screen shows
 // just 「入場100金幣」); finishing the match pays by the picked
-// character's final rank — 1st +300, 2nd +200, 3rd +150, 4th +1.
+// character's final rank — 1st +250, 2nd +150, 3rd +50, 4th +1.
 // The server issues one match id per paid entry and only that id
 // can settle, exactly once: finishing consumes the active match,
 // and a repeat finish of the same id (settlement screen re-entry,
@@ -15,7 +15,7 @@
 // character's rank (1-4) from those standings.
 
 export const MAHJONG_ENTRY_FEE = 100;
-export const MAHJONG_RANK_REWARDS = [300, 200, 150, 1] as const;
+export const MAHJONG_RANK_REWARDS = [250, 150, 50, 1] as const;
 // Character index order matches client PLAYER_NAMES
 // (0 喜多郁代 / 1 伊地知虹夏 / 2 山田涼 / 3 後藤一里).
 export const MAHJONG_CHARACTERS = [

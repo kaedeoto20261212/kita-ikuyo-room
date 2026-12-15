@@ -572,7 +572,7 @@ const roomResponse = z.object({
     guitarGain: z.number(),
   }).nullable(),
   // 日麻館 coin economy (2026-12-15): entry 100 coins per tonpuu-sen
-  // match, rank rewards 300/200/150/1 paid once per paid match id
+  // match, rank rewards 250/150/50/1 paid once per paid match id
   // (see server/src/mahjong.ts). mahjongStart carries the match id
   // the client settles with; mahjongResult the settled rank and
   // the coins actually credited (alreadySettled = repeat finish,
@@ -3474,7 +3474,7 @@ export const Actions = {
   }),
   startMahjong: defineAction({
     description:
-      "日麻館開局（刮刮樂右邊的「日麻館」按鈕，四個團員打日本麻將東風戰，四人中選一位操作、其他三人 AI，依日本麻將一般規則：吃碰槓、立直、振聽、寶牌、役種與符點計算、流局聽牌罰符、連莊本場供託都有）：開始一場扣 100 金幣（選人畫面顯示「入場100金幣」），金幣不足不能開局。中途關閉或離開未打完，入場費不退、也不發名次獎勵；再開新場會再扣一次入場費。打完一場東風戰（飛人提前結束或東4結束）依所選角色最終順位結算：第一名 +300 金幣、第二名 +200、第三名 +150、最後一名 +1，只發一次。",
+      "日麻館開局（刮刮樂右邊的「日麻館」按鈕，四個團員打日本麻將東風戰，四人中選一位操作、其他三人 AI，依日本麻將一般規則：吃碰槓、立直、振聽、寶牌、役種與符點計算、流局聽牌罰符、連莊本場供託都有）：開始一場扣 100 金幣（選人畫面顯示「入場100金幣」），金幣不足不能開局。中途關閉或離開未打完，入場費不退、也不發名次獎勵；再開新場會再扣一次入場費。打完一場東風戰（飛人提前結束或東4結束）依所選角色最終順位結算：第一名 +250 金幣、第二名 +150、第三名 +50、最後一名 +1，只發一次。",
     request: z.object({
       character: z.number().int().min(0).max(3),
     }),
@@ -3516,7 +3516,7 @@ export const Actions = {
   }),
   finishMahjong: defineAction({
     description:
-      "日麻館東風戰結算：打完整場（飛人提前結束或東4結束）後，依所選角色最終順位發金幣——第一名 +300、第二名 +200、第三名 +150、最後一名 +1，計入房間金幣餘額與今日金幣。只發一次：同一場重複結算（結算畫面重進或重新整理）不會重複入帳。未打完中途離開不結算、入場費不退。",
+      "日麻館東風戰結算：打完整場（飛人提前結束或東4結束）後，依所選角色最終順位發金幣——第一名 +250、第二名 +150、第三名 +50、最後一名 +1，計入房間金幣餘額與今日金幣。只發一次：同一場重複結算（結算畫面重進或重新整理）不會重複入帳。未打完中途離開不結算、入場費不退。",
     request: z.object({
       matchId: z.string().min(1).max(64),
       rank: z.number().int().min(1).max(4),

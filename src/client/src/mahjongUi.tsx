@@ -6,7 +6,7 @@
 // the selection screen shows just 「入場100金幣」; starting a
 // match charges 100 room coins server-side (startMahjong, short
 // 「金幣不足」 prompt when short), and finishing the match pays
-// by the picked character's final rank — 300/200/150/1 — exactly
+// by the picked character's final rank — 250/150/50/1 — exactly
 // once per paid match id (finishMahjong). Closing mid-match
 // keeps the fee and pays nothing. Rules live in
 // mahjongEngine.ts / mahjongGame.ts and are covered by
