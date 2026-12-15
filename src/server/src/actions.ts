@@ -62,6 +62,10 @@ RHYTHM_FIRST_CLEAR_COINS, RHYTHM_FIRST_CLEAR_DIAMONDS, RHYTHM_SONGS,
 parseRhythmRecords, rhythmForRoom, rhythmGuitarGain,
 } from "./rhythm";
 import {
+MAHJONG_CHARACTERS, MAHJONG_ENTRY_FEE,
+finishMahjongMatch, mahjongForRoom, parseMahjongState, startMahjongMatch,
+} from "./mahjong";
+import {
 SCRATCH_JACKPOT, SCRATCH_LINES_BIG, SCRATCH_LINES_JACKPOT,
 SCRATCH_LINES_LOSE, SCRATCH_LINES_WIN, SCRATCH_PRICE, SCRATCH_THEMES,
 SCRATCH_TIER_PRIZES, SLOT_BETS, SLOT_LINES_BIG, SLOT_LINES_FREE,
@@ -566,6 +570,23 @@ const roomResponse = z.object({
     firstClear: z.boolean(),
     rewardCoins: z.number(), rewardDiamonds: z.number(),
     guitarGain: z.number(),
+  }).nullable(),
+  // 日麻館 coin economy (2026-12-15): entry 100 coins per tonpuu-sen
+  // match, rank rewards 300/200/150/1 paid once per paid match id
+  // (see server/src/mahjong.ts). mahjongStart carries the match id
+  // the client settles with; mahjongResult the settled rank and
+  // the coins actually credited (alreadySettled = repeat finish,
+  // credited nothing this time).
+  mahjong: z.object({
+    entryFee: z.number(),
+    rankRewards: z.array(z.number()),
+  }),
+  mahjongStart: z.object({
+    matchId: z.string(), character: z.number(), entryFee: z.number(),
+  }).nullable(),
+  mahjongResult: z.object({
+    matchId: z.string(), character: z.number(),
+    rank: z.number(), reward: z.number(), alreadySettled: z.boolean(),
   }).nullable(),
   log: z.array(
     z.object({ kind: z.string(), line: z.string(), created_at: z.string() }),
@@ -1559,7 +1580,7 @@ function festivalDef(id: string): EventDef | undefined {
 function findEvent(id: string): EventDef | undefined {
   return ALL_EVENTS.find((e) => e.id === id) ?? festivalDef(id) ?? forcedDef(id);
 }
-type Extras = Partial<Pick<Room, "walkResult" | "visitResult" | "newAchievements" | "coinGain" | "signinReward" | "dream" | "groupChat" | "growth" | "battleResult" | "statDecay" | "affectionDecay" | "shopResult" | "tarotFresh" | "slotResult" | "scratchResult" | "cardResult" | "giftResult" | "rhythmResult">>;
+type Extras = Partial<Pick<Room, "walkResult" | "visitResult" | "newAchievements" | "coinGain" | "signinReward" | "dream" | "groupChat" | "growth" | "battleResult" | "statDecay" | "affectionDecay" | "shopResult" | "tarotFresh" | "slotResult" | "scratchResult" | "cardResult" | "giftResult" | "rhythmResult" | "mahjongStart" | "mahjongResult">>;
 
 // Casino mood/energy effect (2026-12-12, tuned same day per user):
 // a miss — slot spin with no payout, or a scratch ticket with no
@@ -1941,6 +1962,9 @@ async function toRoom(
     giftResult: extra?.giftResult ?? null,
     rhythm: rhythmForRoom(state.rhythmRecords),
     rhythmResult: extra?.rhythmResult ?? null,
+    mahjong: mahjongForRoom(),
+    mahjongStart: extra?.mahjongStart ?? null,
+    mahjongResult: extra?.mahjongResult ?? null,
     log: logRows.map((r) => ({
       kind: r.kind,
       line: r.line,
@@ -3444,6 +3468,101 @@ export const Actions = {
           perfect: args.perfect, good: args.good, miss: args.miss,
           maxCombo: args.maxCombo, fc, ap, firstClear,
           rewardCoins, rewardDiamonds, guitarGain,
+        },
+      });
+    },
+  }),
+  startMahjong: defineAction({
+    description:
+      "日麻館開局（刮刮樂右邊的「日麻館」按鈕，四個團員打日本麻將東風戰，四人中選一位操作、其他三人 AI，依日本麻將一般規則：吃碰槓、立直、振聽、寶牌、役種與符點計算、流局聽牌罰符、連莊本場供託都有）：開始一場扣 100 金幣（選人畫面顯示「入場100金幣」），金幣不足不能開局。中途關閉或離開未打完，入場費不退、也不發名次獎勵；再開新場會再扣一次入場費。打完一場東風戰（飛人提前結束或東4結束）依所選角色最終順位結算：第一名 +300 金幣、第二名 +200、第三名 +150、最後一名 +1，只發一次。",
+    request: z.object({
+      character: z.number().int().min(0).max(3),
+    }),
+    response: roomResponse,
+    async handler(ctx, args): Promise<Room> {
+      let state = decayed(await ensureState(ctx), new Date());
+      state = withTodaysVisitor(state);
+      [state] = ensureDaily(state);
+      const matchId =
+        `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+      const started = startMahjongMatch(
+        parseMahjongState(state.mahjongState),
+        state.coins,
+        args.character,
+        matchId,
+        new Date().toISOString(),
+      );
+      if (!started.ok) throw new Error("金幣不足");
+      state = {
+        ...state,
+        coins: started.coins,
+        mahjongState: JSON.stringify(started.state),
+      };
+      state = await save(ctx, state);
+      await addLog(
+        ctx,
+        "mahjong",
+        `日麻館入場 -${MAHJONG_ENTRY_FEE} 金幣（操作${MAHJONG_CHARACTERS[args.character]}）`,
+      );
+      ctx.invalidateQueries();
+      return toRoom(ctx, state, {
+        mahjongStart: {
+          matchId,
+          character: args.character,
+          entryFee: MAHJONG_ENTRY_FEE,
+        },
+      });
+    },
+  }),
+  finishMahjong: defineAction({
+    description:
+      "日麻館東風戰結算：打完整場（飛人提前結束或東4結束）後，依所選角色最終順位發金幣——第一名 +300、第二名 +200、第三名 +150、最後一名 +1，計入房間金幣餘額與今日金幣。只發一次：同一場重複結算（結算畫面重進或重新整理）不會重複入帳。未打完中途離開不結算、入場費不退。",
+    request: z.object({
+      matchId: z.string().min(1).max(64),
+      rank: z.number().int().min(1).max(4),
+    }),
+    response: roomResponse,
+    async handler(ctx, args): Promise<Room> {
+      let state = decayed(await ensureState(ctx), new Date());
+      state = withTodaysVisitor(state);
+      [state] = ensureDaily(state);
+      const done = finishMahjongMatch(
+        parseMahjongState(state.mahjongState),
+        args.matchId,
+        args.rank,
+      );
+      if (done.kind === "unknown") throw new Error("這場對局已經結束了");
+      if (done.kind === "already") {
+        // Repeat finish of an already-paid match: report the
+        // original settlement, credit nothing again.
+        return toRoom(ctx, state, {
+          mahjongResult: {
+            matchId: args.matchId,
+            character: done.character,
+            rank: done.rank,
+            reward: done.reward,
+            alreadySettled: true,
+          },
+        });
+      }
+      state = { ...state, mahjongState: JSON.stringify(done.state) };
+      let coinGain = 0;
+      if (done.reward > 0) [state, coinGain] = earnCoins(state, done.reward);
+      state = await save(ctx, state);
+      await addLog(
+        ctx,
+        "mahjong",
+        `日麻館終局第${done.rank}名（操作${MAHJONG_CHARACTERS[done.character]}），+${done.reward} 金幣`,
+      );
+      ctx.invalidateQueries();
+      return toRoom(ctx, state, {
+        coinGain,
+        mahjongResult: {
+          matchId: args.matchId,
+          character: done.character,
+          rank: done.rank,
+          reward: done.reward,
+          alreadySettled: false,
         },
       });
     },

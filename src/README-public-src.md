@@ -3,4 +3,6 @@
 由原房間 xi-duo-yu-dai-de-dian-zi-chong-wu-fang-jian 複製改造：遊戲邏輯原封不動在瀏覽器跑，存檔 AES-GCM 加密存 localStorage。
 重建：client/src/assets 需連回原房間 assets，node_modules 連回原房間；bun build.mjs && python3 assemble.py（assemble 寫入公開版 artifact 目錄）。
 原房間改版後同步：把原房間 client/src、server/src 重新複製過來，重打公開版補丁（localSave/publicUi/api/main/sdkShim/schema 與 App/tarot/actions 小改），再打包。
+2026-12-15 同步練團室（14 首原曲＋譜面）與主線劇情第一部四章：新增 client/src/rhythmChart.ts、rhythmUi.tsx、storyUi.tsx、server/src/rhythm.ts，schema shim 加 rhythmRecords（舊存檔缺欄位由 parseRhythmRecords 以空紀錄相容），App/actions 合併主房間新區塊並保留公開版補丁；assets 連回原房間（voice 以 voice-public 覆蓋同名檔）。
 2026-12-15 同步練團室結算新規則：FULL COMBO 結算隨機吉他 +5~20、ALL PERFECT +15~30（不疊加、每次達成都給、與首次過關 +100 金幣 +100 鑽石並存、封頂 9,999、結算顯示吉他 +N、畫面無規則小字）；改 server/src/rhythm.ts（rhythmGuitarGain）、server/src/actions.ts、client/src/rhythmUi.tsx，assets 不變。
+2026-12-15 同步日麻館全套（東風戰四選一、入場100金幣、名次+300/+200/+150/+1只發一次）與老虎機/刮刮樂副標拿掉（免費旋轉/待刮提示保留）：新增 client/src/mahjongEngine.ts、mahjongGame.ts、mahjongUi.tsx、server/src/mahjong.ts，schema shim 加 mahjongState（舊存檔缺欄位由 parseMahjongState 以空狀態相容），App/actions 合併主房間新區塊並保留公開版補丁；新頭像 member-kita.webp 一張（四邊無白邊），其餘頭像沿用既有 member 圖。線上版名稱「喜多郁代的一天」與 og 預覽圖保留，assemble.py 標題/og 同步更新。

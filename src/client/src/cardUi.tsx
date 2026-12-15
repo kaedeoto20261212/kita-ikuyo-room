@@ -15,7 +15,6 @@ CardAudio, cardSoundEnabled, primeCardAudio,
 type Room = ApiResponse<typeof api, "getRoom">;
 export type CardInfo = Room["cards"]["catalog"][number];
 type Rarity = CardInfo["rarity"];
-type CardResult = NonNullable<Room["cardResult"]>;
 
 const RARITY_STYLE: Record<
   Rarity,
