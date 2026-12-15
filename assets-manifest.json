@@ -2500,6 +2500,11 @@
   "sha256": "e502fb4dffe9b76160abf7dd55d183b9267838db9ec16bb0a55b1b859bebeb6b"
  },
  {
+  "name": "og-preview.jpg",
+  "bytes": 147594,
+  "sha256": "5862bb19083954d66b1d7296b27e3746225249988c5bb6c81e3e9384e2812adf"
+ },
+ {
   "name": "onsen3_akiu-cxtna87m.webp",
   "bytes": 63224,
   "sha256": "b329382bc0c6fe0b53f6bc9f718420c9eb9ce3da75067faf0fb359da50697523"
