@@ -18,7 +18,11 @@
 // whole game, and only a MISS breaks it. Full combo shows FULL
 // COMBO, all perfect shows ALL PERFECT; the song list carries FC
 // (green) / AP (red) badges. First clear pays 100 coins + 100
-// diamonds once (server-side, see server/src/rhythm.ts).
+// diamonds once, and every FC/AP settlement adds 吉他 (FC 5~20,
+// AP 15~30, never stacked) — both server-side, see
+// server/src/rhythm.ts. The result screen shows the actual 吉他
+// gained and nothing else about the rule (no explanatory small
+// print on screen).
 //
 // Timing (reworked 2026-12-15 after 玄音 said the accuracy felt
 // off, then again the same night after the opening lagged ~1s
@@ -496,6 +500,17 @@ export function RhythmDialog({
               </div>
             ))}
           </div>
+          {result && (result.ap || result.fc) && (
+            <p
+              className={`mx-auto mt-4 flex max-w-xs items-center justify-center gap-1.5 rounded-2xl px-3 py-2.5 text-[15px] font-black ring-1 ${
+                result.ap
+                  ? "bg-[#ff8fa3]/15 text-[#ffb3c0] ring-[#ff8fa3]/40"
+                  : "bg-[#5eeaa0]/15 text-[#8df0ba] ring-[#5eeaa0]/40"
+              }`}
+            >
+              <Guitar size={16} aria-hidden /> 吉他 +{result.guitarGain}
+            </p>
+          )}
           {result?.firstClear && (
             <p className="mx-auto mt-4 flex max-w-xs items-center justify-center gap-3 rounded-2xl bg-[#ffd98a]/15 px-3 py-2.5 text-[15px] font-black text-[#ffd98a] ring-1 ring-[#ffd98a]/40">
               首次過關獎勵

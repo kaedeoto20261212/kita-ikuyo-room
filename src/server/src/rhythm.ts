@@ -8,7 +8,12 @@
 // FC (full combo, green badge) / AP (all perfect, red badge), best
 // combo and play count. The first clear of a song pays 100 coins +
 // 100 diamonds exactly once — rewardClaimed is the guard, so
-// replaying never pays again.
+// replaying never pays again. On top of that (2026-12-15):
+// every FULL COMBO settlement adds a random 5~20 to 吉他 and every
+// ALL PERFECT adds a random 15~30 — AP is also an FC but only the
+// AP range applies, never both — and this pays on every qualifying
+// run, not just the first clear. 吉他 stays capped at 9,999, so
+// near the cap the actual gain is whatever room is left.
 
 export type RhythmSong = {
   id: string;
@@ -44,6 +49,34 @@ export const RHYTHM_SONGS: RhythmSong[] = [
 
 export const RHYTHM_FIRST_CLEAR_COINS = 100;
 export const RHYTHM_FIRST_CLEAR_DIAMONDS = 100;
+
+// 吉他 settlement bonus (2026-12-15): FC rolls 5~20, AP rolls
+// 15~30 (AP replaces the FC roll, never stacks with it), anything
+// else rolls nothing. The returned gain is the actual amount to
+// add: the roll trimmed to the room left under the 9,999 cap, so
+// it can be smaller than the range (or 0 at the cap). rand is
+// injectable for the logic checks.
+export const RHYTHM_FC_GUITAR_MIN = 5;
+export const RHYTHM_FC_GUITAR_MAX = 20;
+export const RHYTHM_AP_GUITAR_MIN = 15;
+export const RHYTHM_AP_GUITAR_MAX = 30;
+
+export function rhythmGuitarGain(
+  fc: boolean,
+  ap: boolean,
+  currentGuitar: number,
+  cap: number,
+  rand: () => number = Math.random,
+): number {
+  const range = ap
+    ? { min: RHYTHM_AP_GUITAR_MIN, max: RHYTHM_AP_GUITAR_MAX }
+    : fc
+      ? { min: RHYTHM_FC_GUITAR_MIN, max: RHYTHM_FC_GUITAR_MAX }
+      : null;
+  if (!range) return 0;
+  const roll = range.min + Math.floor(rand() * (range.max - range.min + 1));
+  return Math.max(0, Math.min(roll, cap - currentGuitar));
+}
 
 export type RhythmRecord = {
   cleared: boolean;

@@ -59,7 +59,7 @@ findGiftCode, normalizeGiftCode, type GiftCodeDef,
 } from "./giftCodes";
 import {
 RHYTHM_FIRST_CLEAR_COINS, RHYTHM_FIRST_CLEAR_DIAMONDS, RHYTHM_SONGS,
-parseRhythmRecords, rhythmForRoom,
+parseRhythmRecords, rhythmForRoom, rhythmGuitarGain,
 } from "./rhythm";
 import {
 SCRATCH_JACKPOT, SCRATCH_LINES_BIG, SCRATCH_LINES_JACKPOT,
@@ -545,7 +545,9 @@ const roomResponse = z.object({
   // 練團室 rhythm game (2026-12-15): song list (title + band, no
   // cover) with the player's badges — FC green, AP red — plus the
   // one-time first-clear reward. rhythmResult carries the just
-  // finished run for the result screen. See server/src/rhythm.ts.
+  // finished run for the result screen, including guitarGain, the
+  // actual 吉他 added by an FC/AP settlement (0 otherwise; see
+  // rhythmGuitarGain in server/src/rhythm.ts).
   rhythm: z.object({
     firstClearCoins: z.number(),
     firstClearDiamonds: z.number(),
@@ -563,6 +565,7 @@ const roomResponse = z.object({
     maxCombo: z.number(), fc: z.boolean(), ap: z.boolean(),
     firstClear: z.boolean(),
     rewardCoins: z.number(), rewardDiamonds: z.number(),
+    guitarGain: z.number(),
   }).nullable(),
   log: z.array(
     z.object({ kind: z.string(), line: z.string(), created_at: z.string() }),
@@ -3374,7 +3377,7 @@ export const Actions = {
 
   finishRhythm: defineAction({
     description:
-      "練團室節奏遊戲結算（刮刮樂右邊的「練團室」按鈕，單一高手難度譜面）：四軌落下音符，單點／連點／雙押（滑鍵、長按已取消，開場無倒數、直接配合音樂開始），判定只有 PERFECT／GOOD／MISS，不計分只看 COMBO，只有 MISS 斷連；全接 FULL COMBO（歌曲清單綠色 FC 徽章）、全 PERFECT 顯示 ALL PERFECT（紅色 AP 徽章）。每首歌首次過關獎勵 100 金幣＋100 鑽石，只發一次。目前歌曲共 14 首（皆結束樂團、每首 700 音符、譜面照拍子走）：青春情結、小小海洋、吉他,孤獨與藍色星球、有什麼不好、那個樂團、孤身一人的東京、若能化為星座、破音!!、秘密基地、紛亂嘈雜、追憶、唱不出情歌、絕不會忘記、翻轉岩石,晨光灑落你身。歌曲清單只顯示歌名＋樂團名。",
+      "練團室節奏遊戲結算（刮刮樂右邊的「練團室」按鈕，單一高手難度譜面）：四軌落下音符，單點／連點／雙押（滑鍵、長按已取消，開場無倒數、直接配合音樂開始），判定只有 PERFECT／GOOD／MISS，不計分只看 COMBO，只有 MISS 斷連；全接 FULL COMBO（歌曲清單綠色 FC 徽章）、全 PERFECT 顯示 ALL PERFECT（紅色 AP 徽章）。每首歌首次過關獎勵 100 金幣＋100 鑽石，只發一次；另外每次結算打出 FULL COMBO 隨機加吉他 5~20、ALL PERFECT 隨機加吉他 15~30（AP 只套 15~30、不疊加 FC，每次達成都給，吉他上限 9,999，結算畫面顯示實際增加量）。目前歌曲共 14 首（皆結束樂團、每首 700 音符、譜面照拍子走）：青春情結、小小海洋、吉他,孤獨與藍色星球、有什麼不好、那個樂團、孤身一人的東京、若能化為星座、破音!!、秘密基地、紛亂嘈雜、追憶、唱不出情歌、絕不會忘記、翻轉岩石,晨光灑落你身。歌曲清單只顯示歌名＋樂團名。",
     request: z.object({
       songId: z.string().min(1).max(64),
       perfect: z.number().int().min(0).max(100000),
@@ -3417,14 +3420,20 @@ export const Actions = {
       if (rewardCoins > 0) [state] = earnCoins(state, rewardCoins);
       if (rewardDiamonds > 0)
         state = { ...state, diamonds: state.diamonds + rewardDiamonds };
+      // FC/AP 吉他 bonus (2026-12-15): every qualifying settlement
+      // pays, AP's 15~30 replaces FC's 5~20 (never stacked), and
+      // the gain is trimmed to the 9,999 cap inside the helper.
+      const guitarGain = rhythmGuitarGain(fc, ap, state.guitarStat, STAT_CAP);
+      if (guitarGain > 0)
+        state = { ...state, guitarStat: state.guitarStat + guitarGain };
       state = await save(ctx, state);
       await addLog(
         ctx,
         "rhythm",
         ap
-          ? `練團室《${song.title}》ALL PERFECT！${args.maxCombo} COMBO`
+          ? `練團室《${song.title}》ALL PERFECT！${args.maxCombo} COMBO，吉他 +${guitarGain}`
           : fc
-            ? `練團室《${song.title}》FULL COMBO！${args.maxCombo} COMBO`
+            ? `練團室《${song.title}》FULL COMBO！${args.maxCombo} COMBO，吉他 +${guitarGain}`
             : `練團室《${song.title}》過關，MAX ${args.maxCombo} COMBO`,
       );
       ctx.invalidateQueries();
@@ -3434,7 +3443,7 @@ export const Actions = {
           songId: song.id, title: song.title,
           perfect: args.perfect, good: args.good, miss: args.miss,
           maxCombo: args.maxCombo, fc, ap, firstClear,
-          rewardCoins, rewardDiamonds,
+          rewardCoins, rewardDiamonds, guitarGain,
         },
       });
     },
