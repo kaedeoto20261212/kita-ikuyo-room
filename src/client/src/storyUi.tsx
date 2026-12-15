@@ -21,6 +21,10 @@ import illusS1Ch7 from "./assets/story-s1-ch7.png";
 import illusS1Ch8 from "./assets/story-s1-ch8.png";
 import illusS1Ch9 from "./assets/story-s1-ch9.png";
 import illusS1Ch10 from "./assets/story-s1-ch10.png";
+import illusS1Ch11 from "./assets/story-s1-ch11.png";
+import illusS1Ch12a from "./assets/story-s1-ch12a.png";
+import illusS1Ch12b from "./assets/story-s1-ch12b.png";
+import illusS1Ch12c from "./assets/story-s1-ch12c.png";
 
 type StoryChapter = {
   id: string;
@@ -28,6 +32,13 @@ type StoryChapter = {
   title: string;
   illustration: string | null;
   illustrationAlt: string;
+  // Optional multi-image layout (2026-12-15, 第十二章完結）:
+  // topIllustrations render in order above the title instead of
+  // the single illustration; bottomIllustration renders after
+  // the paragraphs, before the 上一章／回目錄 buttons. Chapters
+  // without these keep the single top image as before.
+  topIllustrations?: { src: string; alt: string }[];
+  bottomIllustration?: { src: string; alt: string };
   paragraphs: string[];
 };
 
@@ -120,7 +131,7 @@ const STORY_PARTS: StoryPart[] = [
       {
         id: "s1-ch3",
         label: "第三章",
-        title: "火速增援",
+        title: "火速增員",
         illustration: illusS1Ch3,
         illustrationAlt: "喜多燦笑著揮手，旁邊的後藤一里被她的光芒閃得睜不開眼",
         paragraphs: [
@@ -495,6 +506,90 @@ const STORY_PARTS: StoryPart[] = [
           "文化祭的舞台，似乎正逐漸變成一場比她想像中更加棘手的冒險。",
         ],
       },
+      {
+        id: "s1-ch11",
+        label: "第十一章",
+        title: "十二進位法的黃昏",
+        illustration: illusS1Ch11,
+        illustrationAlt: "左邊一里穿女僕裝在文化祭攤位前緊張，虹夏、喜多、涼陪著她；右邊四人在舞台燈光下演奏，一里彈黑色吉他、喜多抱藍色吉他唱歌、虹夏打鼓、涼彈貝斯",
+        paragraphs: [
+          "文化祭第一天，校園裡到處都是歡笑聲、音樂聲，以及各式各樣的攤位。對其他學生而言，這是期待已久的校園活動；但對後藤一里來說，卻是一場社交能力的大考驗。",
+          "她的班級決定經營女僕咖啡廳，而一里也因此被迫穿上女僕裝。",
+          "當她看著鏡子裡的自己，腦袋裡瞬間浮現出各種不好的預感。她既不擅長和陌生人說話，也不知道該如何招呼客人，更別說要面帶笑容地站在大家面前了。",
+          "於是，她選擇了最熟悉的逃避方式——偷偷躲起來。",
+          "另一方面，虹夏和涼來到一里的班級探望她，卻發現她根本不在現場。喜多也加入尋找行列，三人最後總算找到躲起來的一里。",
+          "對一里而言，被朋友找到固然令人安心，但接下來還得面對女僕咖啡廳的工作，實在讓她高興不起來。",
+          "四人難得一起逛起文化祭。對虹夏和喜多而言，這是普通又愉快的校園回憶；對涼而言，大概還包含了尋找免費食物的樂趣；至於一里，則是在朋友的陪伴下，努力體驗自己過去總是只能遠遠羨慕的青春。",
+          "不過，真正重要的事情還在後面。",
+          "隔天，結束樂團就要登上學校的舞台。",
+          "這次不再是 STARRY 那樣的小型演出，而是在自己的學校、同學與老師面前表演。對一里來說，這是夢想，也是令人害怕的考驗。",
+          "她們必須把握最後的時間準備演出，而一里也開始意識到，這次的舞台不只是讓別人看見自己的吉他技術，更是讓大家看見結束樂團四個人的努力。",
+          "夕陽逐漸落下，文化祭的第一天結束了。",
+          "明天，才是真正的考驗。",
+        ],
+      },
+      {
+        id: "s1-ch12",
+        label: "第十二章",
+        title: "晨光落在你身上（完結）",
+        illustration: null,
+        illustrationAlt: "",
+        topIllustrations: [
+          {
+            src: illusS1Ch12a,
+            alt: "文化祭舞台拼貼：一里緊張低頭、四人在舞台上演奏、四人開心自拍、演出後坐在後台笑著聊天",
+          },
+          {
+            src: illusS1Ch12b,
+            alt: "拼貼畫面：一里在女僕咖啡廳攤位前緊張、四人背對觀眾站在舞台上、四人合照、一里專注彈吉他、四人坐在夕陽下、一里在藍天下笑著",
+          },
+        ],
+        bottomIllustration: {
+          src: illusS1Ch12c,
+          alt: "夕陽下結束樂團四人背影並肩站著，涼、喜多、一里、虹夏互相搭著肩，虹夏舉起手",
+        },
+        paragraphs: [
+          "文化祭第二天，結束樂團終於要正式登台了。",
+          "一里站在後台，耳邊傳來觀眾的交談聲與舞台上的熱鬧氣氛。她知道，自己已經沒有辦法再逃避了。",
+          "從小學時期開始，她就一直渴望成為受人注目的吉他手。她曾經無數次幻想自己站在舞台上，接受觀眾的掌聲與歡呼。",
+          "但當夢想真正來臨時，她才發現，現實中的舞台遠比想像中可怕。",
+          "虹夏、涼和喜多都在她身邊。",
+          "這三個女孩，和她有著完全不同的性格，卻因為音樂而聚集在一起。她們一路經歷了練習、第一次演出、夏日旅行，以及各種各樣的麻煩，終於走到了今天。",
+          "鼓棒敲下節拍。",
+          "第一首歌開始了。",
+          "結束樂團的演出正式展開！",
+          "一開始，四人的演奏相當順利。喜多充滿活力的歌聲、虹夏穩定的鼓點、涼沉著的貝斯，以及一里細膩而有力的吉他，讓整個舞台逐漸熱絡起來。",
+          "一里也慢慢沉浸在音樂之中。",
+          "她不再只是那個躲在衣櫃裡練習吉他的女孩，而是真正站在舞台上，和自己的夥伴一起演奏。",
+          "然而，意外還是發生了。",
+          "演奏過程中，一里的吉他出現狀況，甚至在重要的吉他段落前斷了一根弦。",
+          "對一里來說，這簡直是最糟糕的噩夢。",
+          "她腦袋一片空白，原本準備好的演奏瞬間被打亂。就在這個關鍵時刻，喜多察覺了她的困境，臨場調整自己的演奏，努力替一里爭取時間。",
+          "而一里也沒有就此放棄。",
+          "她想辦法利用臨時的替代方式完成演奏，甚至借助廣井菊理留下的酒瓶，讓原本可能失控的段落重新接上。",
+          "這場演出並不完美。",
+          "但她們沒有停下來。",
+          "四個人靠著彼此的默契與臨場反應，終於完成了演出。",
+          "掌聲響起。",
+          "一里站在舞台上，聽見觀眾的歡呼聲，內心湧現出難以形容的感動。",
+          "她終於做到了。",
+          "那個曾經連在教室裡和同學說話都會害怕的女孩，如今真的站在眾人面前演奏了。",
+          "當然，她的社交恐懼並沒有因此消失。面對觀眾的注目，她甚至還做出了非常符合自己風格的奇妙反應，讓這場原本熱血感人的演出又多了一點搞笑的味道。",
+          "演出結束後，父親也向一里透露了一個秘密：他一直有在經營一里的「吉他英雄」影片帳號，並且透過影片收益累積了一筆錢。",
+          "這筆錢，正好可以讓一里買一把新的吉他。",
+          "對一里而言，這不只是收到一份禮物，更像是過去那些獨自在房間裡練習、默默上傳影片的日子，終於得到了某種回報。",
+          "後來，她和團員們一起前往樂器行挑選新吉他。",
+          "面對店員，一里仍然緊張得不得了，但在喜多和大家的陪伴下，她終於挑選了一把適合自己的新樂器。",
+          "她的故事並沒有在文化祭結束。",
+          "結束樂團也不會因為完成一次演出就停下腳步。",
+          "從一個人的房間，到四個人的練習室；從小小的地下舞台，到學校的文化祭；從害怕與人接觸，到開始擁有能夠一起演奏、一起歡笑的朋友。",
+          "一里的世界，已經悄悄改變了。",
+          "她依然是那個容易緊張、常常胡思亂想的後藤一里。",
+          "但她已經不再只是孤單一人。",
+          "晨光終究會降臨。",
+          "而她的青春，也才正要開始。",
+        ],
+      },
     ],
   },
 ];
@@ -645,12 +740,25 @@ export function StoryDialog({ onClose }: { onClose: () => void }) {
 
         {open && part && chapter && (
           <article className="mt-4">
-            {chapter.illustration && (
-              <img
-                src={chapter.illustration}
-                alt={chapter.illustrationAlt}
-                className="w-full rounded-3xl object-cover shadow-md"
-              />
+            {chapter.topIllustrations ? (
+              <div className="space-y-3">
+                {chapter.topIllustrations.map((illus) => (
+                  <img
+                    key={illus.src}
+                    src={illus.src}
+                    alt={illus.alt}
+                    className="w-full rounded-3xl object-cover shadow-md"
+                  />
+                ))}
+              </div>
+            ) : (
+              chapter.illustration && (
+                <img
+                  src={chapter.illustration}
+                  alt={chapter.illustrationAlt}
+                  className="w-full rounded-3xl object-cover shadow-md"
+                />
+              )
             )}
             <p className="mt-4 text-center text-[13px] font-bold text-[var(--dim)]">
               {part.label}《{part.title}》
@@ -677,6 +785,13 @@ export function StoryDialog({ onClose }: { onClose: () => void }) {
               <p className="mt-6 text-center text-[15px] font-bold text-[var(--dim)]">
                 （本章內容待補）
               </p>
+            )}
+            {chapter.bottomIllustration && (
+              <img
+                src={chapter.bottomIllustration.src}
+                alt={chapter.bottomIllustration.alt}
+                className="mt-5 w-full rounded-3xl object-cover shadow-md"
+              />
             )}
             <div className="mt-5 flex gap-2">
               {open.chapter > 0 && (
