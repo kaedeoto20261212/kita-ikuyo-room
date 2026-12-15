@@ -23,7 +23,7 @@ type StoryChapter = {
   id: string;
   label: string;
   title: string;
-  illustration: string;
+  illustration: string | null;
   illustrationAlt: string;
   paragraphs: string[];
 };
@@ -48,7 +48,7 @@ const STORY_PARTS: StoryPart[] = [
       {
         id: "s1-ch1",
         label: "第一章",
-        title: "孤獨搖滾！",
+        title: "翻轉孤獨",
         illustration: illusS1Ch1,
         illustrationAlt: "後藤一里戴著耳機，在昏暗的房間裡獨自彈著吉他",
         paragraphs: [
@@ -117,7 +117,7 @@ const STORY_PARTS: StoryPart[] = [
       {
         id: "s1-ch3",
         label: "第三章",
-        title: "奔赴而來",
+        title: "火速增援",
         illustration: illusS1Ch3,
         illustrationAlt: "喜多燦笑著揮手，旁邊的後藤一里被她的光芒閃得睜不開眼",
         paragraphs: [
@@ -371,6 +371,48 @@ const STORY_PARTS: StoryPart[] = [
           "有時候，只是讓兩個朋友走進自己的房間，就已經足以讓一個孤獨的女孩開心很久了。",
         ],
       },
+      {
+        id: "s1-ch8",
+        label: "第八章",
+        title: "孤獨搖滾",
+        // 玄音未提供第八章插圖：不重用其他章插圖冒充，閱讀頁無插圖。
+        illustration: null,
+        illustrationAlt: "",
+        paragraphs: [
+          "夏日的天空被厚重的烏雲遮蔽，原本應該充滿期待的演出日，卻迎來了一場不受歡迎的颱風。",
+          "今天，是結束樂團四名成員第一次正式登台的日子。",
+          "對虹夏而言，這場演出有著特別的意義。她一直希望能讓樂團成為真正受到大家喜愛的團體，而今天正是她們向夢想邁進的重要一步。",
+          "喜多也非常期待這一天。",
+          "她努力練習吉他，終於能夠和其他三人站在同一個舞台上。",
+          "涼依然保持著平常的冷靜，彷彿無論發生什麼事情，都不會影響她對音樂的熱情。",
+          "然而，演出開始前，壞消息卻接連傳來。",
+          "原本答應前來支持的朋友與家人，因為颱風的影響，陸續取消了行程。",
+          "STARRY 裡的觀眾寥寥無幾，原本期待的熱鬧氣氛也逐漸消失。",
+          "看著空蕩蕩的觀眾席，四個女孩難免感到失落。",
+          "尤其是虹夏。",
+          "她一直希望結束樂團能夠獲得大家的認同，現在卻連期待中的觀眾都沒有出現。",
+          "但演出終究還是要開始。",
+          "四個女孩走上舞台，準備迎接第一次真正的考驗。",
+          "對一里而言，這是她多年來夢寐以求的時刻。",
+          "從前，她總是躲在自己的房間裡練習吉他，幻想著有一天能站在舞台上，讓所有人聽見自己的演奏。",
+          "如今，夢想終於成真。",
+          "可是，當燈光照在身上、觀眾的視線集中過來時，她才發現，真正的舞台遠比想像中可怕。",
+          "她必須面對自己的緊張，也必須和其他三名夥伴一起完成演出。",
+          "就在這場演出逐漸展開的過程中，意外也接連發生。",
+          "面對現場的狀況，一里展現了自己多年練習所累積的音樂能力。她不再只是那個躲在房間裡的吉他少女，而是開始用自己的方式幫助樂團完成演出。",
+          "尤其當她真正投入演奏時，那份平常被膽怯掩蓋的熱情，終於有機會展現在大家眼前。",
+          "她或許仍然害怕觀眾，仍然不擅長與人交流。",
+          "但音樂不會說謊。",
+          "當吉他的旋律響起，她終於能夠透過自己最熟悉的方式，向這個世界表達內心的聲音。",
+          "演出結束後，四個人也終於明白，成為一支真正的樂團，並不是每次表演都能獲得滿堂喝采。",
+          "有時候，觀眾可能很少，計畫可能不順利，甚至會發生意想不到的意外。",
+          "但只要四個人仍然願意站在一起，繼續演奏屬於她們的音樂，那麼這場演出就有它存在的價值。",
+          "而對後藤一里而言，今天最大的收穫或許不是掌聲。",
+          "而是她終於真正站上了自己夢想中的舞台。",
+          "那個曾經連和同學說話都做不到的女孩，現在已經能夠在眾人面前彈奏吉他了。",
+          "她的青春，似乎真的開始改變了。",
+        ],
+      },
     ],
   },
 ];
@@ -521,11 +563,13 @@ export function StoryDialog({ onClose }: { onClose: () => void }) {
 
         {open && part && chapter && (
           <article className="mt-4">
-            <img
-              src={chapter.illustration}
-              alt={chapter.illustrationAlt}
-              className="w-full rounded-3xl object-cover shadow-md"
-            />
+            {chapter.illustration && (
+              <img
+                src={chapter.illustration}
+                alt={chapter.illustrationAlt}
+                className="w-full rounded-3xl object-cover shadow-md"
+              />
+            )}
             <p className="mt-4 text-center text-[13px] font-bold text-[var(--dim)]">
               {part.label}《{part.title}》
             </p>
