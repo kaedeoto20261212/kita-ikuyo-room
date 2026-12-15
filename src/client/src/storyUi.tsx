@@ -24,7 +24,7 @@ import illusS1Ch10 from "./assets/story-s1-ch10.png";
 import illusS1Ch11 from "./assets/story-s1-ch11.png";
 import illusS1Ch12a from "./assets/story-s1-ch12a.png";
 import illusS1Ch12b from "./assets/story-s1-ch12b.png";
-import illusS1Ch12c from "./assets/story-s1-ch12c.png";
+import illusS1Ch12c from "./assets/story-s1-ch12c.webp";
 
 type StoryChapter = {
   id: string;
