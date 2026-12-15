@@ -22,7 +22,6 @@ import illusS1Ch8 from "./assets/story-s1-ch8.png";
 import illusS1Ch9 from "./assets/story-s1-ch9.png";
 import illusS1Ch10 from "./assets/story-s1-ch10.png";
 import illusS1Ch11 from "./assets/story-s1-ch11.png";
-import illusS1Ch12a from "./assets/story-s1-ch12a.png";
 import illusS1Ch12b from "./assets/story-s1-ch12b.png";
 import illusS1Ch12c from "./assets/story-s1-ch12c.webp";
 
@@ -535,10 +534,6 @@ const STORY_PARTS: StoryPart[] = [
         illustration: null,
         illustrationAlt: "",
         topIllustrations: [
-          {
-            src: illusS1Ch12a,
-            alt: "文化祭舞台拼貼：一里緊張低頭、四人在舞台上演奏、四人開心自拍、演出後坐在後台笑著聊天",
-          },
           {
             src: illusS1Ch12b,
             alt: "拼貼畫面：一里在女僕咖啡廳攤位前緊張、四人背對觀眾站在舞台上、四人合照、一里專注彈吉他、四人坐在夕陽下、一里在藍天下笑著",
