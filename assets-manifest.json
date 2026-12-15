@@ -4160,6 +4160,11 @@
   "sha256": "1ce7e34a2001e9c822b6b029e93420043361908ff3da77c6460ace22ecf59f6b"
  },
  {
+  "name": "song-faint-38qx5p4x.mp3",
+  "bytes": 4019998,
+  "sha256": "d164183de873a3f71c8a6d96d2dd9e48773c5b63c3375294e5534801d976090a"
+ },
+ {
   "name": "song-guitar-to-kodoku-emc9g6qc.mp3",
   "bytes": 5496417,
   "sha256": "7b364ab416cf11dd967c6e39728b0e72c15b585cb84178cc7a1f334eb23afc15"
@@ -4175,9 +4180,29 @@
   "sha256": "d000f231b225966650cf9f181d6539dda022dc6020729718b116c2a8e3053228"
  },
  {
+  "name": "song-inmu-king-paf1k589.mp3",
+  "bytes": 5931512,
+  "sha256": "102748a14880a6b5b65306285fe157fe04b23a4f7916ae04d3fe31478f0cc34f"
+ },
+ {
+  "name": "song-jump-around-5mk75wyp.mp3",
+  "bytes": 4935306,
+  "sha256": "3fe7173dc756d051eaf398f196eb5ab1bcdc001ec22ec27a3566351722661943"
+ },
+ {
+  "name": "song-just-awake-cy7aky94.mp3",
+  "bytes": 5258806,
+  "sha256": "bd277fbe3149cb9d7a7bdbd8840d5e543f0656344d8e44daa31af0018e77d0b8"
+ },
+ {
   "name": "song-korogaru-iwa-tsan12r0.mp3",
   "bytes": 6524596,
   "sha256": "032edcfa683c406429b44bc3d55da90eadfb2cc7869b070178a1b9d2f41ee903"
+ },
+ {
+  "name": "song-let-me-hear-22cjez4d.mp3",
+  "bytes": 5454704,
+  "sha256": "b18c85c2e410c88683e78937b4996d6683a7d9f518cb651d48cade9c567a6093"
  },
  {
   "name": "song-love-song-zeymkscy.mp3",
@@ -4188,6 +4213,16 @@
   "name": "song-nani-ga-warui-a9sk4rvz.mp3",
   "bytes": 5458174,
   "sha256": "d0fcd6cb6cfb9b6196013cf8936756f37df9f712e9f0c350ae70e31f7b7847bf"
+ },
+ {
+  "name": "song-new-divide-t08103xd.mp3",
+  "bytes": 6429302,
+  "sha256": "468055d76609a8d1d7fed7db92ba66e5091d26aeccb19aa001a7a02a70cce2f0"
+ },
+ {
+  "name": "song-numb-6vt0ghww.mp3",
+  "bytes": 4481706,
+  "sha256": "723a5d9b43abbd3d7c3fe95f5ed60ece0a54ace789a390d7a99861418b857e75"
  },
  {
   "name": "song-reminiscence-6k1vpbea.mp3",
@@ -4203,6 +4238,11 @@
   "name": "song-seiza-ni-naretara-sme8xtdv.mp3",
   "bytes": 6197334,
   "sha256": "3346bf14cb25189f528286525cb9cf5ca4fa19278a7e6aab1e7621fc4003eb20"
+ },
+ {
+  "name": "song-stray-in-chaos-w7bmmmav.mp3",
+  "bytes": 5436230,
+  "sha256": "2f09c43593de9077acbf3e3b41ecc4bf415050a25701799b536d6b6eb8c632c5"
  },
  {
   "name": "song-wasurete-yaranai-hmsy89hy.mp3",
@@ -4228,6 +4268,16 @@
   "name": "story-s1-ch4-6cfs19zz.png",
   "bytes": 524208,
   "sha256": "26a0da278f92861e9560ef90b9d0e09b0c2a06c956b41dafc931312151cc9f85"
+ },
+ {
+  "name": "story-s1-ch5-zn1x2srx.png",
+  "bytes": 575468,
+  "sha256": "18178f33602906f99f1d1564a3711c7b87103c476a986eb74febf8f2c97db4a1"
+ },
+ {
+  "name": "story-s1-ch6-m8njhv9k.png",
+  "bytes": 1255294,
+  "sha256": "f3a07cb8338c0ceb78ea03b1bcdae8545a8ee3805bc2da8cb8b9d72e00ccd03d"
  },
  {
   "name": "story-s1-cover-qsc3zpg6.jpg",

@@ -1,10 +1,19 @@
 // 練團室 rhythm game (2026-12-15): four-lane falling-note game,
-// single expert chart per song, 14 songs （青春情結 plus the 13
-// 玩家 supplied one by one later the same day, each to the same
-// spec). 單點 / 連點 (same-lane repeats) /
-// 雙押 (double notes) only: 滑鍵 and 長按 were both removed
-// 2026-12-15 (玩家: 打起來好不順 / 手感怪怪的）, and every chart
-// is exactly 700 notes — see rhythmChart.ts. The song list
+// single expert chart per song, 22 songs （青春情結 plus the 13
+// 結束樂團 songs 玩家 supplied one by one later the same day,
+// then INMU KING / AI that night, then four Las Vegas songs:
+// 在混亂中迷失、蹦蹦跳跳、正要清醒、讓我聽見， then three
+// 聯合公園 songs: 昏厥、麻木感、新界）. The Las Vegas
+// charts change tempo mid-song; their beat lines are drawn per
+// tempo segment (chart.beatSegments, see rhythmChart.ts). 單點 / 連點 (same-lane
+// repeats) / 雙押 (double notes) only: 滑鍵 and 長按 were both
+// removed 2026-12-15 (玩家: 打起來好不順 / 手感怪怪的）. The 14
+// 結束樂團 charts are exactly 700 notes; INMU KING, the four
+// Las Vegas songs and the three 聯合公園 songs follow 玩家's
+// new-song density rule (200 notes/minute ±10%, halved from
+// 400 the night they were added because the dense charts
+// lagged) at 824 / 774 / 722 / 733 / 782 / 561 / 624 / 894
+// notes — see rhythmChart.ts. The song list
 // shows title + band only (no BPM / note count / duration). There is no opening 3-2-1
 // countdown either （玩家 asked for it gone): notes start
 // falling the moment the playfield opens and the music kicks in
@@ -75,9 +84,19 @@ import reminiscenceAudio from "./assets/song-reminiscence.mp3";
 import loveSongAudio from "./assets/song-love-song.mp3";
 import wasureteYaranaiAudio from "./assets/song-wasurete-yaranai.mp3";
 import korogaruIwaAudio from "./assets/song-korogaru-iwa.mp3";
+import inmuKingAudio from "./assets/song-inmu-king.mp3";
+import strayInChaosAudio from "./assets/song-stray-in-chaos.mp3";
+import jumpAroundAudio from "./assets/song-jump-around.mp3";
+import justAwakeAudio from "./assets/song-just-awake.mp3";
+import letMeHearAudio from "./assets/song-let-me-hear.mp3";
+import faintAudio from "./assets/song-faint.mp3";
+import numbAudio from "./assets/song-numb.mp3";
+import newDivideAudio from "./assets/song-new-divide.mp3";
 
 // Audio file per song id (server/src/rhythm.ts catalog order:
-// 青春情結 plus the 13 songs 玩家 supplied 2026-12-15).
+// 青春情結 plus the 13 songs 玩家 supplied 2026-12-15, then
+// INMU KING, the four Las Vegas songs and the three 聯合公園
+// songs).
 const SONG_AUDIO: Record<string, string> = {
   seisyun_complex: seisyunAudio,
   chiisana_umi: chiisanaUmiAudio,
@@ -93,6 +112,14 @@ const SONG_AUDIO: Record<string, string> = {
   love_song: loveSongAudio,
   wasurete_yaranai: wasureteYaranaiAudio,
   korogaru_iwa: korogaruIwaAudio,
+  inmu_king: inmuKingAudio,
+  stray_in_chaos: strayInChaosAudio,
+  jump_around: jumpAroundAudio,
+  just_awake: justAwakeAudio,
+  let_me_hear: letMeHearAudio,
+  faint: faintAudio,
+  numb: numbAudio,
+  new_divide: newDivideAudio,
 };
 
 type Room = ApiResponse<typeof api, "getRoom">;
@@ -212,7 +239,7 @@ function primeHitAudio(): void {
 // Song playback through WebAudio (2026-12-15): the mp3 is fetched
 // and decoded into an AudioBuffer before the run starts, and the
 // game clock runs on ctx.currentTime — see the timing note at
-// the top of the file. With 14 songs in the list, decoding
+// the top of the file. With 22 songs in the list, decoding
 // everything up front would fetch ~75MB and hold 14 PCM buffers,
 // so songs load strictly on demand: opening the list requests no
 // audio at all (the old first-song preload stole bandwidth from
@@ -1352,22 +1379,47 @@ function RhythmGame({
     }
 
     // Beat lines travelling with the notes, so the pulse of the
-    // song is visible before it reaches the line.
-    const beatSec = 60 / chart.bpm;
-    const firstBeat = Math.max(0, Math.floor((t - chart.offsetSec) / beatSec));
-    for (let k = firstBeat; ; k++) {
-      const beatT = chart.offsetSec + k * beatSec;
-      if (beatT - t > APPROACH_SEC) break;
-      if (beatT < t) continue;
+    // song is visible before it reaches the line. Multi-tempo
+    // charts (the Las Vegas songs) draw each tempo segment on
+    // its own grid, clipped to the segment's span so lines
+    // neither drift nor double up across a tempo change.
+    const drawBeatLine = (beatT: number, strong: boolean) => {
       const y = yAt(beatT);
-      if (y < 0) continue;
-      const strong = k % 4 === 0;
+      if (y < 0) return;
       ctx.strokeStyle = `rgba(255,255,255,${strong ? 0.13 : 0.055})`;
       ctx.lineWidth = strong ? 1.6 : 1;
       ctx.beginPath();
       ctx.moveTo(edgeX(0, y), y);
       ctx.lineTo(edgeX(4, y), y);
       ctx.stroke();
+    };
+    if (chart.beatSegments) {
+      for (const seg of chart.beatSegments) {
+        if (seg.endSec < t || seg.startSec - t > APPROACH_SEC) continue;
+        const beatSec = 60 / seg.bpm;
+        const firstBeat = Math.max(
+          0,
+          Math.floor((t - seg.offsetSec) / beatSec),
+        );
+        for (let k = firstBeat; ; k++) {
+          const beatT = seg.offsetSec + k * beatSec;
+          if (beatT - t > APPROACH_SEC || beatT >= seg.endSec) break;
+          if (beatT < t || beatT < seg.startSec) continue;
+          drawBeatLine(beatT, k % 4 === 0);
+        }
+      }
+    } else {
+      const beatSec = 60 / chart.bpm;
+      const firstBeat = Math.max(
+        0,
+        Math.floor((t - chart.offsetSec) / beatSec),
+      );
+      for (let k = firstBeat; ; k++) {
+        const beatT = chart.offsetSec + k * beatSec;
+        if (beatT - t > APPROACH_SEC) break;
+        if (beatT < t) continue;
+        drawBeatLine(beatT, k % 4 === 0);
+      }
     }
 
     // Judgement line: gold, glowing, fading out at the edges.
