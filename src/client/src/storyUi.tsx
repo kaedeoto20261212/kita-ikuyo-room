@@ -18,6 +18,7 @@ import illusS1Ch4 from "./assets/story-s1-ch4.png";
 import illusS1Ch5 from "./assets/story-s1-ch5.png";
 import illusS1Ch6 from "./assets/story-s1-ch6.png";
 import illusS1Ch7 from "./assets/story-s1-ch7.png";
+import illusS1Ch8 from "./assets/story-s1-ch8.png";
 
 type StoryChapter = {
   id: string;
@@ -375,9 +376,8 @@ const STORY_PARTS: StoryPart[] = [
         id: "s1-ch8",
         label: "第八章",
         title: "孤獨搖滾",
-        // 玄音未提供第八章插圖：不重用其他章插圖冒充，閱讀頁無插圖。
-        illustration: null,
-        illustrationAlt: "",
+        illustration: illusS1Ch8,
+        illustrationAlt: "結束樂團四人在 STARRY 舞台上演出，涼彈貝斯、喜多抱著藍色吉他唱歌、虹夏打鼓、一里彈黑色吉他",
         paragraphs: [
           "夏日的天空被厚重的烏雲遮蔽，原本應該充滿期待的演出日，卻迎來了一場不受歡迎的颱風。",
           "今天，是結束樂團四名成員第一次正式登台的日子。",
