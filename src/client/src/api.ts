@@ -42,7 +42,7 @@ function makeCtx() {
 
 function personalize(value: unknown, name: string): unknown {
   if (typeof value === "string") {
-    return value.includes("玄音") ? value.split("玄音").join(name) : value;
+    return value.split("玄音").join(name).split("{name}").join(name);
   }
   if (Array.isArray(value)) return value.map((v) => personalize(v, name));
   if (value && typeof value === "object") {

@@ -44,10 +44,11 @@ type Line,
 import {
 ACHIEVEMENTS, AFFECTION_CHAT_LINES, BATTLE_LOSE_LINES, BATTLE_WIN_LINES,
 CATEGORY_LABEL, CONCERT_EVENT_IDS,
-DREAMS, FESTIVALS, GACHA_COST, GROUP_CHATS,
+DREAMS, FESTIVALS, GACHA_COST,
 OUTFITS, OUTFIT_CATEGORY_LABEL, RANKS, RANK_THRESHOLD_SCALE, RECIPES, RIVAL_BANDS, SHOP_ITEMS, TASK_POOL, affectionLevel, affectionPointsForLevel, affectionProgress, categoryOf, festivalOn,
 rankIndexOf, rankThresholdMultiplier, type Category,
 } from "./features";
+import { GROUP_CHATS } from "./groupChats";
 import { drawTarotReading, type TarotReading } from "./tarot";
 import {
 CARDS, CARD_CHARACTERS, CARD_DRAW_COST, CARD_PITY_FRAGMENTS,
@@ -466,7 +467,7 @@ const roomResponse = z.object({
     topic: z.string(),
     messages: z.array(z.object({ who: z.string(), text: z.string() })),
     replies: z.array(z.object({ label: z.string() })),
-    chosen: z.object({ label: z.string(), who: z.string(), response: z.string() }).nullable(),
+    chosen: z.object({ label: z.string(), who: z.string(), response: z.string(), affection: z.number() }).nullable(),
   }).nullable(),
   // 結束樂團老虎機＋刮刮樂： coin-linked entertainment below the
   // 轉蛋 row. casino holds lifetime stats + live
@@ -2032,10 +2033,10 @@ async function fetchWeather(ctx: Ctx, state: State): Promise<State> {
 export const Actions = {
   getRoom: defineAction({
     description:
-      "讀取喜多郁代房間的目前狀態（精神/心情/肚子數字、樂團/唱功/吉他能力值上限9,999（成長與商店道具增幅隨目前數值比例放大、每日削弱維持1%~5%）、樂團等級E-到SSS+與聲望、粉絲數（升級經驗與聲望門檻已降為先前的三分之一、對戰勝利經驗/聲望獎勵減半、落敗扣除經驗與聲望且金額翻倍，既有等級保留不降，升級只看經驗與聲望、粉絲數不列入門檻；粉絲只靠對戰勝利依對手等級等比例增加、輸了不減少，紫色列以萬為單位顯示）、四人好感度（每天首次進房各隨機衰減1~3級、不低於LV1、已解鎖換裝保留並顯示結算提示）、對話、今日串門團員、臺中天氣快取、互動冷卻與對戰可用次數（每20分鐘累積1次、可累積含離線、冷卻不顯示）、進行中的隨機事件與互動紀錄），並套用隨時間的緩慢狀態變化（精神降到10以下後其持續消耗改由心情與肚子各分攤一半；精神/心情/肚子任兩項低於10或任一項歸零時觸發強制事件「喜多的大爆發：怒吃大喝之夜」，扣100金幣、不足扣至0，數值回復至安全值）；進房間時有機率觸發隨機事件。",
-    request: z.object({}),
+      "讀取喜多郁代房間的目前狀態（精神/心情/肚子數字、樂團/唱功/吉他能力值上限9,999（成長與商店道具增幅隨目前數值比例放大、每日削弱維持1%~5%）、樂團等級E-到SSS+與聲望、粉絲數（升級經驗與聲望門檻已降為先前的三分之一、對戰勝利經驗/聲望獎勵減半、落敗扣除經驗與聲望且金額翻倍，既有等級保留不降，升級只看經驗與聲望、粉絲數不列入門檻；粉絲只靠對戰勝利依對手等級等比例增加、輸了不減少，紫色列以萬為單位顯示）、四人好感度（每天首次進房各隨機衰減1~3級、不低於LV1、已解鎖換裝保留並顯示結算提示）、對話、今日串門團員、臺中天氣快取、互動冷卻與對戰可用次數（每20分鐘累積1次、可累積含離線、冷卻不顯示）、進行中的隨機事件與互動紀錄），並套用隨時間的緩慢狀態變化（精神降到10以下後其持續消耗改由心情與肚子各分攤一半；精神/心情/肚子任兩項低於10或任一項歸零時觸發強制事件「喜多的大爆發：怒吃大喝之夜」，扣100金幣、不足扣至0，數值回復至安全值）；進房間時有機率觸發隨機事件（節日期間優先節日限定），兩次自動觸發至少間隔8分鐘；練團室打歌／日麻館打牌期間 client 傳 suppressAutoEvent=true，該期間不自動觸發隨機／節日事件、事件卡也等離開遊戲才顯示，離開後恢復正常機率。",
+    request: z.object({ suppressAutoEvent: z.boolean().optional() }),
     response: roomResponse,
-    async handler(ctx): Promise<Room> {
+    async handler(ctx, args): Promise<Room> {
       let state = decayed(await ensureState(ctx), new Date());
       state = withTodaysVisitor(state);
       if (!state.voiceKey) {
@@ -2049,13 +2050,15 @@ export const Actions = {
       [state, signinReward, statDecay, affectionDecay] = ensureDaily(state);
       // Fold offline-accrued battle charges into the saved balance.
       state = settleBattleCharges(state);
-      const fest = festivalOn(monthDay());
-      const festKey = fest ? `festival:${fest.id}:${taipeiDay()}` : null;
-      if (fest && festKey && !state.pendingEvent && !parseList(state.recentEvents).includes(festKey) && Math.random() < 0.6) {
-        state = { ...state, pendingEvent: `festival:${fest.id}`, lastEventAt: new Date(),
-          recentEvents: JSON.stringify([...parseList(state.recentEvents), festKey].slice(-60)) };
-      } else {
-        state = maybeStartEvent(state, 0.4);
+      if (!args.suppressAutoEvent) {
+        const fest = festivalOn(monthDay());
+        const festKey = fest ? `festival:${fest.id}:${taipeiDay()}` : null;
+        if (fest && festKey && !state.pendingEvent && !parseList(state.recentEvents).includes(festKey) && Math.random() < 0.6) {
+          state = { ...state, pendingEvent: `festival:${fest.id}`, lastEventAt: new Date(),
+            recentEvents: JSON.stringify([...parseList(state.recentEvents), festKey].slice(-60)) };
+        } else {
+          state = maybeStartEvent(state, 0.4);
+        }
       }
       [state] = checkAchievements(state);
       state = await save(ctx, state);
@@ -2530,20 +2533,21 @@ export const Actions = {
   }),
 
   groupChat: defineAction({
-    description: "結束樂團團員群組聊天：不帶 choice 取得目前話題與團員訊息；帶 choice 回覆選項，影響該團員好感度並賺1金幣。",
+    description: "結束樂團團員群組聊天（共200種話題，依現實世界觀與少女樂團活動設計：Live演出、練團製作、SNS宣傳周邊、學校生活、打工金錢、季節節日、出遊美食、團員夢想、健康美容；話題以跳躍順序輪替，200種全部出現前不重複）：不帶 choice 取得目前話題與團員訊息；帶 choice 回覆選項，隨機增加該選項對應團員好感度1~5點（結果顯示實際數字）並賺1金幣。",
     request: z.object({ choice: z.number().int().min(0).max(5).optional() }),
     response: roomResponse,
     async handler(ctx, args): Promise<Room> {
       let state = decayed(await ensureState(ctx), new Date());
       [state] = ensureDaily(state);
-      const script = GROUP_CHATS[state.groupCount % GROUP_CHATS.length]!;
+      const script = GROUP_CHATS[(state.groupCount * 73) % GROUP_CHATS.length]!;
       let chosen: Room["groupChat"] extends { chosen: infer C } | null ? C : never = null;
       let coinGain = 0; let newAchievements: string[] = [];
       if (args.choice != null) {
         const reply = script.replies[args.choice];
         if (!reply) throw new Error("這個回覆選項不存在喔！");
-        chosen = { label: reply.label, who: reply.who, response: reply.response };
-        state = addAffection(state, reply.who, 3);
+        const gain = 1 + Math.floor(Math.random() * 5);
+        chosen = { label: reply.label, who: reply.who, response: reply.response, affection: gain };
+        state = addAffection(state, reply.who, gain * 2);
         state = { ...state, groupCount: state.groupCount + 1, mood: clamp(state.mood + 4, 0) };
         [state, coinGain] = earnCoins(state, 1);
         state = bumpTask(state, "group");

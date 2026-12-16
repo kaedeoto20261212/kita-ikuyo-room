@@ -707,6 +707,7 @@ export function App() {
   const [rhythmOpen, setRhythmOpen] = useState(false);
   const [storyOpen, setStoryOpen] = useState(false);
   const [mahjongOpen, setMahjongOpen] = useState(false);
+  const gameOpen = rhythmOpen || mahjongOpen;
   const [toast, setToast] = useState("");
   const [groupData, setGroupData] = useState<Room["groupChat"]>(null);
   const [drawOpen, setDrawOpen] = useState(false);
@@ -719,10 +720,10 @@ export function App() {
 
   const room = useQuery({
     queryKey: ["room"],
-    queryFn: () => api.getRoom({}),
+    queryFn: () => api.getRoom({ suppressAutoEvent: gameOpen }),
     // Periodic refresh: stats drift, weather staleness, and a chance for
     // a random event to appear while the room is open.
-    refetchInterval: 90_000,
+    refetchInterval: gameOpen ? false : 90_000,
   });
   const data = room.data;
   const condition = conditionOf(data?.weather?.desc);
@@ -738,7 +739,7 @@ export function App() {
   const shopRefreshTried = useRef<string | null>(null);
   useEffect(() => {
     const next = data?.shop.nextRefreshAt;
-    if (!next || shopRefreshTried.current === next) return;
+    if (gameOpen || !next || shopRefreshTried.current === next) return;
     if (nowMs >= new Date(next).getTime()) {
       shopRefreshTried.current = next;
       void room.refetch();
@@ -758,6 +759,7 @@ export function App() {
   // on a weather read when entering the room.
   useEffect(() => {
     if (
+      !gameOpen &&
       data?.weatherStale &&
       !refresh.isPending &&
       Date.now() - weatherTriedAt.current > 15 * 60 * 1000
@@ -1026,7 +1028,7 @@ export function App() {
   // request so a failure waits for the next hour instead of looping.
   const autoOutfitMinute = Math.floor(nowMs / 60_000);
   useEffect(() => {
-    if (!autoOutfitOn || !data || busy || battleData) return;
+    if (!autoOutfitOn || !data || busy || battleData || gameOpen) return;
     let last = 0;
     try {
       last = Number(localStorage.getItem("kita-auto-outfit-at") ?? 0) || 0;
@@ -1052,7 +1054,7 @@ export function App() {
     stampAutoOutfit();
     feature.mutate(() => api.setOutfit({ outfitId: pick.id }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [autoOutfitOn, autoOutfitMinute, data?.outfit, busy, battleData]);
+  }, [autoOutfitOn, autoOutfitMinute, data?.outfit, busy, battleData, gameOpen]);
 
   const cooldownRemaining = (kind: CooldownKind): number => {
     const until = data?.cooldowns[kind];
@@ -2117,10 +2119,14 @@ export function App() {
                           <p className="max-w-[80%] rounded-2xl rounded-tr-md bg-[#22a06b] px-3 py-2 text-sm font-bold text-white">{getPlayerName()}：{groupData.chosen.label}</p>
                         </div>
                         <div className="flex items-start gap-2">
-                          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#e5484d] text-xs font-black text-white" aria-hidden>{groupData.chosen.who.slice(0, 1)}</span>
-                          <div className="rounded-2xl rounded-tl-md bg-black/[0.05] px-3 py-2 dark:bg-white/[0.08]">
+                          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-black text-white"
+                            style={{ background: groupData.chosen.who === "喜多郁代" ? "#e5484d" : FRIENDS.find((f) => f.name === groupData.chosen.who)?.color ?? "#a07a68" }} aria-hidden>{groupData.chosen.who.slice(0, 1)}</span>
+                          <div className="min-w-0 rounded-2xl rounded-tl-md bg-black/[0.05] px-3 py-2 dark:bg-white/[0.08]">
                             <p className="text-[11px] font-black text-[var(--dim)]">{groupData.chosen.who}</p>
                             <p className="text-sm font-bold leading-snug">{groupData.chosen.response}</p>
+                            <p className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-[#ffe9ee] px-2 py-0.5 text-xs font-black text-[#c2436b] dark:bg-[#55303e] dark:text-[#ffb9cc]">
+                              <Heart size={12} aria-hidden />{groupData.chosen.who}好感度 +{groupData.chosen.affection}
+                            </p>
                           </div>
                         </div>
                         <button type="button" disabled={busy} aria-label="換一個群聊話題"
@@ -2423,7 +2429,7 @@ export function App() {
       )}
 
       {/* Random event card */}
-      {data?.event && eventOpen && !showWelcome && !cardResult && !battleData && !drawOpen && (
+      {data?.event && eventOpen && !gameOpen && !showWelcome && !cardResult && !battleData && !drawOpen && (
         <CardShell
           chip={
             data.event.id.startsWith("forced:")
