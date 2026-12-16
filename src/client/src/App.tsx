@@ -709,6 +709,21 @@ export function App() {
   const [mahjongOpen, setMahjongOpen] = useState(false);
   const gameOpen = rhythmOpen || mahjongOpen;
   const [toast, setToast] = useState("");
+  // Toast auto-dismiss timer, kept in a ref so the ✕ button (and a
+  // newer toast) can cancel it — otherwise a dismissed daily
+  // prompt's leftover timer could clear the next toast early
+  // (2026-12-17 每日提示右上加 X 可自己關掉).
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const showToast = (text: string, ms: number) => {
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    setToast(text);
+    toastTimer.current = setTimeout(() => setToast(""), ms);
+  };
+  const dismissToast = () => {
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    toastTimer.current = null;
+    setToast("");
+  };
   const [groupData, setGroupData] = useState<Room["groupChat"]>(null);
   const [drawOpen, setDrawOpen] = useState(false);
   const [drawResult, setDrawResult] = useState<Room["cardResult"]>(null);
@@ -785,9 +800,7 @@ export function App() {
     }
     if (data?.affectionDecay) parts.push(affectionDecayText(data.affectionDecay));
     if (parts.length) {
-      setToast(parts.join("\n"));
-      const t = setTimeout(() => setToast(""), parts.length > 1 ? 10000 : 6000);
-      return () => clearTimeout(t);
+      showToast(parts.join("\n"), parts.length > 1 ? 10000 : 6000);
     }
   }, [data?.statDecay, data?.affectionDecay, data?.signinReward, data?.signinStreak]);
 
@@ -944,7 +957,7 @@ export function App() {
     if (d) notes.push(`今日能力削弱：樂團 -${d.band}（-${d.bandPct}%）、唱功 -${d.vocal}（-${d.vocalPct}%）、吉他 -${d.guitar}（-${d.guitarPct}%）`);
     if (next.affectionDecay) notes.push(affectionDecayText(next.affectionDecay));
     for (const a of next.newAchievements) notes.push(`成就達成：${a}！`);
-    if (notes.length) { setToast(notes.join("\n")); setTimeout(() => setToast(""), notes.length > 1 ? 8000 : 5000); }
+    if (notes.length) showToast(notes.join("\n"), notes.length > 1 ? 8000 : 5000);
     if (next.dream) setDreamData(next.dream);
   };
   const feature = useMutation({
@@ -997,8 +1010,7 @@ export function App() {
       setGiftSuccess(next.giftResult);
       setGiftCode("");
       if (next.newAchievements.length) {
-        setToast(next.newAchievements.map((a) => `成就達成：${a}！`).join("\n"));
-        setTimeout(() => setToast(""), 5000);
+        showToast(next.newAchievements.map((a) => `成就達成：${a}！`).join("\n"), 5000);
       }
     },
     onError: (error) =>
@@ -2176,10 +2188,23 @@ export function App() {
           first-entry message (signin + ability weakening + affection
           decay) stays inside the frame instead of spilling past the
           curved edges (2026-12-14 user report). Multi-part toasts
-          join with newlines and render one part per line. */}
+          join with newlines and render one part per line. The ✕ at
+          the top-right dismisses it right away instead of waiting
+          out the auto-dismiss timer (2026-12-17); the extra
+          right padding keeps the text clear of it, and only the ✕
+          takes pointer events so the rest of the toast still lets
+          taps through to the room underneath. */}
       {toast && (
-        <div role="status" className="bubble-in pointer-events-none fixed inset-x-0 top-4 z-[60] mx-auto w-fit max-w-[94vw] whitespace-pre-line break-words rounded-[28px] bg-[#5b3a2e] px-6 py-4 text-center text-[15px] font-black leading-relaxed text-[#ffe9c9] shadow-xl sm:max-w-[560px]">
+        <div role="status" className="bubble-in pointer-events-none fixed inset-x-0 top-4 z-[60] mx-auto w-fit max-w-[94vw] whitespace-pre-line break-words rounded-[28px] bg-[#5b3a2e] py-4 pl-6 pr-11 text-center text-[15px] font-black leading-relaxed text-[#ffe9c9] shadow-xl sm:max-w-[560px]">
           {toast}
+          <button
+            type="button"
+            aria-label="關閉提示"
+            onClick={dismissToast}
+            className="pointer-events-auto absolute right-2.5 top-2.5 flex h-8 w-8 items-center justify-center rounded-full bg-white/15 text-[#ffe9c9] transition-transform active:scale-95"
+          >
+            <X size={16} aria-hidden />
+          </button>
         </div>
       )}
 
