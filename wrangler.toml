@@ -9,6 +9,7 @@ command = "npm run build"
 directory = "./dist"
 binding = "STATIC_ASSETS"
 
-[[kv_namespaces]]
-binding = "STATS"
-id = "4155d8b7355f4f5ba7bc63e2904c5e18"
+[[d1_databases]]
+binding = "STATS_DB"
+database_name = "kita-ikuyo-room-stats"
+database_id = "f9300660-198e-4bb8-a6ab-5ba0059f6dca"

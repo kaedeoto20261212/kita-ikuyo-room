@@ -6,11 +6,13 @@
 //   uniques — distinct SHA-256(secret | date | IP | user-agent)
 //             hashes seen that day (≈ visitors; the daily salt in
 //             the hash means the same person hashes differently
-//             every day, and the marker keys expire after 48h)
-// plus running totals. Cumulative uniques are the sum of daily
-// uniques (an approximation: a returning visitor counts once per
-// day they visit). No raw IP, user-agent, or any personal data is
-// stored — only counters and expiring hash markers in KV.
+//             every day, and marker rows are deleted after 2 days)
+// plus running totals in D1 (atomic upserts; KV's eventual
+// consistency made same-day unique detection unreliable).
+// Cumulative uniques are the sum of daily uniques (an
+// approximation: a returning visitor counts once per day they
+// visit). No raw IP, user-agent, or any personal data is stored —
+// only counters and short-lived hash markers.
 //
 // Reading the numbers requires the STATS_SECRET worker secret:
 //   GET /__stats/read?date=YYYY-MM-DD   (Authorization: Bearer …)
@@ -33,28 +35,52 @@ async function sha256Hex(text) {
     .join("");
 }
 
-async function bump(kv, key) {
-  const current = Number((await kv.get(key)) || 0);
-  await kv.put(key, String(current + 1));
-  return current + 1;
+let tablesReady = null;
+function ensureTables(db) {
+  if (!tablesReady) {
+    tablesReady = db.batch([
+      db.prepare(
+        "CREATE TABLE IF NOT EXISTS days (day TEXT PRIMARY KEY, visits INTEGER NOT NULL DEFAULT 0, uniques INTEGER NOT NULL DEFAULT 0)",
+      ),
+      db.prepare(
+        "CREATE TABLE IF NOT EXISTS markers (day TEXT NOT NULL, hash TEXT NOT NULL, PRIMARY KEY (day, hash))",
+      ),
+    ]);
+  }
+  return tablesReady;
 }
 
 async function countVisit(request, env) {
+  const db = env.STATS_DB;
+  await ensureTables(db);
   const date = taipeiDate();
   const ip = request.headers.get("cf-connecting-ip") || "";
   const ua = request.headers.get("user-agent") || "";
-  const hash = await sha256Hex(
-    `${env.STATS_SECRET || ""}|${date}|${ip}|${ua}`,
-  );
-  const marker = `d:${date}:u:${hash.slice(0, 32)}`;
-  const seen = await env.STATS.get(marker);
-  await bump(env.STATS, `d:${date}:visits`);
-  await bump(env.STATS, "total:visits");
-  if (!seen) {
-    await env.STATS.put(marker, "1", { expirationTtl: 48 * 60 * 60 });
-    await bump(env.STATS, `d:${date}:uniques`);
-    await bump(env.STATS, "total:uniquesApprox");
-  }
+  const hash = (
+    await sha256Hex(`${env.STATS_SECRET || ""}|${date}|${ip}|${ua}`)
+  ).slice(0, 32);
+  const inserted = await db
+    .prepare("INSERT OR IGNORE INTO markers (day, hash) VALUES (?1, ?2)")
+    .bind(date, hash)
+    .run();
+  const isUnique = inserted.meta.changes > 0 ? 1 : 0;
+  await db.batch([
+    db
+      .prepare(
+        "INSERT INTO days (day, visits, uniques) VALUES (?1, 1, ?2) " +
+          "ON CONFLICT(day) DO UPDATE SET visits = visits + 1, uniques = uniques + ?2",
+      )
+      .bind(date, isUnique),
+    db
+      .prepare(
+        "INSERT INTO days (day, visits, uniques) VALUES ('__total__', 1, ?1) " +
+          "ON CONFLICT(day) DO UPDATE SET visits = visits + 1, uniques = uniques + ?1",
+      )
+      .bind(isUnique),
+    db
+      .prepare("DELETE FROM markers WHERE day < date(?1, '-2 days')")
+      .bind(date),
+  ]);
   return new Response(null, { status: 204 });
 }
 
@@ -69,15 +95,20 @@ async function readStats(request, env) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
     return new Response("bad date", { status: 400 });
   }
-  const get = async (key) => Number((await env.STATS.get(key)) || 0);
-  const body = {
+  await ensureTables(env.STATS_DB);
+  const rows = await env.STATS_DB.prepare(
+    "SELECT day, visits, uniques FROM days WHERE day IN (?1, '__total__')",
+  )
+    .bind(date)
+    .all();
+  const byDay = Object.fromEntries(rows.results.map((r) => [r.day, r]));
+  return Response.json({
     date,
-    visits: await get(`d:${date}:visits`),
-    uniques: await get(`d:${date}:uniques`),
-    totalVisits: await get("total:visits"),
-    totalUniquesApprox: await get("total:uniquesApprox"),
-  };
-  return Response.json(body);
+    visits: byDay[date]?.visits ?? 0,
+    uniques: byDay[date]?.uniques ?? 0,
+    totalVisits: byDay["__total__"]?.visits ?? 0,
+    totalUniquesApprox: byDay["__total__"]?.uniques ?? 0,
+  });
 }
 
 export default {
