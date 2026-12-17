@@ -1,3 +1,21 @@
+// Message board (留言板， 2026-12-17): players post feedback or
+// game questions under their chosen nickname; only the author can
+// reply or delete, using the BOARD_SECRET worker secret (the
+// player page contains no admin entry or secret; the author's own
+// room calls these endpoints cross-origin in a later batch, hence
+// CORS on /__board/* — admin endpoints still require the secret).
+//
+//   GET    /__board/messages?limit=20&before=<id>  list, newest first
+//   POST   /__board/messages                       {name, body}
+//   POST   /__board/messages/<id>/reply            {body}  (secret)
+//   DELETE /__board/messages/<id>                          (secret)
+//
+// Plain text only, body ≤ 300 chars, links are rejected outright
+// (anti-spam). Rate limit per daily-salted IP+UA hash (same scheme
+// as the visit stats; no raw IP/UA or personal data stored):
+// 3 posts/minute and 20 posts/hour. Author replies hang under
+// their message and are labelled 作者回覆 by the client.
+//
 // Private visit statistics for 喜多郁代的一天 (2026-12-17).
 //
 // The page sends one silent beacon per browser session to
@@ -44,6 +62,18 @@ function ensureTables(db) {
       ),
       db.prepare(
         "CREATE TABLE IF NOT EXISTS markers (day TEXT NOT NULL, hash TEXT NOT NULL, PRIMARY KEY (day, hash))",
+      ),
+      db.prepare(
+        "CREATE TABLE IF NOT EXISTS board_messages (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, body TEXT NOT NULL, created_at INTEGER NOT NULL, hash TEXT NOT NULL)",
+      ),
+      db.prepare(
+        "CREATE INDEX IF NOT EXISTS board_messages_hash_time ON board_messages (hash, created_at)",
+      ),
+      db.prepare(
+        "CREATE TABLE IF NOT EXISTS board_replies (id INTEGER PRIMARY KEY AUTOINCREMENT, message_id INTEGER NOT NULL, body TEXT NOT NULL, created_at INTEGER NOT NULL)",
+      ),
+      db.prepare(
+        "CREATE INDEX IF NOT EXISTS board_replies_message ON board_replies (message_id, id)",
       ),
     ]);
   }
@@ -111,6 +141,228 @@ async function readStats(request, env) {
   });
 }
 
+// ---- 留言板 -------------------------------------------------------
+
+const BOARD_CORS = {
+  "access-control-allow-origin": "*",
+  "access-control-allow-methods": "GET, POST, DELETE, OPTIONS",
+  "access-control-allow-headers": "content-type, authorization",
+  "access-control-max-age": "86400",
+};
+
+function boardJson(data, status = 200) {
+  return Response.json(data, { status, headers: BOARD_CORS });
+}
+
+function boardError(message, status) {
+  return boardJson({ error: message }, status);
+}
+
+const LINK_RE = /(https?:\/\/|www\.)/i;
+
+function cleanBoardText(value, maxLen) {
+  if (typeof value !== "string") return null;
+  const text = value.replace(/\r\n?/g, "\n").trim();
+  if (!text || [...text].length > maxLen) return null;
+  return text;
+}
+
+function cleanBoardName(value) {
+  if (typeof value !== "string") return "主人";
+  const name = value.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 16);
+  return name || "主人";
+}
+
+function boardAuthorized(request, env) {
+  const auth = request.headers.get("authorization") || "";
+  const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
+  return Boolean(env.BOARD_SECRET) && token === env.BOARD_SECRET;
+}
+
+async function boardHash(request, env) {
+  const date = taipeiDate();
+  const ip = request.headers.get("cf-connecting-ip") || "";
+  const ua = request.headers.get("user-agent") || "";
+  return (
+    await sha256Hex(`${env.BOARD_SECRET || ""}|board|${date}|${ip}|${ua}`)
+  ).slice(0, 32);
+}
+
+async function listBoardMessages(request, env) {
+  const url = new URL(request.url);
+  const limitRaw = Number.parseInt(url.searchParams.get("limit") || "20", 10);
+  const limit = Number.isFinite(limitRaw)
+    ? Math.min(50, Math.max(1, limitRaw))
+    : 20;
+  const beforeRaw = Number.parseInt(url.searchParams.get("before") || "", 10);
+  const before = Number.isFinite(beforeRaw) && beforeRaw > 0 ? beforeRaw : null;
+  await ensureTables(env.STATS_DB);
+  const rows = (
+    before
+      ? await env.STATS_DB.prepare(
+          "SELECT id, name, body, created_at FROM board_messages WHERE id < ?1 ORDER BY id DESC LIMIT ?2",
+        )
+          .bind(before, limit + 1)
+          .all()
+      : await env.STATS_DB.prepare(
+          "SELECT id, name, body, created_at FROM board_messages ORDER BY id DESC LIMIT ?1",
+        )
+          .bind(limit + 1)
+          .all()
+  ).results;
+  const hasMore = rows.length > limit;
+  const page = hasMore ? rows.slice(0, limit) : rows;
+  let repliesByMessage = {};
+  if (page.length > 0) {
+    const ids = page.map((r) => r.id);
+    const placeholders = ids.map((_, i) => `?${i + 1}`).join(", ");
+    const replyRows = (
+      await env.STATS_DB.prepare(
+        `SELECT id, message_id, body, created_at FROM board_replies WHERE message_id IN (${placeholders}) ORDER BY id ASC`,
+      )
+        .bind(...ids)
+        .all()
+    ).results;
+    for (const r of replyRows) {
+      (repliesByMessage[r.message_id] ??= []).push({
+        id: r.id,
+        body: r.body,
+        createdAt: r.created_at,
+      });
+    }
+  }
+  return boardJson({
+    messages: page.map((r) => ({
+      id: r.id,
+      name: r.name,
+      body: r.body,
+      createdAt: r.created_at,
+      replies: repliesByMessage[r.id] ?? [],
+    })),
+    hasMore,
+  });
+}
+
+async function postBoardMessage(request, env) {
+  let payload;
+  try {
+    payload = await request.json();
+  } catch {
+    return boardError("留言格式不正確", 400);
+  }
+  const body = cleanBoardText(payload?.body, 300);
+  if (!body) return boardError("留言不能空白，最多 300 字喔", 400);
+  if (LINK_RE.test(body)) {
+    return boardError("留言不能放連結喔，拿掉連結再送一次", 400);
+  }
+  const name = cleanBoardName(payload?.name);
+  await ensureTables(env.STATS_DB);
+  const hash = await boardHash(request, env);
+  const now = Date.now();
+  const counts = await env.STATS_DB.prepare(
+    "SELECT SUM(created_at > ?2) AS last_minute, COUNT(*) AS last_hour " +
+      "FROM board_messages WHERE hash = ?1 AND created_at > ?3",
+  )
+    .bind(hash, now - 60_000, now - 3_600_000)
+    .first();
+  if ((counts?.last_minute ?? 0) >= 3) {
+    return boardError("留言太快啦，休息一下再留喔", 429);
+  }
+  if ((counts?.last_hour ?? 0) >= 20) {
+    return boardError("這一小時留言夠多啦，晚點再來喔", 429);
+  }
+  const inserted = await env.STATS_DB.prepare(
+    "INSERT INTO board_messages (name, body, created_at, hash) VALUES (?1, ?2, ?3, ?4)",
+  )
+    .bind(name, body, now, hash)
+    .run();
+  return boardJson(
+    {
+      message: {
+        id: inserted.meta.last_row_id,
+        name,
+        body,
+        createdAt: now,
+        replies: [],
+      },
+    },
+    201,
+  );
+}
+
+async function replyBoardMessage(request, env, messageId) {
+  if (!boardAuthorized(request, env)) {
+    return boardError("unauthorized", 401);
+  }
+  let payload;
+  try {
+    payload = await request.json();
+  } catch {
+    return boardError("回覆格式不正確", 400);
+  }
+  const body = cleanBoardText(payload?.body, 1000);
+  if (!body) return boardError("回覆不能空白，最多 1000 字", 400);
+  await ensureTables(env.STATS_DB);
+  const exists = await env.STATS_DB.prepare(
+    "SELECT id FROM board_messages WHERE id = ?1",
+  )
+    .bind(messageId)
+    .first();
+  if (!exists) return boardError("找不到這則留言", 404);
+  const now = Date.now();
+  const inserted = await env.STATS_DB.prepare(
+    "INSERT INTO board_replies (message_id, body, created_at) VALUES (?1, ?2, ?3)",
+  )
+    .bind(messageId, body, now)
+    .run();
+  return boardJson(
+    { reply: { id: inserted.meta.last_row_id, body, createdAt: now } },
+    201,
+  );
+}
+
+async function deleteBoardMessage(request, env, messageId) {
+  if (!boardAuthorized(request, env)) {
+    return boardError("unauthorized", 401);
+  }
+  await ensureTables(env.STATS_DB);
+  const deleted = await env.STATS_DB.batch([
+    env.STATS_DB.prepare("DELETE FROM board_replies WHERE message_id = ?1").bind(
+      messageId,
+    ),
+    env.STATS_DB.prepare("DELETE FROM board_messages WHERE id = ?1").bind(
+      messageId,
+    ),
+  ]);
+  if ((deleted[1].meta.changes ?? 0) === 0) {
+    return boardError("找不到這則留言", 404);
+  }
+  return boardJson({ ok: true });
+}
+
+async function handleBoard(request, env, pathname) {
+  if (request.method === "OPTIONS") {
+    return new Response(null, { status: 204, headers: BOARD_CORS });
+  }
+  try {
+    if (pathname === "/__board/messages") {
+      if (request.method === "GET") return listBoardMessages(request, env);
+      if (request.method === "POST") return postBoardMessage(request, env);
+    }
+    const replyMatch = pathname.match(/^\/__board\/messages\/(\d+)\/reply$/);
+    if (replyMatch && request.method === "POST") {
+      return replyBoardMessage(request, env, Number(replyMatch[1]));
+    }
+    const deleteMatch = pathname.match(/^\/__board\/messages\/(\d+)$/);
+    if (deleteMatch && request.method === "DELETE") {
+      return deleteBoardMessage(request, env, Number(deleteMatch[1]));
+    }
+    return boardError("not found", 404);
+  } catch {
+    return boardError("留言板忙碌中，稍後再試", 500);
+  }
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -123,6 +375,9 @@ export default {
     }
     if (url.pathname === "/__stats/read" && request.method === "GET") {
       return readStats(request, env);
+    }
+    if (url.pathname.startsWith("/__board/")) {
+      return handleBoard(request, env, url.pathname);
     }
     return env.STATIC_ASSETS.fetch(request);
   },
