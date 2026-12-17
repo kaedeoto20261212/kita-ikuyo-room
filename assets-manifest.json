@@ -91,8 +91,13 @@
  },
  {
   "name": "ano_band-0fay4xdv.chart",
-  "bytes": 7336,
-  "sha256": "1323793c28b42d23ce4b24a406e35b64eda65baf3e35bbc98143183d75dae7f2"
+  "bytes": 7311,
+  "sha256": "d02ddde7a311a3304fe44038eb2eb3de0741b9b09bf82f615c839ec6f8643f07"
+ },
+ {
+  "name": "ano_band_normal-cxrz8tyb.chart",
+  "bytes": 2958,
+  "sha256": "84d731ec5fc8cc9b60ffa8fc7aaa30866481faa1294765b44cc736a97393e73d"
  },
  {
   "name": "anon_lr_1-9pwhhtbc.webp",
@@ -721,13 +726,23 @@
  },
  {
   "name": "chiisana_umi-80kv6zqh.chart",
-  "bytes": 7713,
-  "sha256": "32bbd0e45786d649d7c9648c7d2372c93e8f2bf560d5f89a542c8d26c9d3c33e"
+  "bytes": 7677,
+  "sha256": "dd04bebf97714a96ee91767d4137ce52cda28cdc2ec76a89b9eed2ff42a521e9"
+ },
+ {
+  "name": "chiisana_umi_normal-pesmnj54.chart",
+  "bytes": 3099,
+  "sha256": "8eda34b0d8b1f2b44cd8d85f4812450da75fa1005a61714163c55c21fad877bb"
  },
  {
   "name": "clamor-4bfq2tjt.chart",
-  "bytes": 9203,
-  "sha256": "628ad86827e3e0d05017fa2c373031fd0416ed69ddc70c6a9bcaf7b4cc3f8487"
+  "bytes": 9160,
+  "sha256": "768b04d837dc9b22e8949bd3ec58d65360e6bcdfc32c123522343b06cecce4ca"
+ },
+ {
+  "name": "clamor_normal-1wb24dpf.chart",
+  "bytes": 3697,
+  "sha256": "14b8251a96549449233066ba42fa720eb1f3c244c3df62c35bc5c00412943ce0"
  },
  {
   "name": "club_brooklyn-qtjractf.webp",
@@ -1081,8 +1096,13 @@
  },
  {
   "name": "distortion-2kaezk5n.chart",
-  "bytes": 7262,
-  "sha256": "48e32f93474eaf16130adea8edc8cae636c51493603ae61e026613d2d939a279"
+  "bytes": 7216,
+  "sha256": "6929a57ca676177b410e9fbcb5e7b1e8d1a0cc133f0f52d146618059ecf3bd5c"
+ },
+ {
+  "name": "distortion_normal-x4rn384y.chart",
+  "bytes": 2920,
+  "sha256": "ee7701a68d011a8ec37b28af58f495984b23d739c1628fe42639dc504fe163a0"
  },
  {
   "name": "ev_concert-ed67z5xz.mp3",
@@ -1166,8 +1186,13 @@
  },
  {
   "name": "faint-4ksk042k.chart",
-  "bytes": 5855,
-  "sha256": "8fca15c05d7caa8cda5e1378b3a6066f697d3e5ad7f044f35a6b5eaf337899a6"
+  "bytes": 5828,
+  "sha256": "9fc3566835e03cda7bddf44822d95860854f03a6b65e07e4e8505d3d81043ef5"
+ },
+ {
+  "name": "faint_normal-jzjhwdxa.chart",
+  "bytes": 2364,
+  "sha256": "65989b74147b7d246ae94fa26ce0cf569a617b6b124afe62cd431133dd8bfb75"
  },
  {
   "name": "fest_br_carnival-777gqec4.webp",
@@ -1401,8 +1426,13 @@
  },
  {
   "name": "guitar_to_kodoku-47bj2vsx.chart",
-  "bytes": 8275,
-  "sha256": "fec1c7c19fff92f06d83698adc880aabd34599c217d772b7559da5e3da3f85bc"
+  "bytes": 8247,
+  "sha256": "da2bf1b446c5f211534cdfb86ff7a340dc66779ac690336f9d8c1915fd9e8143"
+ },
+ {
+  "name": "guitar_to_kodoku_normal-4y1pm2ee.chart",
+  "bytes": 3333,
+  "sha256": "0e1224101aa314e9501dcac0c9a7b4b9b4180e423da40b5a03ed9710afff17e6"
  },
  {
   "name": "himitsu_kichi-cqzxktvy.chart",
@@ -1410,14 +1440,29 @@
   "sha256": "c00eb9d17ecfc9f1d864a6754072999fa4e1ef32facebb636014a33343e4dd7f"
  },
  {
+  "name": "himitsu_kichi_normal-fd8ck479.chart",
+  "bytes": 3378,
+  "sha256": "1b863d5301ca0493f59ff6daca035141321e69b48ed1b5d80d26ea21554d0220"
+ },
+ {
   "name": "hitoribocchi_tokyo-twwm7kgx.chart",
-  "bytes": 7989,
-  "sha256": "ca7bbe10431800096d58f81e3cb7babdc5c8ac326dd0d51d07a0ed055e5ba2bf"
+  "bytes": 7958,
+  "sha256": "03e84853d41cfe9e4ae9ca36a155b5719ded4b0c1cb32341ad933debbde46a37"
+ },
+ {
+  "name": "hitoribocchi_tokyo_normal-p5t19bek.chart",
+  "bytes": 3217,
+  "sha256": "3604105ab9fe2ed8e9cc4b48d7cab69b6bb04aad1613547544451af01b2dd5d4"
  },
  {
   "name": "inmu_king-bxby9hq3.chart",
-  "bytes": 8848,
-  "sha256": "a68e78ae3c6deafddceb874a4349c5d1787d91308495201a2c0f77d25623d4a0"
+  "bytes": 8836,
+  "sha256": "178f863d1ac6bb8ddbf63d930d95d6dc4ffeff1fd933990e1f1fb472fc6f542b"
+ },
+ {
+  "name": "inmu_king_normal-1herwefb.chart",
+  "bytes": 3567,
+  "sha256": "121b3c2730804224103e53d2e577e67e44d47ea10512d33ad65d312167eaa140"
  },
  {
   "name": "joint_aurora-24xvzpks.webp",
@@ -2166,13 +2211,23 @@
  },
  {
   "name": "jump_around-hs778295.chart",
-  "bytes": 7564,
-  "sha256": "5d87a0481046365f020e28f5c710e97115060e923cc86993d548535d7df88af1"
+  "bytes": 7537,
+  "sha256": "b3ae53fd635f461158e30d0d1df060cd97d9329d82a429282fc7c0fcf1ff0126"
+ },
+ {
+  "name": "jump_around_normal-dbpwqg6r.chart",
+  "bytes": 3166,
+  "sha256": "f210618a7d8d0cd08ce13400f3fcc6d6d3b14f582a4269c7427b32bacd81a800"
  },
  {
   "name": "just_awake-3sxtxr13.chart",
-  "bytes": 7956,
-  "sha256": "403e30213f8e7616d5e6388e172b763c0f53016109cc0fd65af777b82092b657"
+  "bytes": 7909,
+  "sha256": "055d45fe5d91b0d354988fd0271073aecc9358befb411c96761e58bd2b9cf8a8"
+ },
+ {
+  "name": "just_awake_normal-cmf2kshn.chart",
+  "bytes": 3222,
+  "sha256": "4c171d1a17107fc01cabedf6447c5b3de4c713a175800a9c8ede0dc78f8afda4"
  },
  {
   "name": "kikuri_lr_1-zrm8npgm.webp",
@@ -2331,13 +2386,23 @@
  },
  {
   "name": "korogaru_iwa-x884pfkv.chart",
-  "bytes": 9801,
-  "sha256": "b41ec176cda91470d6477f8fc08ad3068950b9a5e78042a9850fdbb40ca9eafa"
+  "bytes": 9788,
+  "sha256": "0f790ac950f3fd338cdc56cfb22837d313852c8372ab593fd499bffe242631af"
+ },
+ {
+  "name": "korogaru_iwa_normal-f31vfqxp.chart",
+  "bytes": 3950,
+  "sha256": "b12b9656b3a01df8280c7007205c0f43d45f040a7556424f19c6e47de3e6e05a"
  },
  {
   "name": "let_me_hear-gmb5y2dg.chart",
-  "bytes": 8397,
-  "sha256": "406e1b93bbe58189c62f92e3bcf7863ad5d847582b5c7fec7c32c86289570c5b"
+  "bytes": 8337,
+  "sha256": "ce9780a1e6e6028b21df65fac69e7759d4ea1a1ebb015e6696e9fdfe8f807ed2"
+ },
+ {
+  "name": "let_me_hear_normal-jsx9mnm4.chart",
+  "bytes": 3522,
+  "sha256": "6d488a6482896bd0437cfc8f9440cd976f4342edb6da181508aecbc7f2b0318f"
  },
  {
   "name": "live3_01-5qfghmvc.webp",
@@ -2436,8 +2501,13 @@
  },
  {
   "name": "love_song-tt2txcrs.chart",
-  "bytes": 6784,
-  "sha256": "e9b552fa35ff6a50d83ef41c72e896f7591c9696def7ee22408a07684e6ee6bc"
+  "bytes": 6778,
+  "sha256": "40a1fa8526449f8ec54c073ab849771bef84937cca58e74395044e3a538ef81c"
+ },
+ {
+  "name": "love_song_normal-xxyanmm0.chart",
+  "bytes": 2748,
+  "sha256": "1218ef670f15e49e2b92d3b652a297473f531d4443db77e95be62148d5975a95"
  },
  {
   "name": "mall_fifthave-7yqppj43.webp",
@@ -2711,13 +2781,23 @@
  },
  {
   "name": "nani_ga_warui-4xs7zdqq.chart",
-  "bytes": 8000,
-  "sha256": "f514ffd1d40d67e29ef235eb7664e9ad199aba9b3ffdb5910b7dfb295f3c8c9a"
+  "bytes": 7961,
+  "sha256": "f08f01661a8d59d9ddc0a8d6f1a1199292c0e9e54aa750dc04c12b18ab2a8a74"
+ },
+ {
+  "name": "nani_ga_warui_normal-kck93p5s.chart",
+  "bytes": 3220,
+  "sha256": "8d9a78d3cc9b1a716b1926dd89e50bb502941bc4e287db9e7b64aaa2e9a1ba09"
  },
  {
   "name": "new_divide-v26ykb75.chart",
-  "bytes": 9557,
-  "sha256": "27e9d88a2da6d1f8cb21be5ee2807821d6eaacff4b0c14d10ca3cd9ec1ca9722"
+  "bytes": 9544,
+  "sha256": "18dc20bcb74ea853feaeaf15a9f35fc425eea843de38bf1fa35121d10f35a3fa"
+ },
+ {
+  "name": "new_divide_normal-mtkw4gqr.chart",
+  "bytes": 3852,
+  "sha256": "6557ebbbc6542cab16093ed38f2fffe19fb76921f6b38fc91e0d193d5f0534b3"
  },
  {
   "name": "nijika_lr_1-t0m70xr0.webp",
@@ -2871,8 +2951,13 @@
  },
  {
   "name": "numb-ts5n52xf.chart",
-  "bytes": 6448,
-  "sha256": "8d9198760d7d73739df75fc6716568eee084ff86034508a0706aa5f40d014a37"
+  "bytes": 6434,
+  "sha256": "17904ca6109d02a4e87ac368aa0082d3f52c6c2049588e05dfc37206ea1b567c"
+ },
+ {
+  "name": "numb_normal-rtedfr70.chart",
+  "bytes": 2611,
+  "sha256": "61755dc2dff4ef173a990d40d432a870ade32ab60f2d59daeaf9b874cd6c5cd3"
  },
  {
   "name": "nyamu_lr_1-rxm70wd7.webp",
@@ -3946,8 +4031,13 @@
  },
  {
   "name": "reminiscence-ye5xe5v4.chart",
-  "bytes": 9951,
-  "sha256": "d17159e36b9b4a417f9e1a8c66df0516b7fc2590a5d40b8b2469632bfe9fd1d2"
+  "bytes": 9918,
+  "sha256": "2c2d140353f36ea1a2aada1f9fb072ecf12066a0541d3a5719b663ac3de8b703"
+ },
+ {
+  "name": "reminiscence_normal-mpfe2rvr.chart",
+  "bytes": 4000,
+  "sha256": "397445f4e3e83bac248515495344ff3f7057fc6adb3bf1fbe936e8d33f5774b1"
  },
  {
   "name": "reply_generic_1-a5aaps63.mp3",
@@ -4811,13 +4901,23 @@
  },
  {
   "name": "seisyun_complex-cw3zngvh.chart",
-  "bytes": 7412,
-  "sha256": "c6844394ea8a25650e2db5f5b2174c760433837ee8bed811cce23f5f936e8773"
+  "bytes": 7385,
+  "sha256": "c3f1b9a7795c1c62cab32ef46212ee58b3593197b20d52a204e0c07b8d840ddc"
+ },
+ {
+  "name": "seisyun_complex_normal-fezrf041.chart",
+  "bytes": 2993,
+  "sha256": "567b49cbf86752fec901731c9659455e058f1ff62059e36b4512ce5c11d9cdd4"
  },
  {
   "name": "seiza_ni_naretara-0w8r3ns6.chart",
-  "bytes": 9112,
-  "sha256": "d3718778ef5af64f8379b08a56d013ab4e472ca10acc683257081303073a86dd"
+  "bytes": 9093,
+  "sha256": "63ef410e3847c6c3fdf376deec4531595b7af74a75bcd8d08b7922da2c9ca589"
+ },
+ {
+  "name": "seiza_ni_naretara_normal-0xm2ttjt.chart",
+  "bytes": 3671,
+  "sha256": "a96638f72dddc627a67ef7f226fc6025b588345d0cdc02ae3d56379967903aed"
  },
  {
   "name": "shop_generic-m3z2cg41.mp3",
@@ -5131,8 +5231,13 @@
  },
  {
   "name": "stray_in_chaos-xxs5964x.chart",
-  "bytes": 8545,
-  "sha256": "d57d0e42745ba86231df7051c35d0de138e3e9c51a2af58da9cc61cedd83f898"
+  "bytes": 8518,
+  "sha256": "8862b0ae95ec6f3d19b9df3efd61bcacff66ed24865f2a0bc5f4527c7da660db"
+ },
+ {
+  "name": "stray_in_chaos_normal-e8as4nvw.chart",
+  "bytes": 3646,
+  "sha256": "2bccf0dbd988b8b86af25a7758c329ead4ff3278244c89fd19c115d4481c8f73"
  },
  {
   "name": "subaru_lr_1-dfaf6zgq.webp",
@@ -6706,8 +6811,13 @@
  },
  {
   "name": "wasurete_yaranai-f1w1pf6e.chart",
-  "bytes": 8033,
-  "sha256": "125126b6abbe3ad63ec51b7eb16a54518db4eaf96f31cefeb2f2ff9a7cd24237"
+  "bytes": 7981,
+  "sha256": "0107cdbf2188ed54d82bc00a35d86888be6cb907e7dd0b24be26eb3a7f9fd6e4"
+ },
+ {
+  "name": "wasurete_yaranai_normal-5sas5536.chart",
+  "bytes": 3228,
+  "sha256": "97936f6e29ccde75438a0676a06b18f5777cbfb3bf80f08e4dfc9ccc30d7c6c4"
  },
  {
   "name": "world_amsterdam-397et85h.webp",

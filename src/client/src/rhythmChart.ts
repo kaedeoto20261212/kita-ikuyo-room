@@ -1,13 +1,26 @@
-// 練團室譜面 (expert, single difficulty per song).
+// 練團室譜面 (two difficulties per song since 2026-12-18).
 //
-// Standing charting rule (玩家， 2026-12-17): every song —
-// including every FUTURE song added to the 練團室 — is charted
-// at the baseline of 250 notes per minute of song length ±10%
-// (1 min -> ~250, 2 min -> ~500, 3 min -> ~750), taps only:
-// 單點 / 連點 / 雙押， NO hold notes （長按） and no 滑鍵， for
-// future songs too. Notes sit on the recording's beat grid;
-// slow songs chart on the 16th grid, fast songs mostly on the
-// 8th grid with 16th fills where the density needs them.
+// Standing charting rule (玩家， 2026-12-18): every song —
+// including every FUTURE song added to the 練團室 — gets TWO
+// charts in one go: 普通 (normal) at 100 notes per minute of
+// song length ±10% and 困難 (hard) at 250 notes per minute
+// ±10% (1 min -> ~100 / ~250, 3 min -> ~300 / ~750), taps
+// only: 單點 / 連點 / 雙押， NO hold notes （長按） and no 滑鍵，
+// on either difficulty. The first 2 seconds of the music
+// carry NO notes on either difficulty （玩家 2026-12-18:
+// 「進去2秒後才開始隨著節奏有打點」— prep time before the
+// first hit): the first note of every chart sits at t >= 2.0s,
+// and the small count loss is NOT made up by packing later
+// sections denser (density stays within the ±10% baselines). Notes sit on the recording's beat
+// grid; 困難 slow songs chart on the 16th grid, fast songs
+// mostly on the 8th grid with 16th fills where the density
+// needs them. 普通 keeps the strongest-beat notes of the same
+// grid (downbeats > beats > 8ths, 16th offbeats almost never,
+// doubles ~3% on strong beats) at beginner density. The
+// 250/minute standard set 2026-12-17 is now 困難 unchanged;
+// the 22 普通 charts were added 2026-12-18 by thinning each
+// 困難 chart in equal-count chunks (density contour kept:
+// quiet sections stay sparse, choruses stay denser).
 //
 // History: 青春情結 was first charted 2026-12-15 from the audio
 // 玩家 supplied (190 BPM, offset 0.118s); 滑鍵 and then 長按 were
@@ -49,10 +62,15 @@
 // fetches + builds ONLY the song being played, keeping just that
 // one chart in memory. The extraction was verified byte-exact:
 // rebuilding every chart from its .chart file reproduces the old
-// in-code RHYTHM_CHARTS exactly. Adding a future song: chart it to
-// the standard above, write assets/charts/<songId>.chart in the
-// same shape, register its URL in CHART_URLS below, and add the
-// catalog entry (with matching noteCount) in server/src/rhythm.ts.
+// in-code RHYTHM_CHARTS exactly. 普通 charts live beside them as
+// assets/charts/<songId>_normal.chart and load the same lazy way
+// (only the played song+difficulty is ever fetched or built, so
+// the extra 22 files cost nothing on room entry or list open).
+// Adding a future song: chart BOTH difficulties to the standard
+// above, write assets/charts/<songId>.chart （困難） and
+// <songId>_normal.chart （普通） in the same shape, register both
+// URLs in CHART_URLS below, and add the catalog entry (with
+// matching noteCount + normalNoteCount) in server/src/rhythm.ts.
 //
 // Encoding inside each .chart file: notes are [slot16, lane].
 //   slot16: 16th-note index from the offset (t = offset + slot16 * 60/BPM/4)
@@ -66,6 +84,11 @@ export type ChartNote = {
   t: number;
   lane: number;
 };
+
+/** 練團室 difficulty （玩家 2026-12-18): 普通 100 notes/minute,
+ * 困難 250 notes/minute (the original charts). Future songs are
+ * charted at both baselines — see the file header. */
+export type RhythmDifficulty = "normal" | "hard";
 
 /** [slot16, lane] tap. */
 type RawNote = [number, number];
@@ -155,86 +178,152 @@ function buildChart(file: ChartFile): RhythmChart {
 }
 
 import seisyunChart from "./assets/charts/seisyun_complex.chart";
+import seisyunChartNormal from "./assets/charts/seisyun_complex_normal.chart";
 import chiisanaUmiChart from "./assets/charts/chiisana_umi.chart";
+import chiisanaUmiChartNormal from "./assets/charts/chiisana_umi_normal.chart";
 import guitarToKodokuChart from "./assets/charts/guitar_to_kodoku.chart";
+import guitarToKodokuChartNormal from "./assets/charts/guitar_to_kodoku_normal.chart";
 import naniGaWaruiChart from "./assets/charts/nani_ga_warui.chart";
+import naniGaWaruiChartNormal from "./assets/charts/nani_ga_warui_normal.chart";
 import anoBandChart from "./assets/charts/ano_band.chart";
+import anoBandChartNormal from "./assets/charts/ano_band_normal.chart";
 import hitoribocchiTokyoChart from "./assets/charts/hitoribocchi_tokyo.chart";
+import hitoribocchiTokyoChartNormal from "./assets/charts/hitoribocchi_tokyo_normal.chart";
 import seizaNiNaretaraChart from "./assets/charts/seiza_ni_naretara.chart";
+import seizaNiNaretaraChartNormal from "./assets/charts/seiza_ni_naretara_normal.chart";
 import distortionChart from "./assets/charts/distortion.chart";
+import distortionChartNormal from "./assets/charts/distortion_normal.chart";
 import himitsuKichiChart from "./assets/charts/himitsu_kichi.chart";
+import himitsuKichiChartNormal from "./assets/charts/himitsu_kichi_normal.chart";
 import clamorChart from "./assets/charts/clamor.chart";
+import clamorChartNormal from "./assets/charts/clamor_normal.chart";
 import reminiscenceChart from "./assets/charts/reminiscence.chart";
+import reminiscenceChartNormal from "./assets/charts/reminiscence_normal.chart";
 import loveSongChart from "./assets/charts/love_song.chart";
+import loveSongChartNormal from "./assets/charts/love_song_normal.chart";
 import wasureteYaranaiChart from "./assets/charts/wasurete_yaranai.chart";
+import wasureteYaranaiChartNormal from "./assets/charts/wasurete_yaranai_normal.chart";
 import korogaruIwaChart from "./assets/charts/korogaru_iwa.chart";
+import korogaruIwaChartNormal from "./assets/charts/korogaru_iwa_normal.chart";
 import inmuKingChart from "./assets/charts/inmu_king.chart";
+import inmuKingChartNormal from "./assets/charts/inmu_king_normal.chart";
 import strayInChaosChart from "./assets/charts/stray_in_chaos.chart";
+import strayInChaosChartNormal from "./assets/charts/stray_in_chaos_normal.chart";
 import jumpAroundChart from "./assets/charts/jump_around.chart";
+import jumpAroundChartNormal from "./assets/charts/jump_around_normal.chart";
 import justAwakeChart from "./assets/charts/just_awake.chart";
+import justAwakeChartNormal from "./assets/charts/just_awake_normal.chart";
 import letMeHearChart from "./assets/charts/let_me_hear.chart";
+import letMeHearChartNormal from "./assets/charts/let_me_hear_normal.chart";
 import faintChart from "./assets/charts/faint.chart";
+import faintChartNormal from "./assets/charts/faint_normal.chart";
 import numbChart from "./assets/charts/numb.chart";
+import numbChartNormal from "./assets/charts/numb_normal.chart";
 import newDivideChart from "./assets/charts/new_divide.chart";
+import newDivideChartNormal from "./assets/charts/new_divide_normal.chart";
 
-/** Chart data file per song id (server/src/rhythm.ts catalog order). */
-const CHART_URLS: Record<string, string> = {
-  seisyun_complex: seisyunChart,
-  chiisana_umi: chiisanaUmiChart,
-  guitar_to_kodoku: guitarToKodokuChart,
-  nani_ga_warui: naniGaWaruiChart,
-  ano_band: anoBandChart,
-  hitoribocchi_tokyo: hitoribocchiTokyoChart,
-  seiza_ni_naretara: seizaNiNaretaraChart,
-  distortion: distortionChart,
-  himitsu_kichi: himitsuKichiChart,
-  clamor: clamorChart,
-  reminiscence: reminiscenceChart,
-  love_song: loveSongChart,
-  wasurete_yaranai: wasureteYaranaiChart,
-  korogaru_iwa: korogaruIwaChart,
-  inmu_king: inmuKingChart,
-  stray_in_chaos: strayInChaosChart,
-  jump_around: jumpAroundChart,
-  just_awake: justAwakeChart,
-  let_me_hear: letMeHearChart,
-  faint: faintChart,
-  numb: numbChart,
-  new_divide: newDivideChart,
+/** Chart data file per song id + difficulty (server/src/rhythm.ts
+ * catalog order). 困難 = <songId>.chart, 普通 = <songId>_normal.chart. */
+const CHART_URLS: Record<RhythmDifficulty, Record<string, string>> = {
+  hard: {
+    seisyun_complex: seisyunChart,
+    chiisana_umi: chiisanaUmiChart,
+    guitar_to_kodoku: guitarToKodokuChart,
+    nani_ga_warui: naniGaWaruiChart,
+    ano_band: anoBandChart,
+    hitoribocchi_tokyo: hitoribocchiTokyoChart,
+    seiza_ni_naretara: seizaNiNaretaraChart,
+    distortion: distortionChart,
+    himitsu_kichi: himitsuKichiChart,
+    clamor: clamorChart,
+    reminiscence: reminiscenceChart,
+    love_song: loveSongChart,
+    wasurete_yaranai: wasureteYaranaiChart,
+    korogaru_iwa: korogaruIwaChart,
+    inmu_king: inmuKingChart,
+    stray_in_chaos: strayInChaosChart,
+    jump_around: jumpAroundChart,
+    just_awake: justAwakeChart,
+    let_me_hear: letMeHearChart,
+    faint: faintChart,
+    numb: numbChart,
+    new_divide: newDivideChart,
+  },
+  normal: {
+    seisyun_complex: seisyunChartNormal,
+    chiisana_umi: chiisanaUmiChartNormal,
+    guitar_to_kodoku: guitarToKodokuChartNormal,
+    nani_ga_warui: naniGaWaruiChartNormal,
+    ano_band: anoBandChartNormal,
+    hitoribocchi_tokyo: hitoribocchiTokyoChartNormal,
+    seiza_ni_naretara: seizaNiNaretaraChartNormal,
+    distortion: distortionChartNormal,
+    himitsu_kichi: himitsuKichiChartNormal,
+    clamor: clamorChartNormal,
+    reminiscence: reminiscenceChartNormal,
+    love_song: loveSongChartNormal,
+    wasurete_yaranai: wasureteYaranaiChartNormal,
+    korogaru_iwa: korogaruIwaChartNormal,
+    inmu_king: inmuKingChartNormal,
+    stray_in_chaos: strayInChaosChartNormal,
+    jump_around: jumpAroundChartNormal,
+    just_awake: justAwakeChartNormal,
+    let_me_hear: letMeHearChartNormal,
+    faint: faintChartNormal,
+    numb: numbChartNormal,
+    new_divide: newDivideChartNormal,
+  },
 };
 
-// Only the current song's chart stays built (same rule as the
-// prepared song): loading another song's chart drops this one.
-let cachedChart: { songId: string; chart: RhythmChart } | null = null;
+// Only the current song+difficulty chart stays built (same rule
+// as the prepared song): loading another chart drops this one.
+let cachedChart: {
+  songId: string;
+  difficulty: RhythmDifficulty;
+  chart: RhythmChart;
+} | null = null;
 const chartLoads = new Map<string, Promise<RhythmChart>>();
 
 /**
- * Fetch + build one song's chart (deduped; only the latest song's
- * chart is kept). Runs in parallel with the song download when 演奏
- * is tapped; the file is ~8KB so it is never the long pole.
+ * Fetch + build one song+difficulty chart (deduped; only the
+ * latest chart is kept). Runs in parallel with the song download
+ * when 演奏 is tapped; the file is a few KB so it is never the
+ * long pole. The other difficulty's file is not fetched until it
+ * is actually played.
  */
-export function loadRhythmChart(songId: string): Promise<RhythmChart> {
-  if (cachedChart?.songId === songId) return Promise.resolve(cachedChart.chart);
-  const url = CHART_URLS[songId];
+export function loadRhythmChart(
+  songId: string,
+  difficulty: RhythmDifficulty,
+): Promise<RhythmChart> {
+  if (cachedChart?.songId === songId && cachedChart.difficulty === difficulty)
+    return Promise.resolve(cachedChart.chart);
+  const url = CHART_URLS[difficulty][songId];
   if (!url) return Promise.reject(new Error("chart unavailable"));
-  let load = chartLoads.get(songId);
+  const key = `${songId}:${difficulty}`;
+  let load = chartLoads.get(key);
   if (!load) {
     load = (async () => {
       const response = await fetch(url, { cache: "force-cache" });
       if (!response.ok) throw new Error(`chart fetch ${response.status}`);
       const file = (await response.json()) as ChartFile;
       const chart = buildChart(file);
-      cachedChart = { songId, chart };
+      cachedChart = { songId, difficulty, chart };
       return chart;
     })().finally(() => {
-      if (chartLoads.get(songId) === load) chartLoads.delete(songId);
+      if (chartLoads.get(key) === load) chartLoads.delete(key);
     });
-    chartLoads.set(songId, load);
+    chartLoads.set(key, load);
   }
   return load;
 }
 
-/** The already-built chart for a song, if it is the kept one. */
-export function cachedRhythmChart(songId: string): RhythmChart | null {
-  return cachedChart?.songId === songId ? cachedChart.chart : null;
+/** The already-built chart for a song+difficulty, if it is the kept one. */
+export function cachedRhythmChart(
+  songId: string,
+  difficulty: RhythmDifficulty,
+): RhythmChart | null {
+  return cachedChart?.songId === songId &&
+    cachedChart.difficulty === difficulty
+    ? cachedChart.chart
+    : null;
 }

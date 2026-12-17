@@ -60,7 +60,8 @@ findGiftCode, normalizeGiftCode, type GiftCodeDef,
 } from "./giftCodes";
 import {
 RHYTHM_FIRST_CLEAR_COINS, RHYTHM_FIRST_CLEAR_DIAMONDS, RHYTHM_SONGS,
-parseRhythmRecords, rhythmForRoom, rhythmGuitarGain,
+parseRhythmRecords, rhythmForRoom, rhythmGuitarGain, rhythmNoteCount,
+rhythmRecordKey,
 } from "./rhythm";
 import {
 MAHJONG_CHARACTERS, MAHJONG_ENTRY_FEE,
@@ -564,25 +565,38 @@ const roomResponse = z.object({
     code: z.string(), title: z.string(),
     rewardText: z.string(), message: z.string(),
   }).nullable(),
-  // 練團室 rhythm game (2026-12-15): song list (title + band, no
-  // cover) with the player's badges — FC green, AP red — plus the
-  // one-time first-clear reward. rhythmResult carries the just
-  // finished run for the result screen, including guitarGain, the
-  // actual 吉他 added by an FC/AP settlement (0 otherwise; see
-  // rhythmGuitarGain in server/src/rhythm.ts).
+  // 練團室 rhythm game (2026-12-15; two difficulties since
+  // 2026-12-18 — 普通 100 notes/minute, 困難 the original
+  // 250/minute): song list (title + band, no cover) with the
+  // player's per-difficulty badges — FC green, AP red — plus the
+  // one-time first-clear reward, claimable once per difficulty.
+  // rhythmResult carries the just finished run for the result
+  // screen, including guitarGain, the actual 吉他 added by an
+  // FC/AP settlement (0 otherwise; see rhythmGuitarGain in
+  // server/src/rhythm.ts).
   rhythm: z.object({
     firstClearCoins: z.number(),
     firstClearDiamonds: z.number(),
     songs: z.array(z.object({
       id: z.string(), title: z.string(), band: z.string(),
-      bpm: z.number(), noteCount: z.number(), durationSec: z.number(),
-      cleared: z.boolean(), fc: z.boolean(), ap: z.boolean(),
-      bestCombo: z.number(), plays: z.number(),
-      rewardClaimed: z.boolean(),
+      bpm: z.number(), durationSec: z.number(),
+      normal: z.object({
+        noteCount: z.number(),
+        cleared: z.boolean(), fc: z.boolean(), ap: z.boolean(),
+        bestCombo: z.number(), plays: z.number(),
+        rewardClaimed: z.boolean(),
+      }),
+      hard: z.object({
+        noteCount: z.number(),
+        cleared: z.boolean(), fc: z.boolean(), ap: z.boolean(),
+        bestCombo: z.number(), plays: z.number(),
+        rewardClaimed: z.boolean(),
+      }),
     })),
   }),
   rhythmResult: z.object({
     songId: z.string(), title: z.string(),
+    difficulty: z.enum(["normal", "hard"]),
     perfect: z.number(), good: z.number(), miss: z.number(),
     maxCombo: z.number(), fc: z.boolean(), ap: z.boolean(),
     firstClear: z.boolean(),
@@ -3467,9 +3481,12 @@ export const Actions = {
 
   finishRhythm: defineAction({
     description:
-      "練團室節奏遊戲結算（刮刮樂右邊的「練團室」按鈕，單一高手難度譜面）：四軌落下音符，單點／連點／雙押（長按與滑鍵都沒有，開場無倒數、直接配合音樂開始），判定只有 PERFECT／GOOD／MISS，不計分只看 COMBO，只有 MISS 斷連。全接 FULL COMBO（歌曲清單綠色 FC 徽章）、全 PERFECT 顯示 ALL PERFECT（紅色 AP 徽章）。每首歌首次過關獎勵 100 金幣＋100 鑽石，只發一次；另外每次結算打出 FULL COMBO 隨機加吉他 5~20、ALL PERFECT 隨機加吉他 15~30（AP 只套 15~30、不疊加 FC，每次達成都給，吉他上限 9,999，結算畫面顯示實際增加量）。目前歌曲共 22 首，譜面照拍子走、變速段照各段拍子；2026-12-17 起全部照基準值標準：每分鐘 250 打點（依歌曲長度，±10% 內；基準原為每分鐘 200，2026-12-17 調高為 250），不加長按，以後新增的歌曲譜面也照此標準（250 打點、無長按）。各首音符數：青春情結 855 音符、小小海洋 933 音符、吉他,孤獨與藍色星球 954 音符、有什麼不好 948 音符、那個樂團 891 音符、孤身一人的東京 968 音符、若能化為星座 1076 音符、破音!! 848 音符、秘密基地 968 音符、紛亂嘈雜 1105 音符、追憶 1148 音符、唱不出情歌 788 音符、絕不會忘記 931 音符、翻轉岩石,晨光灑落你身 1133 音符、INMU KING 1030 音符、在混亂中迷失 943 音符、蹦蹦跳跳 857 音符、正要清醒 913 音符、讓我聽見 947 音符、昏厥 697 音符、麻木感 777 音符、新界 1115 音符。歌曲清單只顯示歌名＋演唱者。",
+      "練團室節奏遊戲結算（刮刮樂右邊的「練團室」按鈕）：四軌落下音符，單點／連點／雙押（長按與滑鍵都沒有，開場無倒數、直接配合音樂開始），判定只有 PERFECT／GOOD／MISS，不計分只看 COMBO，只有 MISS 斷連。全接 FULL COMBO（歌曲清單綠色 FC 徽章）、全 PERFECT 顯示 ALL PERFECT（紅色 AP 徽章）。2026-12-18 起有兩個難度，練團室標題列右側可切換「普通／困難」並記住上次選擇：困難是原來的譜面（基準每分鐘 250 打點，依歌曲長度 ±10%），普通是新增的較疏譜面（基準每分鐘 100 打點，±10%，照拍子走、雙押很少、適合新手）；兩難度譜面開頭 2 秒都沒有打點，之後才隨節奏進來。22 首都有兩個難度，以後新增的歌曲也一次做兩個難度（普通 100、困難 250、無長按）。FC／AP 徽章、最佳 COMBO、打過次數兩難度分開記錄；每首歌普通和困難首次過關各獎勵 100 金幣＋100 鑽石、各自只發一次（舊的困難紀錄與已領獎勵保留、不重領）。另外每次結算打出 FULL COMBO 隨機加吉他 5~20、ALL PERFECT 隨機加吉他 15~30（AP 只套 15~30、不疊加 FC，每次達成都給、兩難度皆適用，吉他上限 9,999，結算畫面顯示實際增加量）。目前歌曲共 22 首，譜面照拍子走、變速段照各段拍子。各首音符數（困難／普通）：青春情結 851／341、小小海洋 927／370、吉他,孤獨與藍色星球 950／380、有什麼不好 942／377、那個樂團 887／355、孤身一人的東京 963／385、若能化為星座 1073／429、破音!! 841／336、秘密基地 968／387、紛亂嘈雜 1098／439、追憶 1143／457、唱不出情歌 787／315、絕不會忘記 923／369、翻轉岩石,晨光灑落你身 1131／452、INMU KING 1028／411、在混亂中迷失 939／375、蹦蹦跳跳 853／341、正要清醒 906／362、讓我聽見 938／374、昏厥 693／277、麻木感 775／310、新界 1113／445。歌曲清單只顯示歌名＋演唱者（徽章照目前選的難度顯示）。",
     request: z.object({
       songId: z.string().min(1).max(64),
+      // Difficulty played (2026-12-18); defaulted so a client from
+      // before the split still settles as the 困難 chart it played.
+      difficulty: z.enum(["normal", "hard"]).default("hard"),
       perfect: z.number().int().min(0).max(100000),
       good: z.number().int().min(0).max(100000),
       miss: z.number().int().min(0).max(100000),
@@ -3482,7 +3499,10 @@ export const Actions = {
       [state] = ensureDaily(state);
       const song = RHYTHM_SONGS.find((s) => s.id === args.songId);
       if (!song) throw new Error("這首歌不在練團室的歌曲清單裡喔！");
-      if (args.perfect + args.good + args.miss !== song.noteCount) {
+      if (
+        args.perfect + args.good + args.miss !==
+        rhythmNoteCount(song, args.difficulty)
+      ) {
         throw new Error("演奏紀錄對不起來，再打一次試試看吧！");
       }
       if (args.maxCombo > args.perfect + args.good) {
@@ -3491,14 +3511,18 @@ export const Actions = {
       const fc = args.miss === 0;
       const ap = fc && args.good === 0;
       const records = parseRhythmRecords(state.rhythmRecords);
-      const prev = records[song.id] ?? {
+      // Per-difficulty record (2026-12-18): 困難 keeps the legacy
+      // bare-song-id key, 普通 its own — first-clear reward and
+      // badges are separate, neither re-pays the other.
+      const recordKey = rhythmRecordKey(song.id, args.difficulty);
+      const prev = records[recordKey] ?? {
         cleared: false, fc: false, ap: false,
         bestCombo: 0, plays: 0, rewardClaimed: false,
       };
       const firstClear = !prev.rewardClaimed;
       const rewardCoins = firstClear ? RHYTHM_FIRST_CLEAR_COINS : 0;
       const rewardDiamonds = firstClear ? RHYTHM_FIRST_CLEAR_DIAMONDS : 0;
-      records[song.id] = {
+      records[recordKey] = {
         cleared: true,
         fc: prev.fc || fc,
         ap: prev.ap || ap,
@@ -3517,20 +3541,22 @@ export const Actions = {
       if (guitarGain > 0)
         state = { ...state, guitarStat: state.guitarStat + guitarGain };
       state = await save(ctx, state);
+      const difficultyLabel = args.difficulty === "normal" ? "普通" : "困難";
       await addLog(
         ctx,
         "rhythm",
         ap
-          ? `練團室《${song.title}》ALL PERFECT！${args.maxCombo} COMBO，吉他 +${guitarGain}`
+          ? `練團室《${song.title}》${difficultyLabel} ALL PERFECT！${args.maxCombo} COMBO，吉他 +${guitarGain}`
           : fc
-            ? `練團室《${song.title}》FULL COMBO！${args.maxCombo} COMBO，吉他 +${guitarGain}`
-            : `練團室《${song.title}》過關，MAX ${args.maxCombo} COMBO`,
+            ? `練團室《${song.title}》${difficultyLabel} FULL COMBO！${args.maxCombo} COMBO，吉他 +${guitarGain}`
+            : `練團室《${song.title}》${difficultyLabel}過關，MAX ${args.maxCombo} COMBO`,
       );
       ctx.invalidateQueries();
       return toRoom(ctx, state, {
         coinGain: rewardCoins,
         rhythmResult: {
           songId: song.id, title: song.title,
+          difficulty: args.difficulty,
           perfect: args.perfect, good: args.good, miss: args.miss,
           maxCombo: args.maxCombo, fc, ap, firstClear,
           rewardCoins, rewardDiamonds, guitarGain,

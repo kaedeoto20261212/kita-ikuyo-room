@@ -26,6 +26,7 @@ Users, Volume2, VolumeX, X
 } from "lucide-react";
 import { api, type ApiResponse } from "./api";
 import { PublicPanel, WelcomeModal } from "./publicUi";
+import { startLeisureBgm, stopLeisureBgm } from "./leisureBgm";
 import { getPlayerName, hasPlayerName, saveRecoveryNotice } from "./localSave";
 import { OutfitFigure } from "./outfitMotion";
 import { consumeInterruptedRhythmRun } from "./rhythmRunLog";
@@ -42,9 +43,10 @@ import { primeBattleAudio } from "./battleAudio";
 // inlines dynamic import() as a deferred module init, so each
 // dialog below does not execute — code or data — until first
 // opened; the button that opens it preloads on pointerdown so the
-// tap still feels instant. primeCardAudio/primeBattleAudio stay
-// eager: they must run inside the opening tap's user gesture to
-// unlock audio, and their modules are small synth code with no
+// tap still feels instant. primeCardAudio/primeBattleAudio and
+// leisureBgm (老虎機/刮刮樂/日麻館 shared background loop, 2026-12-17)
+// stay eager: they must run inside the opening tap's user gesture
+// to unlock audio, and their modules are small synth code with no
 // data tables.
 const TarotDialog = lazy(() =>
   import("./tarotUi").then((m) => ({ default: m.TarotDialog })),
@@ -507,6 +509,7 @@ export function App() {
       setVoiceOn(false);
       persistVoiceEnabled(false);
       stopVoice();
+      stopLeisureBgm();
       setVoicePlaying(null);
     } else {
       setVoiceOn(true);
@@ -1193,7 +1196,7 @@ export function App() {
                         ["老虎機", data.casino.slot.plays],
                         ["刮刮樂", data.casino.scratch.plays],
                         ["刮刮樂大獎", data.casino.scratch.jackpots],
-                        ["練團室", data.rhythm.songs.reduce((sum, s) => sum + s.plays, 0)],
+                        ["練團室", data.rhythm.songs.reduce((sum, s) => sum + s.normal.plays + s.hard.plays, 0)],
                       ] as const
                     ).map(([label, n]) => (
                       <div
@@ -1534,7 +1537,7 @@ export function App() {
                   : `抽卡，花費 ${data?.cards.drawCost ?? 10} 顆鑽石抽收藏卡片，目前 ${data?.diamonds ?? 0} 顆，收藏 ${data?.cards.collectedCount ?? 0}/${data?.cards.total ?? 330}`
               }
               onPointerDown={preloadCards}
-              onClick={() => { primeCardAudio(); setDrawResults([]); setDrawOpen(true); }}
+              onClick={() => { stopLeisureBgm(); primeCardAudio(); setDrawResults([]); setDrawOpen(true); }}
               className={`${FEATURE_BTN} bg-gradient-to-b from-[#c2436b] to-[#7a1f3d]`}
             >
               <span className={FEATURE_BTN_TITLE}>
@@ -1569,7 +1572,7 @@ export function App() {
                       : "樂團對戰次數用完了，累積到次數再來挑戰"
                   }
                   onPointerDown={preloadBattle}
-                  onClick={() => { primeBattleAudio(); battle.mutate(); }}
+                  onClick={() => { stopLeisureBgm(); primeBattleAudio(); battle.mutate(); }}
                   className={`${FEATURE_BTN} bg-gradient-to-b from-[#c2436b] to-[#7a1f3d]`}
                 >
                   <span className={FEATURE_BTN_TITLE}>
@@ -1632,7 +1635,7 @@ export function App() {
                 ? `老虎機，免費旋轉剩 ${data.casino.slot.freeSpins} 次`
                 : "老虎機，用房間金幣下注，777 與免費旋轉"}
               onPointerDown={preloadCasino}
-              onClick={() => setSlotOpen(true)}
+              onClick={() => { startLeisureBgm(); setSlotOpen(true); }}
               className={`${FEATURE_BTN} bg-gradient-to-b from-[#7c3aed] to-[#4c1d95]`}
             >
               <span className={FEATURE_BTN_TITLE}>
@@ -1651,7 +1654,7 @@ export function App() {
                 ? "刮刮樂，有一張買好還沒刮，點我繼續刮"
                 : `刮刮樂，每張 ${data?.casino.scratch.price ?? 10} 金幣，頭獎 ${(data?.casino.scratch.jackpot ?? 2000).toLocaleString()} 金幣`}
               onPointerDown={preloadCasino}
-              onClick={() => setScratchOpen(true)}
+              onClick={() => { startLeisureBgm(); setScratchOpen(true); }}
               className={`${FEATURE_BTN} bg-gradient-to-b from-[#7c3aed] to-[#4c1d95]`}
             >
               <span className={FEATURE_BTN_TITLE}>
@@ -1666,7 +1669,7 @@ export function App() {
               disabled={busy || !data}
               aria-label="日麻館，四個團員打日本麻將東風戰"
               onPointerDown={preloadMahjong}
-              onClick={() => setMahjongOpen(true)}
+              onClick={() => { startLeisureBgm(); setMahjongOpen(true); }}
               className={`${FEATURE_BTN} bg-gradient-to-b from-[#7c3aed] to-[#4c1d95]`}
             >
               <span className={FEATURE_BTN_TITLE}>
@@ -1683,11 +1686,13 @@ export function App() {
               aria-label={(() => {
                 const songs = data?.rhythm.songs ?? [];
                 if (songs.length === 0) return "練團室，音樂節奏遊戲";
-                const cleared = songs.filter((s) => s.cleared).length;
+                const cleared = songs.filter(
+                  (s) => s.normal.cleared || s.hard.cleared,
+                ).length;
                 return `練團室，音樂節奏遊戲：共 ${songs.length} 首，已過關 ${cleared} 首`;
               })()}
               onPointerDown={preloadRhythm}
-              onClick={() => setRhythmOpen(true)}
+              onClick={() => { stopLeisureBgm(); setRhythmOpen(true); }}
               className={`${FEATURE_BTN} bg-gradient-to-b from-[#7c3aed] to-[#4c1d95]`}
             >
               <span className={FEATURE_BTN_TITLE}>
@@ -2079,7 +2084,7 @@ export function App() {
               <Suspense fallback={<p role="status" className="py-8 text-center text-sm font-black text-[var(--dim)]">載入中…</p>}>
                 <CardCollection
                   data={data}
-                  onOpenDraw={() => { primeCardAudio(); setDrawResults([]); setDrawOpen(true); }}
+                  onOpenDraw={() => { stopLeisureBgm(); primeCardAudio(); setDrawResults([]); setDrawOpen(true); }}
                 />
               </Suspense>
             )}
@@ -2349,12 +2354,12 @@ export function App() {
 
       {slotOpen && data && (
         <Suspense fallback={<DialogLoading />}>
-          <SlotDialog data={data} onClose={() => setSlotOpen(false)} />
+          <SlotDialog data={data} onClose={() => { stopLeisureBgm(); setSlotOpen(false); }} />
         </Suspense>
       )}
       {scratchOpen && data && (
         <Suspense fallback={<DialogLoading />}>
-          <ScratchDialog data={data} onClose={() => setScratchOpen(false)} />
+          <ScratchDialog data={data} onClose={() => { stopLeisureBgm(); setScratchOpen(false); }} />
         </Suspense>
       )}
       {rhythmOpen && data && (
@@ -2373,7 +2378,7 @@ export function App() {
       )}
       {mahjongOpen && data && (
         <Suspense fallback={<DialogLoading />}>
-          <MahjongDialog data={data} onClose={() => setMahjongOpen(false)} />
+          <MahjongDialog data={data} onClose={() => { stopLeisureBgm(); setMahjongOpen(false); }} />
         </Suspense>
       )}
       {boardOpen && (

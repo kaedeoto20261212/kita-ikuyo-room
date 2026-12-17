@@ -1,5 +1,6 @@
 // 練團室 rhythm game (2026-12-15): four-lane falling-note game,
-// single expert chart per song, 22 songs （青春情結 plus the 13
+// two difficulties per song since 2026-12-18 （普通／困難， see
+// below), 22 songs （青春情結 plus the 13
 // 結束樂團 songs 玩家 supplied one by one later the same day,
 // then INMU KING / AI that night, then four Las Vegas songs:
 // 在混亂中迷失、蹦蹦跳跳、正要清醒、讓我聽見， then three
@@ -36,6 +37,17 @@
 // server/src/rhythm.ts. The result screen shows the actual 吉他
 // gained and nothing else about the rule (玩家： no explanatory
 // small print on screen).
+//
+// Difficulties (2026-12-18, 玩家): the original 250/minute charts
+// are 困難； a 普通 chart at 100/minute was added for all 22 songs
+// (future songs get both — see rhythmChart.ts). The 普通／困難
+// switch sits in the title row's right-hand blank space where
+// 玩家 circled it, the list's badges / best combo / first-clear
+// reward line follow the selected difficulty, and the choice is
+// remembered on-device (default 困難, the original feel). Records
+// and the first-clear reward are per difficulty server-side;
+// judgement windows, fall speed and 60fps pacing are identical on
+// both.
 //
 // Timing (reworked 2026-12-15 after 玩家 said the accuracy felt
 // off, then again the same night after the opening lagged ~1s
@@ -184,6 +196,7 @@ import {
   loadRhythmChart,
   type ChartNote,
   type RhythmChart,
+  type RhythmDifficulty,
 } from "./rhythmChart";
 import {
   fetchSongBytes,
@@ -906,6 +919,30 @@ export function RhythmDialog({
   const [localCounts, setLocalCounts] = useState<Counts | null>(null);
   const [saveError, setSaveError] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  // Difficulty （普通 100/minute / 困難 250/minute, 2026-12-18):
+  // remembered on-device, defaulting to 困難 (the original charts
+  // and feel). runDifficulty is the difficulty of the run being
+  // loaded/played/settled, pinned at 演奏 so settlement and 再來
+  // 一次 always match the chart actually played.
+  const [difficulty, setDifficultyState] = useState<RhythmDifficulty>(() => {
+    try {
+      return localStorage.getItem("kita-rhythm-difficulty-v1") === "normal"
+        ? "normal"
+        : "hard";
+    } catch {
+      return "hard";
+    }
+  });
+  const [runDifficulty, setRunDifficulty] =
+    useState<RhythmDifficulty>("hard");
+  const setDifficulty = (next: RhythmDifficulty) => {
+    setDifficultyState(next);
+    try {
+      localStorage.setItem("kita-rhythm-difficulty-v1", next);
+    } catch {
+      // Storage unavailable: the switch still works this visit.
+    }
+  };
   // The one song currently loading (percent null = 載入中…,
   // preparing = 準備中）; while set, every 演奏 button is disabled
   // so downloads never compete for bandwidth.
@@ -930,13 +967,16 @@ export function RhythmDialog({
   // only the current song's chart is ever built.
   const [loadedChart, setLoadedChart] = useState<{
     songId: string;
+    difficulty: RhythmDifficulty;
     chart: RhythmChart;
   } | null>(null);
   const chart: RhythmChart | undefined =
-    song && loadedChart?.songId === song.id
+    song &&
+    loadedChart?.songId === song.id &&
+    loadedChart.difficulty === runDifficulty
       ? loadedChart.chart
       : song
-        ? (cachedRhythmChart(song.id) ?? undefined)
+        ? (cachedRhythmChart(song.id, runDifficulty) ?? undefined)
         : undefined;
   const prepared = song ? cachedPreparedSong(song.id) : null;
   const memoryTrimActive = phase === "playing" || loadState !== null;
@@ -971,6 +1011,7 @@ export function RhythmDialog({
     mutationFn: (counts: Counts) =>
       api.finishRhythm({
         songId: song?.id ?? "seisyun_complex",
+        difficulty: runDifficulty,
         perfect: counts.perfect,
         good: counts.good,
         miss: counts.miss,
@@ -984,7 +1025,7 @@ export function RhythmDialog({
     onError: () => setSaveError("結算儲存失敗，獎勵還沒入帳，再按一次儲存試試。"),
   });
 
-  const startRun = (target: Song) => {
+  const startRun = (target: Song, diff: RhythmDifficulty = difficulty) => {
     if (loadingId !== null) return;
     primeHitAudio();
     primeSongAudio();
@@ -995,16 +1036,17 @@ export function RhythmDialog({
     releasePreparedSong(target.id);
     const token = ++loadTokenRef.current;
     setSelectedId(target.id);
+    setRunDifficulty(diff);
     setResult(null);
     setLocalCounts(null);
     setSaveError("");
     setLoadErrorId(null);
-    const keptChart = cachedRhythmChart(target.id);
+    const keptChart = cachedRhythmChart(target.id, diff);
     // Instant replay only when no deferred cache write from the
     // previous run is still settling (frame-stability fix);
     // otherwise the async path below waits for it first.
     if (cachedPreparedSong(target.id) && keptChart && !hasPendingPersistWork()) {
-      setLoadedChart({ songId: target.id, chart: keptChart });
+      setLoadedChart({ songId: target.id, difficulty: diff, chart: keptChart });
       setRunId((v) => v + 1);
       setPhase("playing");
       return;
@@ -1033,12 +1075,12 @@ export function RhythmDialog({
             },
             controller.signal,
           ),
-      loadRhythmChart(target.id),
+      loadRhythmChart(target.id, diff),
     ])
       .then(([, loaded]) => {
         if (!mountedRef.current || loadTokenRef.current !== token) return;
         if (activeLoadRef.current === controller) activeLoadRef.current = null;
-        setLoadedChart({ songId: target.id, chart: loaded });
+        setLoadedChart({ songId: target.id, difficulty: diff, chart: loaded });
         setLoadState(null);
         setRunId((v) => v + 1);
         setPhase("playing");
@@ -1076,7 +1118,7 @@ export function RhythmDialog({
       <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#12081f]/95 p-4">
         <div className="rhythm-result-in w-full max-w-md rounded-[28px] bg-gradient-to-b from-[#2e1750] via-[#1d0d38] to-[#140826] p-6 text-center text-white shadow-[0_24px_70px_rgba(0,0,0,0.65)] ring-1 ring-white/20">
           <p className="text-sm font-black tracking-[0.2em] text-white/60">
-            {song.title}・{song.band}
+            {song.title}・{song.band}・{runDifficulty === "normal" ? "普通" : "困難"}
           </p>
           {ap ? (
             <p className="mt-3 bg-gradient-to-r from-[#ff8fa3] via-[#ffd98a] to-[#ff8fa3] bg-clip-text text-[42px] font-black leading-none tracking-wide text-transparent drop-shadow-[0_0_18px_rgba(255,180,90,0.45)]">
@@ -1154,7 +1196,7 @@ export function RhythmDialog({
           <div className="mt-6 grid grid-cols-2 gap-2.5">
             <button
               type="button"
-              onClick={() => startRun(song)}
+              onClick={() => startRun(song, runDifficulty)}
               disabled={loadingId !== null}
               className="flex min-h-[52px] items-center justify-center gap-1.5 rounded-2xl bg-gradient-to-b from-[#f0565b] to-[#c2253c] px-3 text-[15px] font-black text-white shadow-[0_8px_24px_rgba(229,72,77,0.45),inset_0_1px_0_rgba(255,255,255,0.35)] transition-transform active:scale-[0.97] disabled:opacity-70"
             >
@@ -1193,7 +1235,38 @@ export function RhythmDialog({
           <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-b from-[#8b5cf6] to-[#4c1d95] text-white shadow-[0_6px_18px_rgba(124,58,237,0.45),inset_0_1px_0_rgba(255,255,255,0.4)]">
             <Guitar size={20} aria-hidden />
           </span>
-          <h2 className="flex-1 text-xl font-black">練團室</h2>
+          <h2 className="shrink-0 text-xl font-black">練團室</h2>
+          {/* 普通／困難 switch (2026-12-18) in the title row's
+              right-hand blank space, where 玩家 circled it. */}
+          <div
+            role="group"
+            aria-label="難度"
+            className="ml-auto flex shrink-0 items-center gap-1 rounded-full bg-black/[0.05] p-1 ring-1 ring-black/[0.04] dark:bg-white/10 dark:ring-white/10"
+          >
+            {(
+              [
+                ["normal", "普通"],
+                ["hard", "困難"],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={difficulty === value}
+                aria-label={`${label}難度`}
+                onClick={() => setDifficulty(value)}
+                className={`h-9 rounded-full px-4 text-[15px] font-black leading-none transition-transform active:scale-95 ${
+                  difficulty === value
+                    ? value === "normal"
+                      ? "bg-gradient-to-b from-[#2fbf7f] to-[#178a56] text-white shadow-[0_4px_14px_rgba(34,160,107,0.45),inset_0_1px_0_rgba(255,255,255,0.35)]"
+                      : "bg-gradient-to-b from-[#8b5cf6] to-[#4c1d95] text-white shadow-[0_4px_14px_rgba(124,58,237,0.45),inset_0_1px_0_rgba(255,255,255,0.35)]"
+                    : "text-[var(--dim)]"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
           <button
             type="button"
             onClick={onClose}
@@ -1217,7 +1290,9 @@ export function RhythmDialog({
         </p>
 
         <div className="mt-3 space-y-2">
-          {data.rhythm.songs.map((s) => (
+          {data.rhythm.songs.map((s) => {
+            const rec = s[difficulty];
+            return (
             <div
               key={s.id}
               className="flex items-center gap-3 rounded-3xl bg-gradient-to-br from-black/[0.05] to-black/[0.02] px-4 py-3.5 ring-1 ring-black/[0.04] dark:from-white/[0.09] dark:to-white/[0.04] dark:ring-white/10"
@@ -1225,23 +1300,23 @@ export function RhythmDialog({
               <div className="min-w-0 flex-1">
                 <p className="flex flex-wrap items-center gap-2 text-[17px] font-black leading-snug">
                   {s.title}
-                  {s.ap ? (
+                  {rec.ap ? (
                     <span className="rounded-md bg-gradient-to-b from-[#f0565b] to-[#c2253c] px-1.5 py-0.5 text-[11px] font-black tracking-wider text-white shadow-[0_3px_10px_rgba(229,72,77,0.5)]">
                       AP
                     </span>
-                  ) : s.fc ? (
+                  ) : rec.fc ? (
                     <span className="rounded-md bg-gradient-to-b from-[#2fbf7f] to-[#178a56] px-1.5 py-0.5 text-[11px] font-black tracking-wider text-white shadow-[0_3px_10px_rgba(34,160,107,0.5)]">
                       FC
                     </span>
                   ) : null}
                 </p>
                 <p className="mt-0.5 text-sm font-bold text-[var(--dim)]">{s.band}</p>
-                {s.plays > 0 && (
+                {rec.plays > 0 && (
                   <p className="mt-1 text-xs font-bold tabular-nums text-[var(--dim)]">
-                    MAX {s.bestCombo} COMBO・打過 {s.plays} 次
+                    MAX {rec.bestCombo} COMBO・打過 {rec.plays} 次
                   </p>
                 )}
-                {!s.rewardClaimed && (
+                {!rec.rewardClaimed && (
                   <p className="mt-1 flex items-center gap-2 text-xs font-black text-[#9a6a12] dark:text-[#ffd98a]">
                     首次過關
                     <span className="flex items-center gap-0.5">
@@ -1256,7 +1331,9 @@ export function RhythmDialog({
               <button
                 type="button"
                 onPointerDown={() => {
-                  void loadRhythmChart(s.id).catch(() => undefined);
+                  void loadRhythmChart(s.id, difficulty).catch(
+                    () => undefined,
+                  );
                 }}
                 onClick={() => startRun(s)}
                 disabled={loadingId !== null}
@@ -1319,7 +1396,8 @@ export function RhythmDialog({
                 )}
               </button>
             </div>
-          ))}
+            );
+          })}
         </div>
       </div>
     </div>
