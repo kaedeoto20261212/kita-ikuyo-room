@@ -18,7 +18,7 @@
 // interrupted. It must not say he switched to the background:
 // hidden/pagehide/freeze fire just the same when the system
 // reclaims, freezes or reloads the page on its own (2026-12-17,
-// {name}： 我明明沒有切背景，系統卻說我切到背景 — the old toast
+// 玩家： 我明明沒有切背景，系統卻說我切到背景 — the old toast
 // blamed the background whenever the last event was hidden or
 // pagehide, and freeze was even recorded as pagehide). The raw
 // last event stays in the record for diagnosis only. The record

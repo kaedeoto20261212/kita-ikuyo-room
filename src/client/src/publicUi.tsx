@@ -79,7 +79,7 @@ function RegionPicker() {
       await setWeatherPlace(place);
       setCur(place);
       setRes([]);
-      setMsg(`好，窗外改成${place.label}的天氣啦！`);
+      setMsg(`好，天氣徽章改成${place.label}的天氣啦！`);
       try {
         const data = await api.refreshRoom({ force: true });
         queryClient.setQueryData(["room"], data);
@@ -119,7 +119,7 @@ function RegionPicker() {
   return (
     <div className="mt-4">
       <label className="block text-sm font-black" htmlFor={uid}>
-        選擇地區（窗外天氣）
+        選擇地區（天氣徽章）
       </label>
       <p className="mt-1 text-[13px] font-medium leading-relaxed text-[var(--dim)]">
         目前地區：
@@ -281,7 +281,7 @@ export function WelcomeModal({ onDone }: { onDone: () => void }) {
         <RegionPicker />
 
         <p className="mt-3 text-[13px] font-medium leading-relaxed text-[var(--dim)]">
-          存檔從 0 開始；換手機或瀏覽器前，記得按上方「存檔」匯出進度備份帶走。窗外會依你選擇的地區顯示當地天氣，之後也能在「存檔」裡更換。郁代的文字台詞會用這個名字稱呼你，語音則會叫你「主人」喔，所以請勿亂取名，一旦決定稱呼後便無法更改。
+          存檔從 0 開始；換手機或瀏覽器前，記得按上方「存檔」匯出進度備份帶走。天氣徽章會依你選擇的地區顯示當地天氣，之後也能在「存檔」裡更換。郁代的文字台詞會用這個名字稱呼你，語音則會叫你「主人」喔，所以請勿亂取名，一旦決定稱呼後便無法更改。
         </p>
 
         {msg && (

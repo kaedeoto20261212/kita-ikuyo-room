@@ -19,7 +19,7 @@
 // way: 250/minute, taps only, no holds — see rhythmChart.ts.
 // The song list
 // shows title + band only (no BPM / note count / duration). There is no opening 3-2-1
-// countdown either （{name} asked for it gone): notes start
+// countdown either （玩家 asked for it gone): notes start
 // falling the moment the playfield opens and the music kicks in
 // after a short lead-in so the first note gets its fall time
 // instead of landing instantly. No lyrics anywhere (2026-12-15,
@@ -34,7 +34,7 @@
 // diamonds once, and every FC/AP settlement adds 吉他 (FC 5~20,
 // AP 15~30, never stacked) — both server-side, see
 // server/src/rhythm.ts. The result screen shows the actual 吉他
-// gained and nothing else about the rule ({name}： no explanatory
+// gained and nothing else about the rule (玩家： no explanatory
 // small print on screen).
 //
 // Timing (reworked 2026-12-15 after 玩家 said the accuracy felt
@@ -63,7 +63,7 @@
 // PERFECT ±70ms / GOOD ±150ms, and a GOOD shows a small
 // FAST/SLOW so the player can feel which side they are on.
 //
-// Lag fix (2026-12-17, {name}： 偶爾玩起來會卡卡的；玩法手感不動）:
+// Lag fix (2026-12-17, 玩家： 偶爾玩起來會卡卡的；玩法手感不動）:
 // the room's 1s ticker and its CSS animations pause under the game
 // (App.tsx / theme.css); combo, judgement and the progress bar are
 // written straight to their DOM nodes instead of setState per hit
@@ -74,7 +74,7 @@
 // decoded buffers) and the persistent cache write is deferred
 // until the run ends instead of running under gameplay.
 //
-// Memory fix (2026-12-17, {name}： 音遊玩到一半跳回房間；照減記憶體
+// Memory fix (2026-12-17, 玩家： 音遊玩到一半跳回房間；照減記憶體
 // 修）: the page was being reclaimed under memory pressure mid-song
 // and reloading into the room. Only the current song is kept (the
 // previous one is released before the next one downloads, not
@@ -129,6 +129,49 @@
 // download path once. The run record (rhythmRunLog.ts) now also
 // stamps heap, KB of JS fetched so far, and the song's feed path,
 // so any further reclaim shows exactly how heavy the page was.
+//
+// Frame-stability fix (2026-12-17, later still; 玩家： 不跳出了，
+// 但掉幀嚴重、幀數跳來跳去，低幀數也可以、重點是穩定，特效關掉
+// 也可以）. Direct streaming traded the reclaim for jitter: a
+// cache-miss song downloaded and decoded while it played, and the
+// clock slewed toward audio.currentTime every frame, so network /
+// decode hiccups dragged the notes with them. The song now
+// downloads completely before the playfield opens again — but as
+// the compressed ~4~6.6MB Blob fed to the <audio> element, never
+// as decoded PCM (that ~87MB residency is what got the page
+// reclaimed; it does not come back). The 瘦身 lazy loading and
+// the room-unmount trim stay. Rendering is deliberately plain
+// and paced: fixed 60fps drawing, DPR capped at 1.5, stars baked
+// into the stage cache, no particles / rings / additive glow, no
+// per-hit forced reflow, and the playfield size is cached by
+// ResizeObserver instead of read every frame. The clock anchors
+// once when the element confirms playback and then only nudges
+// for real drift (checked 4×/second, 15ms deadband), so
+// currentTime jitter cannot wobble the notes. Deferred cache
+// writes are awaited before the next run can start, so a
+// background persist never overlaps the next performance.
+// Charts, judgement windows, combo/FC/AP rules, rewards and the
+// song list are unchanged.
+//
+// Stuck-receptor fix (2026-12-17, 玩家： 幾顆判定圈按到後來沒按
+// 也會變恆亮）. The screenshot's fully lit pink receptor was the
+// *pressed* sprite, not the 190ms hit flash: pressed was a bare
+// per-lane counter incremented on pointerdown/keydown and
+// decremented on pointerup/keyup, so one lost release (system
+// gesture, overlay mounting mid-press, focus loss) left the
+// count permanently ahead of the releases and the receptor lit
+// for the rest of the song. Inputs are now tracked per source
+// (pointer id / key code): a source that presses again without
+// a recorded release first releases its old lane, releases are
+// idempotent, pointer capture plus window-level up/cancel/blur
+// listeners catch releases outside the field, and both the
+// pressed fill and the hit flash carry a hard expiry deadline
+// checked at draw time — so even a release the browser never
+// delivers cannot keep a receptor lit. Pause / restart / quit /
+// finish and a MISS on the lane also clear any residual glow.
+// Tap-only charts have no holds, so the pressed fill expiring
+// after ~220ms costs nothing. Judgement windows, charts,
+// rewards, 60fps pacing and whole-song download are unchanged.
 
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -144,8 +187,6 @@ import {
 } from "./rhythmChart";
 import {
   fetchSongBytes,
-  loadCachedSongBytes,
-  persistSongFromNetwork,
   type SongBytesResult,
   type SongLoadProgress,
 } from "./rhythmSongLoader";
@@ -238,13 +279,39 @@ const KEY_TO_LANE: Record<string, number> = {
   d: 0, f: 1, j: 2, k: 3,
   arrowleft: 0, arrowdown: 1, arrowup: 2, arrowright: 3,
 };
-// Deterministic starfield for the stage backdrop.
+// Deterministic starfield for the stage backdrop, baked into the
+// stage cache (2026-12-17 frame-stability fix: no per-frame
+// twinkle pass).
 const STARS = Array.from({ length: 70 }, (_, i) => ({
   x: ((i * 137.5) % 100) / 100,
   y: ((i * 89.3 + 17) % 100) / 100,
   r: 0.6 + ((i * 53) % 10) / 7,
-  phase: (i % 12) / 12,
+  alpha: 0.10 + ((i * 29) % 10) / 55,
 }));
+// Fixed draw pacing (2026-12-17 frame-stability fix; first paced
+// at 30fps, then 玩家 played it and asked for 60fps): the canvas
+// redraws at a steady 60fps on 60Hz and 120Hz screens alike
+// instead of chasing the refresh rate and dropping unevenly.
+// Judgement, miss sweep and input still run every animation
+// frame / event, so timing is exact — only the picture is paced.
+const DRAW_INTERVAL_MS = 1000 / 60;
+// A frame arriving a hair before its slot still draws (rAF
+// timestamps jitter around vsync); without this tolerance a 60Hz
+// screen would miss alternate slots and halve to 30fps.
+const DRAW_EPSILON_MS = 4;
+// Receptor highlight lifetimes (stuck-receptor fix): the hit
+// flash ring and the pressed fill both expire on a hard
+// performance.now() deadline checked every draw, independent of
+// pointerup/keyup delivery, so a lost release can never leave
+// a receptor lit. Taps only — no hold notes — so expiring the
+// pressed fill while a finger happens to rest on the lane is
+// harmless; the next press re-lights it.
+const RECEPTOR_FLASH_MS = 190;
+const RECEPTOR_PRESSED_MS = 220;
+// Canvas resolution cap (was 2): at phone size DPR 1.5 is ~44%
+// fewer pixels to fill every draw, with no visible softness on
+// the flat shapes the playfield uses.
+const MAX_CANVAS_DPR = 1.5;
 
 type Judge = "perfect" | "good" | "miss";
 type Timing = "FAST" | "SLOW" | null;
@@ -254,16 +321,11 @@ type RuntimeNote = ChartNote & {
   timing: Timing;
 };
 type Counts = { perfect: number; good: number; miss: number; maxCombo: number };
-type Particle = {
-  x: number; y: number; vx: number; vy: number;
-  life: number; maxLife: number; size: number; color: string; spark: boolean;
-};
-type Ring = { lane: number; start: number; color: string; strength: number };
 
-const JUDGE_STYLE: Record<Judge, { text: string; color: string; glow: string }> = {
-  perfect: { text: "PERFECT", color: "#ffd98a", glow: "rgba(255,190,80,0.85)" },
-  good: { text: "GOOD", color: "#7ee2b8", glow: "rgba(80,230,170,0.7)" },
-  miss: { text: "MISS", color: "#9aa3b2", glow: "rgba(120,130,150,0.5)" },
+const JUDGE_STYLE: Record<Judge, { text: string; color: string }> = {
+  perfect: { text: "PERFECT", color: "#ffd98a" },
+  good: { text: "GOOD", color: "#7ee2b8" },
+  miss: { text: "MISS", color: "#9aa3b2" },
 };
 
 // Bright tambourine （鈴鼓） jingle on a successful hit
@@ -322,20 +384,18 @@ function primeHitAudio(): void {
   hitAudioCtx();
 }
 
-// Song playback, streamed (2026-12-17 streaming fix + 瘦身 direct
-// streaming; see the header notes): one shared <audio> element
-// decodes incrementally — the whole song is never decoded into PCM,
-// so a run holds a small decode buffer instead of 59~97MB of
-// Float32 samples. Where the element reads from depends on the
-// on-device cache (Cache Storage → IndexedDB, 5 songs / 32MB LRU —
-// rhythmSongLoader.ts):
-//   - cache hit: the stored bytes become a Blob (local, instant);
-//   - cache miss: the element streams straight from the song's
-//     asset URL — no ArrayBuffer, no Blob copy in memory — and the
-//     bytes are fetched in the background after the run to fill
-//     the cache, so the next play of that song is a local hit;
-//   - a stream that fails to prepare falls back once to the old
-//     download-then-Blob path (button percent and all).
+// Song playback (2026-12-17 streaming fix, then frame-stability
+// fix; see the header notes): one shared <audio> element decodes
+// incrementally from a Blob — the whole song is never decoded
+// into PCM, so a run holds the compressed ~4~6.6MB file plus a
+// small decode buffer instead of 59~97MB of Float32 samples.
+// The complete compressed file is in hand before the playfield
+// opens, from the on-device cache when present (Cache Storage →
+// IndexedDB, 5 songs / 32MB LRU — rhythmSongLoader.ts) or a full
+// download with percent on the button when not. Nothing is
+// fetched or decoded from the network while a run is playing:
+// the 瘦身 direct-streaming path was removed because download /
+// decode jitter during play made the frame rate lurch.
 // Songs still load strictly on demand: opening the list requests no
 // audio at all (the old first-song preload stole bandwidth from
 // whichever song was actually tapped and doubled the wait — removed
@@ -348,8 +408,8 @@ function primeHitAudio(): void {
 interface PreparedSong {
   songId: string;
   audio: HTMLAudioElement;
-  /** Blob URL for cache/download paths; null when direct-streamed. */
-  objectUrl: string | null;
+  /** Blob URL of the complete compressed file (cache or download). */
+  objectUrl: string;
   durationSec: number;
   source: RhythmSongSource;
 }
@@ -363,13 +423,41 @@ let songElement: HTMLAudioElement | null = null;
 // cache.
 const prepareFailedSongs = new Set<string>();
 // Persistent-cache writes waiting for the current run to end
-// (see loadSongInternal). Flushed on game unmount and dialog
-// close; best-effort, failures are swallowed by design.
+// (see loadSongViaDownload). Flushed on game unmount and dialog
+// close; best-effort, failures are swallowed by design. The
+// flush is a chain the next run AWAITS before it may start
+// (2026-12-17 frame-stability fix): a multi-MB Cache Storage /
+// IndexedDB write must never overlap the next performance, not
+// even an instant same-song replay from the result screen.
 const pendingPersists: (() => Promise<void>)[] = [];
-function flushPendingPersists(): void {
-  for (const persist of pendingPersists.splice(0)) {
-    void persist().catch(() => undefined);
+let persistChain: Promise<void> = Promise.resolve();
+let persistWorkPending = false;
+let persistGeneration = 0;
+function flushPendingPersists(): Promise<void> {
+  const jobs = pendingPersists.splice(0);
+  if (jobs.length > 0) {
+    const generation = ++persistGeneration;
+    persistWorkPending = true;
+    persistChain = persistChain.then(async () => {
+      try {
+        for (const persist of jobs) {
+          await persist().catch(() => undefined);
+        }
+      } finally {
+        if (generation === persistGeneration && pendingPersists.length === 0) {
+          persistWorkPending = false;
+        }
+      }
+    });
   }
+  return persistChain;
+}
+function hasPendingPersistWork(): boolean {
+  return persistWorkPending || pendingPersists.length > 0;
+}
+/** Flush queued cache writes and wait for every one to settle. */
+function waitForPendingPersists(): Promise<void> {
+  return flushPendingPersists();
 }
 
 interface SongLoadEntry {
@@ -523,128 +611,12 @@ async function prepareSongBytes(
 }
 
 /**
- * Direct streaming (2026-12-17 瘦身）: point the shared element at
- * the song's asset URL and let the browser range-stream it — the
- * compressed bytes never enter JS memory as an ArrayBuffer or a
- * Blob. Start once the element can play AND has a few seconds
- * buffered ahead (or reports canplaythrough), so a mid-song stall
- * is unlikely; the game clock already holds through a stall if one
- * happens anyway (syncClockToAudio re-anchors, notes wait for the
- * audio). A 15s ceiling: if it can play at all by then, start; if
- * it never became playable, reject so the caller falls back to the
- * download path. The button shows 載入中… then 準備中 — no percent,
- * because nothing is being downloaded to measure.
- */
-const STREAM_BUFFER_AHEAD_SEC = 8;
-
-async function prepareStreamSong(
-  songId: string,
-  url: string,
-  report: (progress: SongLoadProgress) => void,
-  signal: AbortSignal,
-): Promise<PreparedSong> {
-  report({ phase: "loading", percent: null });
-  await paintTick();
-  const audio = getSongElement();
-  try {
-    const durationSec = await new Promise<number>((resolve, reject) => {
-      let settled = false;
-      let canPlay = false;
-      const cleanup = () => {
-        clearTimeout(timer);
-        clearInterval(poll);
-        audio.removeEventListener("canplay", onCanPlay);
-        audio.removeEventListener("canplaythrough", onReady);
-        audio.removeEventListener("progress", checkBuffered);
-        audio.removeEventListener("error", onError);
-        signal.removeEventListener("abort", onAbort);
-      };
-      const finish = (fn: () => void) => {
-        if (settled) return;
-        settled = true;
-        cleanup();
-        fn();
-      };
-      const bufferedAhead = (): number => {
-        try {
-          const ranges = audio.buffered;
-          return ranges.length > 0 ? ranges.end(ranges.length - 1) : 0;
-        } catch {
-          return 0;
-        }
-      };
-      const onReady = () => {
-        const duration = audio.duration;
-        if (Number.isFinite(duration) && duration > 1) {
-          finish(() => resolve(duration));
-        } else if (!Number.isFinite(duration)) {
-          // Same Infinity-duration tolerance as the Blob path: the
-          // chart knows the length, canplay proves it plays.
-          finish(() => resolve(0));
-        }
-        // A finite duration of ~0 is a corrupt file: keep waiting
-        // for the error event / timeout to reject it.
-      };
-      const checkBuffered = () => {
-        if (canPlay && bufferedAhead() >= STREAM_BUFFER_AHEAD_SEC) onReady();
-      };
-      const onCanPlay = () => {
-        canPlay = true;
-        report({ phase: "preparing" });
-        checkBuffered();
-      };
-      const onError = () =>
-        finish(() => reject(new Error("song stream failed")));
-      const onAbort = () =>
-        finish(() =>
-          reject(
-            signal.reason instanceof Error
-              ? signal.reason
-              : new Error("song load aborted"),
-          ),
-        );
-      const timer = setTimeout(() => {
-        // Slow network but playable: start rather than fail — the
-        // clock holds through any later stall. Never playable:
-        // reject so the download fallback gets its chance.
-        if (canPlay) onReady();
-        else finish(() => reject(new Error("song stream timed out")));
-      }, PREPARE_TIMEOUT_MS);
-      // "progress" events are coarse on some browsers; poll the
-      // buffered range too so the start is not delayed by them.
-      const poll = setInterval(checkBuffered, 250);
-      audio.addEventListener("canplay", onCanPlay);
-      audio.addEventListener("canplaythrough", onReady);
-      audio.addEventListener("progress", checkBuffered);
-      audio.addEventListener("error", onError);
-      signal.addEventListener("abort", onAbort, { once: true });
-      audio.pause();
-      audio.muted = false;
-      audio.volume = 1;
-      audio.playbackRate = 1;
-      audio.preload = "auto";
-      audio.src = url;
-      audio.load();
-      if (signal.aborted) onAbort();
-    });
-    return { songId, audio, objectUrl: null, durationSec, source: "stream" };
-  } catch (err) {
-    try {
-      audio.pause();
-      audio.removeAttribute("src");
-      audio.load();
-    } catch {
-      // See releasePreparedSong.
-    }
-    throw err;
-  }
-}
-
-/**
- * The pre-瘦身 path, kept as the fallback: download the bytes
- * (percent on the button), prepare them as a Blob, persist after
- * the run. Also the path taken when a previous attempt failed to
- * prepare at all (prepareFailedSongs), refetching past every cache.
+ * The one loading path (2026-12-17 frame-stability fix): get the
+ * complete compressed bytes first — on-device cache hit, or a
+ * full download with percent on the button — prepare them as a
+ * Blob, and only then open the playfield. Nothing downloads
+ * while a run plays. A previous attempt that failed to prepare
+ * at all (prepareFailedSongs) refetches past every cache.
  */
 async function loadSongViaDownload(
   songId: string,
@@ -688,8 +660,9 @@ async function loadSongViaDownload(
   // Persist later, not now (2026-12-17 lag fix): the run starts
   // the moment this resolves, and a multi-MB Cache Storage /
   // IndexedDB write under gameplay competed for the main thread
-  // and storage I/O. The write is queued and flushed when the
-  // run ends (game unmount / dialog close).
+  // and storage I/O. The write is queued, flushed when the run
+  // ends (game unmount / dialog close), and awaited before the
+  // next run may start (frame-stability fix).
   if (result.persist) pendingPersists.push(result.persist);
   return prepared;
 }
@@ -712,63 +685,36 @@ async function loadSongInternal(
   };
   const currentUrls = Object.values(SONG_AUDIO);
   const signal = entry.controller.signal;
-  let prepared: PreparedSong;
-  if (prepareFailedSongs.has(songId)) {
-    // A previous attempt could not prepare this song at all:
-    // refetch past every cache through the download path.
-    prepared = await loadSongViaDownload(
-      songId, url, currentUrls, report, signal, true,
-    );
-  } else {
+  // A previous run's deferred cache write settles before this
+  // song loads, so storage I/O never overlaps a performance
+  // (2026-12-17 frame-stability fix). The button shows 載入中…
+  // meanwhile; closing the dialog aborts the wait.
+  if (hasPendingPersistWork()) {
     report({ phase: "loading", percent: null });
-    const cached = await loadCachedSongBytes(url, currentUrls, signal);
-    if (cached) {
-      try {
-        prepared = await prepareSongBytes(songId, cached, report, signal);
-      } catch (prepareError) {
-        if (signal.aborted) throw prepareError;
-        // Corrupt persistent copy: delete it and stream fresh from
-        // the asset URL; the background persist after the run
-        // overwrites the bad copy.
-        await cached.invalidate().catch(() => undefined);
-        prepared = await streamWithDownloadFallback(
-          songId, url, currentUrls, report, signal,
-        );
-      }
-    } else {
-      prepared = await streamWithDownloadFallback(
-        songId, url, currentUrls, report, signal,
-      );
-    }
+    await Promise.race([
+      waitForPendingPersists(),
+      new Promise<never>((_, reject) => {
+        if (signal.aborted) {
+          reject(signal.reason instanceof Error ? signal.reason : new Error("song load aborted"));
+        } else {
+          signal.addEventListener(
+            "abort",
+            () => reject(signal.reason instanceof Error ? signal.reason : new Error("song load aborted")),
+            { once: true },
+          );
+        }
+      }),
+    ]);
   }
+  const prepared = await loadSongViaDownload(
+    songId, url, currentUrls, report, signal,
+    prepareFailedSongs.has(songId),
+  );
   prepareFailedSongs.delete(songId);
   rememberPreparedSong(prepared);
   setRhythmRunSongSource(prepared.source);
-  if (prepared.source === "stream") {
-    // Fill the persistent cache after the run (same deferral rule
-    // as the download path) so the next play of this song is a
-    // local cache hit. Best-effort; failure just streams again.
-    pendingPersists.push(() => persistSongFromNetwork(url, currentUrls));
-  }
   return prepared;
 }
-
-/** Stream directly; if that cannot prepare, download once instead. */
-async function streamWithDownloadFallback(
-  songId: string,
-  url: string,
-  currentUrls: string[],
-  report: (progress: SongLoadProgress) => void,
-  signal: AbortSignal,
-): Promise<PreparedSong> {
-  try {
-    return await prepareStreamSong(songId, url, report, signal);
-  } catch (streamError) {
-    if (signal.aborted) throw streamError;
-    return loadSongViaDownload(songId, url, currentUrls, report, signal, false);
-  }
-}
-
 /**
  * Load + prepare one song (deduped, only the current song kept),
  * reporting download percent / preparing to the caller. The
@@ -1054,23 +1000,27 @@ export function RhythmDialog({
     setSaveError("");
     setLoadErrorId(null);
     const keptChart = cachedRhythmChart(target.id);
-    if (cachedPreparedSong(target.id) && keptChart) {
+    // Instant replay only when no deferred cache write from the
+    // previous run is still settling (frame-stability fix);
+    // otherwise the async path below waits for it first.
+    if (cachedPreparedSong(target.id) && keptChart && !hasPendingPersistWork()) {
       setLoadedChart({ songId: target.id, chart: keptChart });
       setRunId((v) => v + 1);
       setPhase("playing");
       return;
     }
-    // Not prepared yet: load just this song (載入中… / 準備中 on
-    // its button; percent only on the download fallback) and its
-    // chart file in parallel, then start the run as soon as both
-    // are ready.
+    // Not ready yet: load just this song completely before play
+    // （載入中… percent while downloading, then 準備中 on its
+    // button) and its chart file in parallel, then start the run
+    // as soon as both are ready. An already-prepared song only
+    // waits out any deferred cache write from the previous run.
     beginRhythmRun(target, "loading");
     const controller = new AbortController();
     activeLoadRef.current = controller;
     setLoadState({ id: target.id, percent: null, preparing: false });
     Promise.all([
       cachedPreparedSong(target.id)
-        ? Promise.resolve()
+        ? waitForPendingPersists()
         : loadSong(
             target.id,
             (progress) => {
@@ -1401,22 +1351,25 @@ function RhythmGame({
   );
   const countsRef = useRef<Counts>({ perfect: 0, good: 0, miss: 0, maxCombo: 0 });
   const comboRef = useRef(0);
-  // Streamed playback clock (2026-12-17 streaming fix). The song
-  // plays through the prepared <audio> element; the game clock is
+  // Playback clock (2026-12-17 streaming fix, then frame-
+  // stability fix). The song plays through the prepared <audio>
+  // element (complete compressed Blob, local); the game clock is
   // a performance.now() anchor (anchorRef: at perfMs the raw song
   // position was songSec), NOT audio.currentTime read raw — the
   // first version of this game re-anchored to currentTime every
   // frame and the notes visibly retreated whenever the pipeline
-  // lagged. Instead, each frame compares the element's position
-  // with the anchor's prediction and slews the anchor toward it
-  // at most 25% of frame time (syncClockToAudio): start latency
-  // and clock drift are absorbed as a brief, imperceptible
-  // slow-down/speed-up, never a jump, and the monotonic guard in
-  // now() means the clock can hold but never run backwards. A
-  // large disagreement (stall, background throttling) re-anchors
-  // outright — holding through a stall is correct, desyncing is
-  // not. While paused / waiting to start, anchorRef is null and
-  // the clock holds at frozenRawRef.
+  // lagged. The anchor is set once when the element confirms
+  // playback (onAudioPlaying: start latency absorbed in one
+  // step, before the first note lands), and after that
+  // syncClockToAudio only nudges it for real drift: checked
+  // 4x/second with a 15ms deadband and a 2ms-per-check cap, so
+  // currentTime sampling jitter cannot wobble the note speed.
+  // A large disagreement (stall, background throttling) still
+  // re-anchors outright — holding through a stall is correct,
+  // desyncing is not — and the monotonic guard in now() means
+  // the clock can hold but never run backwards. While paused /
+  // waiting to start, anchorRef is null and the clock holds at
+  // frozenRawRef.
   const audio = prepared.audio;
   const anchorRef = useRef<{ perfMs: number; songSec: number } | null>(null);
   const frozenRawRef = useRef(-LEAD_IN_MS / 1000);
@@ -1435,28 +1388,82 @@ function RhythmGame({
   const startedRef = useRef(false);
   const finishedRef = useRef(false);
   const pausedRef = useRef(false);
-  const pointersRef = useRef(new Map<number, { lane: number }>());
+  // Active inputs by source ("pointer:<id>" / "key:<code>") ->
+  // lane, plus the per-lane held count derived from it. Tracking
+  // sources (not just counting presses) is the stuck-receptor
+  // fix: a source that presses again after a lost release first
+  // releases its old lane, and a duplicate release is a no-op,
+  // so the count can never drift ahead of reality.
+  const activeInputsRef = useRef(new Map<string, number>());
   const laneHeldRef = useRef([0, 0, 0, 0]);
   const pressedRef = useRef([false, false, false, false]);
-  // Last hit flash per lane (performance.now + judgement) driving the
-  // receptor pop, lane beam and glow.
-  const flashRef = useRef<{ at: number; judge: Judge | "tap" }[]>(
-    [0, 1, 2, 3].map(() => ({ at: 0, judge: "tap" as const })),
+  // Hard expiry for the pressed fill per lane (performance.now
+  // deadline): even if a release is never delivered, draw()
+  // stops showing the lane as pressed after RECEPTOR_PRESSED_MS.
+  const pressedUntilRef = useRef([0, 0, 0, 0]);
+  // Hit flash per lane as an expiry deadline + judgement driving
+  // the receptor highlight. Particles / rings / additive glow
+  // were removed in the frame-stability fix （玩家： 特效關掉也
+  // 可以，穩定第一）.
+  const flashRef = useRef<{ until: number; judge: Judge | "tap" }[]>(
+    [0, 1, 2, 3].map(() => ({ until: 0, judge: "tap" as const })),
   );
-  const particlesRef = useRef<Particle[]>([]);
-  const ringsRef = useRef<Ring[]>([]);
-  const sizeRef = useRef({ w: 0, h: 0 });
+  // Drop one lane's residual glow (pressed fill + hit flash)
+  // without touching active-input tracking: used when a note on
+  // the lane misses, so a stale highlight cannot outlive it.
+  const clearLaneGlow = (lane: number) => {
+    pressedUntilRef.current[lane] = 0;
+    const flash = flashRef.current[lane];
+    if (flash) flash.until = 0;
+  };
+
+  // Release one tracked input source. Idempotent: releasing a
+  // source that is not active (duplicate pointerup, keyup after
+  // a reset) changes nothing.
+  const releaseInput = (source: string) => {
+    const lane = activeInputsRef.current.get(source);
+    if (lane === undefined) return;
+    activeInputsRef.current.delete(source);
+    laneHeldRef.current[lane] = Math.max(0, (laneHeldRef.current[lane] ?? 0) - 1);
+    if ((laneHeldRef.current[lane] ?? 0) === 0) {
+      pressedRef.current[lane] = false;
+    }
+  };
+
+  // Full receptor reset: no active inputs, no pressed fill, no
+  // flash. Run on pause / (re)start / quit / finish so a glow
+  // can never carry across those boundaries (song switches and
+  // replays remount the game via runId, but the need-tap restart
+  // reuses this mount).
+  const resetReceptorState = () => {
+    activeInputsRef.current.clear();
+    for (let lane = 0; lane < 4; lane++) {
+      laneHeldRef.current[lane] = 0;
+      pressedRef.current[lane] = false;
+      clearLaneGlow(lane);
+    }
+  };
+
+  // Playfield size + position, cached by ResizeObserver (frame-
+  // stability fix): draw() and pointer handling never read layout
+  // (clientWidth / getBoundingClientRect) per frame or per tap.
+  const sizeRef = useRef({ w: 0, h: 0, dpr: 1 });
+  const fieldRectRef = useRef({ left: 0, width: 0 });
 
   const [paused, setPaused] = useState(false);
   // Combo / judgement / progress are written straight to their DOM
   // nodes (2026-12-17 lag fix): setState per hit re-rendered the
-  // whole playfield on every note. The pop animations restart by
-  // toggling their class with a reflow in between.
+  // whole playfield on every note. Frame-stability fix: no pop
+  // animation restart (that forced a reflow per hit via
+  // offsetWidth); the text just updates, and only when it changed
+  // (judgeKeyRef / comboTierRef).
   const comboElRef = useRef<HTMLParagraphElement | null>(null);
   const comboNumRef = useRef<HTMLSpanElement | null>(null);
   const judgeElRef = useRef<HTMLDivElement | null>(null);
   const judgeTextRef = useRef<HTMLParagraphElement | null>(null);
   const judgeTimingRef = useRef<HTMLParagraphElement | null>(null);
+  const judgeKeyRef = useRef("");
+  const comboTierRef = useRef(-1);
   const progressBarRef = useRef<HTMLDivElement | null>(null);
   const progressDotRef = useRef<HTMLSpanElement | null>(null);
   // First note index still worth scanning (judgement / drawing):
@@ -1485,9 +1492,14 @@ function RhythmGame({
     return lastNowRef.current;
   };
 
-  // Slew the clock anchor toward the element's real position.
-  // See the clock note at anchorRef: capped correction, deadband
-  // for sample jitter, hard re-anchor only on a large gap.
+  // Nudge the clock anchor toward the element's real position,
+  // rarely and gently (frame-stability fix). See the clock note
+  // at anchorRef: the anchor is set once at playback start; this
+  // only absorbs genuine drift. Checked at most 4x/second (the
+  // media clock and performance.now() drift by far less than the
+  // 15ms deadband over a song), correction capped at 2ms per
+  // check (<=0.8% speed change, imperceptible), hard re-anchor
+  // only on a >120ms gap (stall / throttling).
   const syncClockToAudio = (perfNow: number) => {
     const anchor = anchorRef.current;
     if (
@@ -1499,19 +1511,15 @@ function RhythmGame({
       audio.seeking ||
       audio.readyState < 2
     ) {
-      lastSyncPerfRef.current = perfNow;
       return;
     }
+    if (perfNow - lastSyncPerfRef.current < 250) return;
+    lastSyncPerfRef.current = perfNow;
     const pos = audio.currentTime;
     if (!Number.isFinite(pos)) return;
     const predicted = anchor.songSec + (perfNow - anchor.perfMs) / 1000;
     const err = pos - predicted;
-    const frameSec = Math.min(
-      0.05,
-      Math.max(0, (perfNow - lastSyncPerfRef.current) / 1000),
-    );
-    lastSyncPerfRef.current = perfNow;
-    if (Math.abs(err) <= 0.003) return;
+    if (Math.abs(err) <= 0.015) return;
     if (Math.abs(err) > 0.12) {
       // Stall (audio far behind: the monotonic guard holds the
       // notes until it catches up) or the audio ran ahead while
@@ -1519,8 +1527,7 @@ function RhythmGame({
       anchor.perfMs -= err * 1000;
       return;
     }
-    const cap = frameSec * 0.25;
-    const shift = Math.max(-cap, Math.min(cap, err));
+    const shift = Math.max(-0.002, Math.min(0.002, err));
     anchor.perfMs -= shift * 1000;
   };
 
@@ -1531,13 +1538,13 @@ function RhythmGame({
     return now() - lagSec;
   };
 
-  const restartPop = (el: HTMLElement, cls: string) => {
-    el.classList.remove(cls);
-    void el.offsetWidth;
-    el.classList.add(cls);
-  };
-
   const showJudge = (j: Judge, timing: Timing = null) => {
+    // Same judgement as the last one: the DOM already shows it.
+    // Skipping the writes keeps a dense chart from touching
+    // style/layout on every hit (frame-stability fix).
+    const key = `${j}|${timing ?? ""}`;
+    if (judgeKeyRef.current === key) return;
+    judgeKeyRef.current = key;
     const wrap = judgeElRef.current;
     const text = judgeTextRef.current;
     const timingEl = judgeTimingRef.current;
@@ -1545,12 +1552,11 @@ function RhythmGame({
     const style = JUDGE_STYLE[j];
     text.textContent = style.text;
     text.style.color = style.color;
-    text.style.textShadow = `0 0 8px ${style.glow}, 0 1px 4px rgba(0,0,0,0.65)`;
+    text.style.textShadow = `0 1px 4px rgba(0,0,0,0.65)`;
     timingEl.textContent = timing ?? "";
     timingEl.style.color = timing === "FAST" ? "#7dd3fc" : "#fbbf24";
     timingEl.style.display = timing ? "" : "none";
     wrap.style.visibility = "visible";
-    restartPop(wrap, "rhythm-judge-pop");
   };
 
   const paintCombo = () => {
@@ -1561,16 +1567,20 @@ function RhythmGame({
     el.style.visibility = combo >= 2 ? "visible" : "hidden";
     if (combo < 2) return;
     num.textContent = String(combo);
-    el.className = `rhythm-combo-pop origin-right text-[23px] font-black leading-none tabular-nums drop-shadow-[0_1px_7px_rgba(0,0,0,0.65)] ${
-      combo >= 300
+    // Colour tier changes a handful of times per run; only then
+    // touch the class (no per-hit class rewrite, no pop reflow).
+    const tier = combo >= 300 ? 3 : combo >= 100 ? 2 : combo >= 50 ? 1 : 0;
+    if (comboTierRef.current === tier) return;
+    comboTierRef.current = tier;
+    el.className = `origin-right text-[23px] font-black leading-none tabular-nums ${
+      tier === 3
         ? "bg-gradient-to-r from-[#ff8fa3] via-[#ffd98a] to-[#7ee2b8] bg-clip-text text-transparent"
-        : combo >= 100
+        : tier === 2
           ? "text-[#ffd98a]"
-          : combo >= 50
+          : tier === 1
             ? "text-[#ffe9bd]"
             : "text-white"
     }`;
-    restartPop(el, "rhythm-combo-pop");
   };
 
   const addCombo = () => {
@@ -1587,43 +1597,15 @@ function RhythmGame({
     paintCombo();
   };
 
-  const burst = (lane: number, j: Judge) => {
-    const { w, h } = sizeRef.current;
-    if (!w) return;
-    const x = ((lane + 0.5) / 4) * w;
-    const y = h - JUDGE_Y_FROM_BOTTOM;
-    const laneColor = LANE_COLORS[lane] ?? "#fff";
-    const count = j === "perfect" ? 18 : 11;
-    for (let i = 0; i < count; i++) {
-      const a = (i / count) * Math.PI * 2 + Math.random() * 0.5;
-      const speed = 70 + Math.random() * (j === "perfect" ? 170 : 120);
-      particlesRef.current.push({
-        x,
-        y,
-        vx: Math.cos(a) * speed,
-        vy: Math.sin(a) * speed - 70,
-        life: 0.45,
-        maxLife: 0.45,
-        size: 1.8 + Math.random() * 2.6,
-        color: j === "perfect" && i % 3 === 0 ? "#ffd98a" : laneColor,
-        spark: j === "perfect" && i % 4 === 0,
-      });
-    }
-    ringsRef.current.push({
-      lane,
-      start: performance.now(),
-      color: j === "perfect" ? "#ffd98a" : laneColor,
-      strength: j === "perfect" ? 1 : 0.75,
-    });
-  };
-
   const resolveHit = (note: RuntimeNote, j: Judge) => {
     note.status = "hit";
     countsRef.current[j] += 1;
     addCombo();
     showJudge(j, note.timing);
-    flashRef.current[note.lane] = { at: performance.now(), judge: j };
-    burst(note.lane, j);
+    flashRef.current[note.lane] = {
+      until: performance.now() + RECEPTOR_FLASH_MS,
+      judge: j,
+    };
     playHitSound(j, note.lane);
   };
 
@@ -1632,12 +1614,22 @@ function RhythmGame({
     countsRef.current.miss += 1;
     breakCombo();
     showJudge("miss");
+    // A miss means the lane was not hit: any glow still showing
+    // on it is stale and goes out now, not at its deadline.
+    clearLaneGlow(note.lane);
   };
 
-  const pressLane = (lane: number, timeStamp: number) => {
+  const pressLane = (lane: number, timeStamp: number, source: string) => {
     if (pausedRef.current || finishedRef.current) return;
+    // Same source pressing again means its previous release was
+    // lost (or the id was recycled): release the old lane first
+    // so the held counts stay exact, then judge this as the new
+    // press it is.
+    if (activeInputsRef.current.has(source)) releaseInput(source);
+    activeInputsRef.current.set(source, lane);
     laneHeldRef.current[lane] = (laneHeldRef.current[lane] ?? 0) + 1;
     pressedRef.current[lane] = true;
+    pressedUntilRef.current[lane] = performance.now() + RECEPTOR_PRESSED_MS;
     const t = eventSongTime(timeStamp);
     let best: RuntimeNote | null = null;
     let bestDt = Infinity;
@@ -1656,15 +1648,12 @@ function RhythmGame({
       }
     }
     if (!best) {
-      // Empty tap: a faint ripple so the player can see the input
-      // registered even when no note was there.
-      flashRef.current[lane] = { at: performance.now(), judge: "tap" };
-      ringsRef.current.push({
-        lane,
-        start: performance.now(),
-        color: "rgba(255,255,255,0.55)",
-        strength: 0.35,
-      });
+      // Empty tap: the receptor still flashes so the player can
+      // see the input registered even when no note was there.
+      flashRef.current[lane] = {
+        until: performance.now() + RECEPTOR_FLASH_MS,
+        judge: "tap",
+      };
       return;
     }
     const j: Judge = bestDt <= PERFECT_SEC ? "perfect" : "good";
@@ -1673,15 +1662,10 @@ function RhythmGame({
     resolveHit(best, j);
   };
 
-  const releaseLane = (lane: number) => {
-    laneHeldRef.current[lane] = Math.max(0, (laneHeldRef.current[lane] ?? 0) - 1);
-    if ((laneHeldRef.current[lane] ?? 0) > 0) return;
-    pressedRef.current[lane] = false;
-  };
-
   const laneFromClientX = (clientX: number): number => {
-    const rect = fieldRef.current?.getBoundingClientRect();
-    if (!rect || rect.width === 0) return 0;
+    // Cached by the ResizeObserver effect — no layout read per tap.
+    const rect = fieldRectRef.current;
+    if (rect.width === 0) return 0;
     const ratio = (clientX - rect.left) / rect.width;
     return Math.min(3, Math.max(0, Math.floor(ratio * 4)));
   };
@@ -1689,14 +1673,21 @@ function RhythmGame({
   const onPointerDown = (e: React.PointerEvent) => {
     e.preventDefault();
     const lane = laneFromClientX(e.clientX);
-    pointersRef.current.set(e.pointerId, { lane });
-    pressLane(lane, e.timeStamp);
+    // Capture the pointer to the field so its up/cancel is
+    // delivered here even if the finger slides off the field or
+    // an overlay mounts mid-press (a lost release was the
+    // stuck-receptor cause). The window-level listeners and the
+    // draw-time expiry below cover capture failing.
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Capture is best-effort; the other guards still apply.
+    }
+    pressLane(lane, e.timeStamp, `pointer:${e.pointerId}`);
   };
 
   const onPointerUp = (e: React.PointerEvent) => {
-    const pointer = pointersRef.current.get(e.pointerId);
-    pointersRef.current.delete(e.pointerId);
-    if (pointer) releaseLane(pointer.lane);
+    releaseInput(`pointer:${e.pointerId}`);
   };
 
   const clearPlayTimer = () => {
@@ -1727,6 +1718,7 @@ function RhythmGame({
       frozenRawRef.current = -LEAD_IN_MS / 1000;
       lastNowRef.current = -Infinity;
       audioPlayingRef.current = false;
+      resetReceptorState();
       updateRhythmRun("paused", now());
       setNeedTap(true);
     });
@@ -1750,6 +1742,7 @@ function RhythmGame({
   // whatever start latency the element actually has.
   const startPlayback = () => {
     clearPlayTimer();
+    resetReceptorState();
     resumePendingRef.current = false;
     audioPlayingRef.current = false;
     try {
@@ -1773,6 +1766,7 @@ function RhythmGame({
 
   const pauseRun = () => {
     if (finishedRef.current || pausedRef.current) return;
+    resetReceptorState();
     frozenRawRef.current = rawNow();
     anchorRef.current = null;
     resumePendingRef.current = false;
@@ -1813,27 +1807,42 @@ function RhythmGame({
     else pauseRun();
   };
 
-  // The element confirmed playback. On a resume, anchor the
-  // clock to where the audio actually is; on the initial start
-  // the lead-in anchor is already running and drift sync takes
-  // it from here.
+  // The element confirmed playback. Anchor the clock to where
+  // the audio actually is: on a resume that is the frozen
+  // position plus however far it advanced; on the initial start
+  // it absorbs the element's start latency in one step (before
+  // the first note lands) instead of slewing toward currentTime
+  // frame by frame (frame-stability fix). Later "playing"
+  // events mid-song (after a stall) leave the anchor to the
+  // drift check.
   const onAudioPlaying = () => {
     audioPlayingRef.current = true;
-    if (!resumePendingRef.current) return;
-    resumePendingRef.current = false;
-    const advanced = Math.max(
-      0,
-      audio.currentTime - pausedAudioPosRef.current,
-    );
-    anchorRef.current = {
-      perfMs: performance.now(),
-      songSec: frozenRawRef.current + advanced,
-    };
-    lastSyncPerfRef.current = performance.now();
+    if (pausedRef.current || finishedRef.current) return;
+    if (resumePendingRef.current) {
+      resumePendingRef.current = false;
+      const advanced = Math.max(
+        0,
+        audio.currentTime - pausedAudioPosRef.current,
+      );
+      anchorRef.current = {
+        perfMs: performance.now(),
+        songSec: frozenRawRef.current + advanced,
+      };
+      lastSyncPerfRef.current = performance.now();
+      return;
+    }
+    if (anchorRef.current && rawNow() < 2 && Number.isFinite(audio.currentTime)) {
+      anchorRef.current = {
+        perfMs: performance.now(),
+        songSec: audio.currentTime,
+      };
+      lastSyncPerfRef.current = performance.now();
+    }
   };
 
   const stopPlayback = () => {
     clearPlayTimer();
+    resetReceptorState();
     resumePendingRef.current = false;
     audioPlayingRef.current = false;
     anchorRef.current = null;
@@ -1854,25 +1863,39 @@ function RhythmGame({
     onQuit();
   };
 
-  // Keyboard input.
+  // Keyboard input, plus window-level release guards
+  // (stuck-receptor fix): a pointer released outside the field,
+  // a system-cancelled touch, or the window losing focus must
+  // still release/reset the receptors. Releases are idempotent,
+  // so these firing alongside the field's own handlers is fine.
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       if (e.repeat) return;
       const lane = KEY_TO_LANE[e.key.toLowerCase()];
       if (lane === undefined) return;
       e.preventDefault();
-      pressLane(lane, e.timeStamp);
+      pressLane(lane, e.timeStamp, `key:${e.code || e.key.toLowerCase()}`);
     };
     const up = (e: KeyboardEvent) => {
       const lane = KEY_TO_LANE[e.key.toLowerCase()];
       if (lane === undefined) return;
-      releaseLane(lane);
+      releaseInput(`key:${e.code || e.key.toLowerCase()}`);
     };
+    const pointerDone = (e: PointerEvent) => {
+      releaseInput(`pointer:${e.pointerId}`);
+    };
+    const blur = () => resetReceptorState();
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
+    window.addEventListener("pointerup", pointerDone);
+    window.addEventListener("pointercancel", pointerDone);
+    window.addEventListener("blur", blur);
     return () => {
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);
+      window.removeEventListener("pointerup", pointerDone);
+      window.removeEventListener("pointercancel", pointerDone);
+      window.removeEventListener("blur", blur);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -1924,10 +1947,49 @@ function RhythmGame({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Main loop: start playback, drift-sync the clock, miss sweep,
-  // drawing. The song was fully prepared before this screen
-  // opened, so starting here is instant; notes fall through the
-  // lead-in and the element starts as the clock crosses zero.
+  // Playfield size cache (frame-stability fix): ResizeObserver
+  // keeps sizeRef / fieldRectRef / the canvas backing store
+  // current, so draw() and pointer handling never read layout.
+  // DPR is capped at MAX_CANVAS_DPR (1.5).
+  useEffect(() => {
+    const field = fieldRef.current;
+    const canvas = canvasRef.current;
+    if (!field || !canvas) return;
+    const apply = () => {
+      const rect = field.getBoundingClientRect();
+      const w = Math.round(rect.width);
+      const h = Math.round(rect.height);
+      if (w === 0 || h === 0) return;
+      const dpr = Math.min(MAX_CANVAS_DPR, window.devicePixelRatio || 1);
+      fieldRectRef.current = { left: rect.left, width: rect.width };
+      if (
+        sizeRef.current.w !== w ||
+        sizeRef.current.h !== h ||
+        sizeRef.current.dpr !== dpr
+      ) {
+        sizeRef.current = { w, h, dpr };
+        canvas.width = Math.round(w * dpr);
+        canvas.height = Math.round(h * dpr);
+        canvasCtxRef.current = null;
+      }
+    };
+    apply();
+    const observer = new ResizeObserver(apply);
+    observer.observe(field);
+    window.addEventListener("resize", apply);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", apply);
+    };
+  }, []);
+
+  // Main loop: start playback, drift-check the clock, miss sweep,
+  // drawing. The song was fully downloaded and prepared before
+  // this screen opened, so starting here is instant; notes fall
+  // through the lead-in and the element starts as the clock
+  // crosses zero. Logic runs every animation frame; the canvas
+  // redraw is paced to a fixed 60fps (DRAW_INTERVAL_MS) so the
+  // picture is steady instead of chasing the refresh rate.
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -1938,7 +2000,8 @@ function RhythmGame({
 
     let raf = 0;
     let lastProgressAt = 0;
-    const frame = () => {
+    let nextDrawAt = 0;
+    const frame = (frameTime: number) => {
       raf = requestAnimationFrame(frame);
       const perfNow = performance.now();
       syncClockToAudio(perfNow);
@@ -1982,13 +2045,25 @@ function RhythmGame({
         }
       }
 
-      if (perfNow - lastProgressAt > 250) {
+      if (perfNow - lastProgressAt > 500) {
         lastProgressAt = perfNow;
         const pct = `${Math.min(1, Math.max(0, t / chart.endAtSec)) * 100}%`;
         if (progressBarRef.current) progressBarRef.current.style.width = pct;
         if (progressDotRef.current) progressDotRef.current.style.left = pct;
       }
-      draw(canvas, t);
+      // Fixed 60fps pacing: draw on a steady cadence anchored to
+      // the rAF timestamp (with a small early tolerance so 60Hz
+      // vsync jitter cannot halve the rate); if a frame arrives
+      // very late (tab switch, long task), resync instead of
+      // bursting catch-up draws. Paused / need-tap still redraws
+      // on the same cadence so pressed receptors stay responsive.
+      if (frameTime + DRAW_EPSILON_MS >= nextDrawAt) {
+        nextDrawAt =
+          frameTime - nextDrawAt > DRAW_INTERVAL_MS * 2
+            ? frameTime + DRAW_INTERVAL_MS
+            : nextDrawAt + DRAW_INTERVAL_MS;
+        draw(canvas, t, perfNow);
+      }
     };
     raf = requestAnimationFrame(frame);
     return () => {
@@ -2002,24 +2077,14 @@ function RhythmGame({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const draw = (canvas: HTMLCanvasElement, t: number) => {
-    const parent = canvas.parentElement;
-    if (!parent) return;
-    const w = parent.clientWidth;
-    const h = parent.clientHeight;
+  const draw = (canvas: HTMLCanvasElement, t: number, perfNow: number) => {
+    // Size/DPR from the ResizeObserver cache — no layout reads.
+    const { w, h, dpr } = sizeRef.current;
     if (w === 0 || h === 0) return;
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
-      canvas.width = Math.round(w * dpr);
-      canvas.height = Math.round(h * dpr);
-      canvasCtxRef.current = null;
-    }
-    sizeRef.current = { w, h };
     if (!canvasCtxRef.current) canvasCtxRef.current = canvas.getContext("2d");
     const ctx = canvasCtxRef.current;
     if (!ctx) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const perfNow = performance.now();
 
     const judgeY = h - JUDGE_Y_FROM_BOTTOM;
     const topW = w * 0.58;
@@ -2043,11 +2108,13 @@ function RhythmGame({
     const yAt = (noteT: number): number =>
       judgeY - ((noteT - t) / APPROACH_SEC) * (judgeY + 70);
 
-    // Static stage (background gradient, spotlight, lane tints,
-    // separators, vignette) is pre-rendered once per size into an
-    // offscreen canvas: rebuilding a dozen gradients every frame
-    // was part of the opening hitch on phones. Per frame we only
-    // blit it, twinkle the stars, and overlay lane flashes.
+    // Static stage (background gradient, spotlight, stars, lane
+    // tints, separators, vignette, judgement line) is pre-rendered
+    // once per size into an offscreen canvas: rebuilding a dozen
+    // gradients every frame was part of the opening hitch on
+    // phones. Per draw we only blit it and overlay pressed lanes,
+    // beat lines, notes and receptors. Stars are baked in static
+    // (frame-stability fix: no per-frame twinkle pass).
     const bgKey = `${w}x${h}@${dpr}`;
     if (!stageCache || stageCache.key !== bgKey) {
       const off = document.createElement("canvas");
@@ -2068,6 +2135,14 @@ function RhythmGame({
         spot.addColorStop(1, "rgba(139,92,246,0)");
         octx.fillStyle = spot;
         octx.fillRect(0, 0, w, h);
+        octx.fillStyle = "#ffffff";
+        for (const star of STARS) {
+          octx.globalAlpha = star.alpha;
+          octx.beginPath();
+          octx.arc(star.x * w, star.y * h, star.r, 0, Math.PI * 2);
+          octx.fill();
+        }
+        octx.globalAlpha = 1;
         for (let lane = 0; lane < 4; lane++) {
           const color = LANE_COLORS[lane] ?? "#fff";
           octx.beginPath();
@@ -2103,45 +2178,34 @@ function RhythmGame({
         octx.fillStyle = vignette;
         octx.fillRect(0, 0, w, h);
         // Judgement line baked in too (2026-12-17 lag fix): it
-        // never moves, so its gradient + shadowBlur belong in the
-        // cache, not in every frame. Notes still draw over it.
+        // never moves, so its gradient belongs in the cache, not
+        // in every frame. No shadowBlur glow (frame-stability
+        // fix). Notes still draw over it.
         const lineGrad = octx.createLinearGradient(0, 0, w, 0);
         lineGrad.addColorStop(0, "rgba(255,217,138,0)");
         lineGrad.addColorStop(0.12, "rgba(255,217,138,0.75)");
         lineGrad.addColorStop(0.5, "rgba(255,236,190,0.95)");
         lineGrad.addColorStop(0.88, "rgba(255,217,138,0.75)");
         lineGrad.addColorStop(1, "rgba(255,217,138,0)");
-        octx.save();
-        octx.shadowColor = "rgba(255,200,100,0.8)";
-        octx.shadowBlur = 10;
         octx.strokeStyle = lineGrad;
         octx.lineWidth = 2.5;
         octx.beginPath();
         octx.moveTo(0, judgeY);
         octx.lineTo(w, judgeY);
         octx.stroke();
-        octx.restore();
       }
       stageCache = { key: bgKey, canvas: off };
     }
     ctx.drawImage(stageCache.canvas, 0, 0, w, h);
-    for (const star of STARS) {
-      const twinkle = 0.10 + 0.16 * (0.5 + 0.5 * Math.sin(perfNow / 900 + star.phase * Math.PI * 2));
-      ctx.globalAlpha = twinkle;
-      ctx.fillStyle = "#ffffff";
-      ctx.beginPath();
-      ctx.arc(star.x * w, star.y * h, star.r, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.globalAlpha = 1;
 
-    // Lane flash / press brightening over the cached tints.
+    // Pressed-lane brightening over the cached tints (the hit
+    // flash overlay was removed in the frame-stability fix; the
+    // receptor highlight below carries hit feedback). The
+    // pressed deadline is the stuck-receptor fail-safe: past it
+    // the lane reads unpressed even if a release was lost.
     for (let lane = 0; lane < 4; lane++) {
-      const flashAge = perfNow - (flashRef.current[lane]?.at ?? 0);
-      const flash = flashAge < 220 ? 1 - flashAge / 220 : 0;
-      const pressed = pressedRef.current[lane];
-      const alpha = flash * 0.16 + (pressed ? 0.07 : 0);
-      if (alpha <= 0.003) continue;
+      if (!pressedRef.current[lane]) continue;
+      if (perfNow >= (pressedUntilRef.current[lane] ?? 0)) continue;
       const color = LANE_COLORS[lane] ?? "#fff";
       ctx.beginPath();
       ctx.moveTo(edgeX(lane, 0), 0);
@@ -2149,10 +2213,7 @@ function RhythmGame({
       ctx.lineTo(edgeX(lane + 1, judgeY + 44), judgeY + 44);
       ctx.lineTo(edgeX(lane, judgeY + 44), judgeY + 44);
       ctx.closePath();
-      // Flat fill at the gradient's mid alpha (2026-12-17 lag
-      // fix): rebuilding four gradients per frame for a 220ms
-      // flash bought nothing visible.
-      ctx.fillStyle = hexA(color, alpha * 0.7);
+      ctx.fillStyle = hexA(color, 0.05);
       ctx.fill();
     }
 
@@ -2218,72 +2279,31 @@ function RhythmGame({
       ctx.globalAlpha = 1;
     }
 
-    // The four receptors: pre-rendered sprites (2026-12-17 lag
-    // fix) — the radial-gradient glass fill + shadowBlur glow
-    // used to be recomputed for all four circles every frame.
-    // Variants: idle / pressed (bright fill) / flash (idle fill,
-    // glow on, for the 190ms after a hit). Pop just scales the
-    // blit, glow included, exactly as before.
+    // The four receptors: pre-rendered flat sprites (2026-12-17
+    // lag fix, glow removed in the frame-stability fix).
+    // Variants: idle / pressed (bright fill) / flash (bright ring
+    // after a hit). Both highlights expire on hard deadlines
+    // (stuck-receptor fix), so neither can stay lit past
+    // RECEPTOR_PRESSED_MS / RECEPTOR_FLASH_MS from the press/hit
+    // that lit it, whatever happens to the release event.
+    // Fixed size, no pop scaling.
     for (let lane = 0; lane < 4; lane++) {
       const cx = laneCenterX(lane, judgeY);
       const baseR = Math.min(40, laneWidthAt(judgeY) * 0.37);
       const flash = flashRef.current[lane];
-      const flashAge = perfNow - (flash?.at ?? 0);
-      const pop =
-        flashAge < 190 && flash?.judge !== "tap"
-          ? 1 + (flash?.judge === "perfect" ? 0.2 : 0.13) * (1 - flashAge / 190)
-          : 1;
-      const r = baseR * pop;
-      const pressed = pressedRef.current[lane];
-      const variant = pressed ? "pressed" : flashAge < 190 ? "flash" : "idle";
+      const r = baseR;
+      const pressed =
+        pressedRef.current[lane] &&
+        perfNow < (pressedUntilRef.current[lane] ?? 0);
+      const variant = pressed
+        ? "pressed"
+        : perfNow < (flash?.until ?? 0)
+          ? "flash"
+          : "idle";
       const sprite = receptorSprite(lane, variant);
       const dest = RECEPTOR_SPRITE_SIZE * (r / RECEPTOR_SPRITE_R);
       ctx.drawImage(sprite, cx - dest / 2, judgeY - dest / 2, dest, dest);
     }
-
-    // Expanding hit rings + particles, additive so they glow.
-    ctx.save();
-    ctx.globalCompositeOperation = "lighter";
-    ringsRef.current = ringsRef.current.filter((ring) => perfNow - ring.start < 380);
-    for (const ring of ringsRef.current) {
-      const p = (perfNow - ring.start) / 380;
-      const ease = 1 - (1 - p) * (1 - p);
-      const baseR = Math.min(40, laneWidthAt(judgeY) * 0.37);
-      ctx.globalAlpha = (1 - p) * 0.85 * ring.strength;
-      ctx.strokeStyle = ring.color;
-      ctx.lineWidth = 3.2 * (1 - p) + 0.8;
-      ctx.beginPath();
-      ctx.arc(
-        laneCenterX(ring.lane, judgeY),
-        judgeY,
-        baseR * (1 + 1.15 * ease * ring.strength),
-        0,
-        Math.PI * 2,
-      );
-      ctx.stroke();
-    }
-    const dt = 1 / 60;
-    particlesRef.current = particlesRef.current.filter((p) => p.life > 0);
-    for (const p of particlesRef.current) {
-      p.life -= dt;
-      p.x += p.vx * dt;
-      p.y += p.vy * dt;
-      p.vy += 300 * dt;
-      const alpha = Math.max(0, p.life / p.maxLife);
-      ctx.globalAlpha = alpha;
-      ctx.fillStyle = p.color;
-      if (p.spark) {
-        const s = p.size * 2.4 * alpha + 1;
-        ctx.fillRect(p.x - s, p.y - 1, s * 2, 2);
-        ctx.fillRect(p.x - 1, p.y - s, 2, s * 2);
-      } else {
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.size * (0.5 + alpha * 0.5), 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-    ctx.restore();
-    ctx.globalAlpha = 1;
 
   };
 
@@ -2310,12 +2330,12 @@ function RhythmGame({
             <div className="relative mt-2 h-1.5 overflow-visible rounded-full bg-white/12 shadow-[inset_0_1px_2px_rgba(0,0,0,0.5)]">
               <div
                 ref={progressBarRef}
-                className="h-full rounded-full bg-gradient-to-r from-[#e58bb1] via-[#ffd98a] to-[#e5484d] shadow-[0_0_10px_rgba(255,190,100,0.65)] transition-[width] duration-300"
+                className="h-full rounded-full bg-gradient-to-r from-[#e58bb1] via-[#ffd98a] to-[#e5484d]"
                 style={{ width: "0%" }}
               />
               <span
                 ref={progressDotRef}
-                className="absolute top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#ffe9bd] shadow-[0_0_8px_rgba(255,217,138,0.9)] transition-[left] duration-300"
+                className="absolute top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#ffe9bd]"
                 style={{ left: "0%" }}
               />
             </div>
@@ -2324,7 +2344,7 @@ function RhythmGame({
             type="button"
             onClick={togglePause}
             aria-label={paused ? "繼續演奏" : "暫停"}
-            className="mt-2 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/10 shadow-[inset_0_1px_0_rgba(255,255,255,0.25)] ring-1 ring-white/20 backdrop-blur transition-transform active:scale-95"
+            className="mt-2 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/10 shadow-[inset_0_1px_0_rgba(255,255,255,0.25)] ring-1 ring-white/20 transition-transform active:scale-95"
           >
             {paused ? <Play size={18} aria-hidden /> : <Pause size={18} aria-hidden />}
           </button>
@@ -2335,7 +2355,7 @@ function RhythmGame({
               setQuitConfirm(true);
             }}
             aria-label="放棄這次演奏"
-            className="mt-2 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/10 shadow-[inset_0_1px_0_rgba(255,255,255,0.25)] ring-1 ring-white/20 backdrop-blur transition-transform active:scale-95"
+            className="mt-2 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/10 shadow-[inset_0_1px_0_rgba(255,255,255,0.25)] ring-1 ring-white/20 transition-transform active:scale-95"
           >
             <X size={18} aria-hidden />
           </button>
@@ -2358,8 +2378,8 @@ function RhythmGame({
               27→13.5px; the small COMBO / FAST·SLOW labels floor
               at 8px so they stay readable). The combo line's height
               is reserved so the judgement doesn't jump when a combo
-              starts or breaks, and the pop animations grow from the
-              right edge so they never spill off-screen. */}
+              starts or breaks. Plain text updates only — no pop
+              animation (frame-stability fix). */}
           {/* Static nodes painted imperatively by paintCombo /
               showJudge (2026-12-17 lag fix) — no React re-render
               per hit. Visibility (not display) keeps the layout
@@ -2368,7 +2388,7 @@ function RhythmGame({
             <div className="flex h-[23px] items-start justify-end">
               <p
                 ref={comboElRef}
-                className="origin-right text-[23px] font-black leading-none tabular-nums text-white drop-shadow-[0_1px_7px_rgba(0,0,0,0.65)]"
+                className="origin-right text-[23px] font-black leading-none tabular-nums text-white"
                 style={{ visibility: "hidden" }}
               >
                 <span ref={comboNumRef}>0</span>
@@ -2473,14 +2493,15 @@ function hexA(hex: string, alpha: number): string {
 }
 
 // Pre-rendered stage background + note pill sprites (2026-12-15
-// perf pass): shadowBlur and gradient fills per note per frame
-// were a measurable slice of the opening hitch on phones.
+// perf pass): gradient fills per note per frame were a
+// measurable slice of the opening hitch on phones. Frame-
+// stability fix: sprites are flat (no baked glow, no padding),
+// so each blit covers exactly the pill and nothing more.
 let stageCache: { key: string; canvas: HTMLCanvasElement } | null = null;
 const noteSpriteCache = new Map<string, HTMLCanvasElement>();
-// Sprite geometry: pill drawn at 2x (200x46) centred in a
-// 264x84 canvas so the baked glow has room.
-const NOTE_SPRITE_W = 264;
-const NOTE_SPRITE_H = 84;
+// Sprite geometry: the pill itself at 2x (200x46), no padding.
+const NOTE_SPRITE_W = 200;
+const NOTE_SPRITE_H = 46;
 const NOTE_PILL_W = 200;
 const NOTE_PILL_H = 46;
 
@@ -2495,11 +2516,6 @@ function noteSprite(color: string, missed: boolean): HTMLCanvasElement {
   if (ctx) {
     const cx = NOTE_SPRITE_W / 2;
     const cy = NOTE_SPRITE_H / 2;
-    ctx.save();
-    if (!missed) {
-      ctx.shadowColor = color;
-      ctx.shadowBlur = 30;
-    }
     const grad = ctx.createLinearGradient(0, cy - NOTE_PILL_H / 2, 0, cy + NOTE_PILL_H / 2);
     grad.addColorStop(0, hexA("#ffffff", missed ? 0.25 : 0.5));
     grad.addColorStop(0.35, color);
@@ -2507,7 +2523,6 @@ function noteSprite(color: string, missed: boolean): HTMLCanvasElement {
     ctx.fillStyle = grad;
     roundRect(ctx, cx - NOTE_PILL_W / 2, cy - NOTE_PILL_H / 2, NOTE_PILL_W, NOTE_PILL_H, NOTE_PILL_H / 2);
     ctx.fill();
-    ctx.restore();
     ctx.strokeStyle = "rgba(255,255,255,0.65)";
     ctx.lineWidth = 2.4;
     roundRect(ctx, cx - NOTE_PILL_W / 2, cy - NOTE_PILL_H / 2, NOTE_PILL_W, NOTE_PILL_H, NOTE_PILL_H / 2);
@@ -2535,12 +2550,13 @@ function drawNotePill(
   ctx.drawImage(noteSprite(color, missed), cx - destW / 2, cy - destH / 2, destW, destH);
 }
 
-// Receptor sprites (2026-12-17 lag fix): double-ring glass
-// circles with the glow baked in, one per lane × variant
-// (idle / pressed / flash). Drawn at 2x around a 40px radius
-// with padding for the shadowBlur, scaled on blit for the pop.
+// Receptor sprites (2026-12-17 lag fix): flat double-ring
+// circles, one per lane × variant (idle / pressed / flash).
+// Drawn at 2x around a 40px radius with minimal padding (the
+// glow and its 30px pad were removed in the frame-stability
+// fix); flash reads as a brighter, thicker ring.
 const RECEPTOR_SPRITE_R = 40;
-const RECEPTOR_SPRITE_PAD = 30;
+const RECEPTOR_SPRITE_PAD = 4;
 const RECEPTOR_SPRITE_SIZE = (RECEPTOR_SPRITE_R + RECEPTOR_SPRITE_PAD) * 2;
 const receptorSpriteCache = new Map<string, HTMLCanvasElement>();
 
@@ -2561,11 +2577,6 @@ function receptorSprite(
     ctx.scale(2, 2);
     const c = RECEPTOR_SPRITE_SIZE / 2;
     const r = RECEPTOR_SPRITE_R;
-    ctx.save();
-    if (variant !== "idle") {
-      ctx.shadowColor = color;
-      ctx.shadowBlur = 18;
-    }
     const fill = ctx.createRadialGradient(c, c - r * 0.35, r * 0.1, c, c, r);
     if (pressed) {
       fill.addColorStop(0, hexA("#ffffff", 0.85));
@@ -2580,11 +2591,10 @@ function receptorSprite(
     ctx.arc(c, c, r, 0, Math.PI * 2);
     ctx.fillStyle = fill;
     ctx.fill();
-    ctx.restore();
     ctx.beginPath();
     ctx.arc(c, c, r, 0, Math.PI * 2);
-    ctx.strokeStyle = hexA(color, pressed ? 1 : 0.85);
-    ctx.lineWidth = 3;
+    ctx.strokeStyle = hexA(color, variant === "idle" ? 0.85 : 1);
+    ctx.lineWidth = variant === "flash" ? 4.5 : 3;
     ctx.stroke();
     ctx.beginPath();
     ctx.arc(c, c, r * 0.76, 0, Math.PI * 2);

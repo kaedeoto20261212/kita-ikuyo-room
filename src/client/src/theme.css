@@ -96,14 +96,6 @@
 }
 .float-up { animation: float-up 2.2s ease-out forwards; }
 
-@keyframes drift-down {
-  0% { transform: translateY(-4%) translateX(0) rotate(0deg); opacity: 0; }
-  12% { opacity: 0.9; }
-  88% { opacity: 0.9; }
-  100% { transform: translateY(46vh) translateX(18px) rotate(160deg); opacity: 0; }
-}
-.season-particle { animation: drift-down linear infinite; }
-
 @keyframes bubble-in {
   from { opacity: 0; transform: translateY(6px) scale(0.97); }
   to { opacity: 1; transform: translateY(0) scale(1); }
@@ -112,71 +104,19 @@
 
 @media (prefers-reduced-motion: reduce) {
   .kita-idle, .kita-jump, .kita-sway, .kita-sleep,
-  .sparkle, .season-particle, .bubble-in {
+  .sparkle, .bubble-in {
     animation: none;
   }
 }
 
-/* Window weather overlays: rain streaks, drifting clouds/fog, lightning,
-   twinkling city lights. Layer sits over the room photo, under Kita. */
+/* No window weather or time-of-day effects (2026-12-17, 玩家：
+   早晚特效跟天氣特效都取消）: the room scene is fixed daytime,
+   with no rain/snow/lightning/cloud/fog/season overlays and no
+   dawn/dusk/night tint. rain-fall stays for the raincoat
+   outfit's own effect (.outfit-rain below). */
 @keyframes rain-fall {
   from { background-position: 0 -240px; }
   to { background-position: -60px 240px; }
-}
-.weather-rain {
-  background-image: repeating-linear-gradient(
-    105deg,
-    transparent 0 14px,
-    rgba(210, 230, 255, 0.55) 14px 15px,
-    transparent 15px 30px
-  );
-  background-size: 120px 240px;
-  animation: rain-fall 0.55s linear infinite;
-}
-.weather-rain-heavy {
-  background-image: repeating-linear-gradient(
-    105deg,
-    transparent 0 9px,
-    rgba(200, 225, 255, 0.7) 9px 10.5px,
-    transparent 10.5px 20px
-  );
-  background-size: 100px 220px;
-  animation: rain-fall 0.38s linear infinite;
-}
-@keyframes cloud-drift {
-  from { transform: translateX(-6%); }
-  to { transform: translateX(6%); }
-}
-.weather-cloud { animation: cloud-drift 14s ease-in-out infinite alternate; }
-.weather-fog { animation: cloud-drift 20s ease-in-out infinite alternate; }
-@keyframes lightning-flash {
-  0%, 91%, 94%, 100% { opacity: 0; }
-  92%, 93.2% { opacity: 0.55; }
-}
-.weather-lightning { animation: lightning-flash 7s linear infinite; }
-@keyframes twinkle {
-  0%, 100% { opacity: 0.25; }
-  50% { opacity: 1; }
-}
-.weather-twinkle { animation: twinkle 2.6s ease-in-out infinite; }
-@keyframes sun-glow {
-  0%, 100% { opacity: 0.75; }
-  50% { opacity: 1; }
-}
-.weather-sun { animation: sun-glow 5s ease-in-out infinite; }
-@keyframes wind-streak {
-  from { transform: translateX(-12%); opacity: 0; }
-  25% { opacity: 0.7; }
-  to { transform: translateX(12%); opacity: 0; }
-}
-.weather-wind { animation: wind-streak 3.2s ease-in-out infinite; }
-
-@media (prefers-reduced-motion: reduce) {
-  .weather-rain, .weather-rain-heavy, .weather-cloud, .weather-fog,
-  .weather-lightning, .weather-twinkle, .weather-sun, .weather-wind {
-    animation: none;
-  }
-  .weather-lightning { opacity: 0; }
 }
 
 /* ---- Animated outfits (2026-12-12) ----------------------------------
@@ -247,6 +187,13 @@
   100% { transform: scale(1) rotate(0deg); }
 }
 .outfit-enter { animation: outfit-enter-pop 0.55s ease-out; transform-origin: 50% 98%; }
+/* Idle bob (2026-12-17): the only outfit animation left — per-outfit
+   motion loops, particles and auras are switched off. */
+.outfit-idle-bob { animation: outfit-idle-bob 2.4s ease-in-out infinite; }
+@keyframes outfit-idle-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-2.2cqw); }
+}
 
 /* Auras behind the figure */
 .outfit-aura {
@@ -1941,30 +1888,19 @@
 }
 
 /* 練團室 rhythm game (2026-12-15) */
-.rhythm-judge-pop { animation: rhythm-judge-pop .38s cubic-bezier(.2,1.6,.4,1) both; }
-@keyframes rhythm-judge-pop {
-  0% { opacity: 0; transform: scale(1.55); }
-  45% { opacity: 1; transform: scale(1); }
-  100% { opacity: .96; transform: scale(.97); }
-}
-.rhythm-combo-pop { animation: rhythm-combo-pop .22s ease-out both; }
-@keyframes rhythm-combo-pop {
-  0% { transform: scale(1.28); }
-  100% { transform: scale(1); }
-}
 .rhythm-result-in { animation: rhythm-result-in .55s cubic-bezier(.2,1.4,.4,1) both; }
 @keyframes rhythm-result-in {
   0% { opacity: 0; transform: scale(.7) translateY(24px); }
   100% { opacity: 1; transform: scale(1) translateY(0); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .rhythm-judge-pop, .rhythm-combo-pop, .rhythm-result-in {
+  .rhythm-result-in {
     animation: none !important;
   }
 }
 
 /* While 練團室／日麻館 covers the room, freeze every room animation
-   underneath it (weather, outfit motion, sparkles) so the game
+   underneath it (outfit motion, sparkles) so the game
    gets the whole frame budget (2026-12-17 lag fix). Scoped to
    <main>; the game dialogs live outside it. */
 .room-paused, .room-paused *, .room-paused *::before, .room-paused *::after {

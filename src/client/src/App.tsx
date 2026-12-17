@@ -27,7 +27,7 @@ Users, Volume2, VolumeX, X
 import { api, type ApiResponse } from "./api";
 import { PublicPanel, WelcomeModal } from "./publicUi";
 import { getPlayerName, hasPlayerName, saveRecoveryNotice } from "./localSave";
-import { OUTFIT_MOTIONS, OutfitFigure } from "./outfitMotion";
+import { OutfitFigure } from "./outfitMotion";
 import { consumeInterruptedRhythmRun } from "./rhythmRunLog";
 import { primeCardAudio } from "./cardAudio";
 import { primeBattleAudio } from "./battleAudio";
@@ -248,43 +248,12 @@ const MEMBER_IMAGES: Record<string, { src: string; alt: string }> = {
   山田涼: { src: memberRyoImg, alt: "山田涼抱著藍色貝斯，表情冷淡帥氣" },
 };
 
-function useTaipeiNow() {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), 30_000);
-    return () => clearInterval(t);
-  }, []);
-  const parts = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Asia/Taipei",
-    hour: "2-digit",
-    minute: "2-digit",
-    month: "numeric",
-    hour12: false,
-  }).formatToParts(now);
-  const get = (type: string) =>
-    Number(parts.find((p) => p.type === type)?.value ?? 0);
-  return { hour: get("hour") % 24, minute: get("minute"), month: get("month") };
-}
-
-function phaseOf(hour: number) {
-  if (hour >= 5 && hour < 8)
-    return { tint: "linear-gradient(180deg, rgba(255,183,140,.28), rgba(255,214,190,.05) 55%)", dim: undefined };
-  if (hour >= 8 && hour < 17)
-    return { tint: "linear-gradient(180deg, rgba(255,255,255,0), rgba(255,240,214,.08))", dim: undefined };
-  if (hour >= 17 && hour < 19)
-    return { tint: "linear-gradient(180deg, rgba(255,140,90,.42), rgba(190,90,140,.24) 70%)", dim: "brightness(.88) saturate(1.05)" };
-  return { tint: "radial-gradient(ellipse 70% 55% at 78% 68%, rgba(255,196,110,.34), transparent 65%), linear-gradient(180deg, rgba(24,30,78,.58), rgba(52,40,96,.4) 75%)", dim: "brightness(.66) saturate(.92)" };
-}
-
-function seasonOf(month: number) {
-  if (month >= 3 && month <= 5)
-    return { particle: "#f7b8cd", shape: "50% 0 50% 0" };
-  if (month >= 6 && month <= 8)
-    return { particle: "#ffd98a", shape: "50%" };
-  if (month >= 9 && month <= 11)
-    return { particle: "#e8a05c", shape: "50% 0 50% 0" };
-  return { particle: "#ffffff", shape: "50%" };
-}
+// Fixed daytime scene (2026-12-17): the room always shows the
+// original daytime base image at its own brightness and colours —
+// no time-of-day tint/dim, and no weather scenery or animated
+// weather overlays (rain/snow/lightning/clouds/fog/season
+// particles). The weather badge, temperature text and weather
+// data refresh in the header are unaffected.
 
 function moodLabel(room: Room): string {
   if (room.hunger < 30) return "肚子餓了";
@@ -293,217 +262,6 @@ function moodLabel(room: Room): string {
   if (room.mood >= 65) return "元氣滿滿";
   if (room.mood >= 45) return "心情不錯";
   return "想被陪陪";
-}
-
-type WeatherCondition =
-  | "sunny" | "partly" | "cloudy" | "overcast"
-  | "rain" | "storm" | "fog" | "snow" | "wind" | "none";
-
-// Map the server's Traditional Chinese weather description to the visual
-// condition painted over the window, so text and scene always agree.
-function conditionOf(desc: string | undefined): WeatherCondition {
-  if (!desc) return "none";
-  if (desc.includes("雷")) return "storm";
-  if (desc.includes("雨")) return "rain";
-  if (desc.includes("雪")) return "snow";
-  if (desc.includes("霧") || desc.includes("霾")) return "fog";
-  if (desc.includes("陰")) return "overcast";
-  if (desc.includes("晴時多雲")) return "partly";
-  if (desc.includes("多雲")) return "cloudy";
-  if (desc.includes("晴")) return "sunny";
-  if (desc.includes("風")) return "wind";
-  return "none";
-}
-
-const WINDOW_MASK =
-  "linear-gradient(180deg, black 52%, transparent 90%)";
-
-function WeatherLayer({
-  condition,
-  hour,
-}: {
-  condition: WeatherCondition;
-  hour: number;
-}) {
-  const night = hour >= 19 || hour < 5;
-  const day = hour >= 6 && hour < 18;
-  const clouds = (count: number, color: string, opacity: number) => (
-    <div
-      className="weather-cloud absolute inset-x-0 top-0 h-[46%]"
-      style={{ maskImage: WINDOW_MASK, WebkitMaskImage: WINDOW_MASK }}
-      aria-hidden
-    >
-      {Array.from({ length: count }, (_, i) => (
-        <span
-          key={i}
-          className="absolute rounded-full blur-md"
-          style={{
-            left: `${(i * 23 + 4) % 82}%`,
-            top: `${6 + (i % 3) * 13}%`,
-            width: `${34 + (i % 3) * 14}%`,
-            height: "34%",
-            background: color,
-            opacity,
-          }}
-        />
-      ))}
-    </div>
-  );
-  return (
-    <div className="pointer-events-none absolute inset-0 z-[1]" aria-hidden>
-      {condition === "sunny" && day && (
-        <>
-          <div
-            className="weather-sun absolute inset-0"
-            style={{
-              background:
-                "radial-gradient(circle at 22% 12%, rgba(255,236,170,.75), rgba(255,214,120,.28) 34%, transparent 62%), linear-gradient(180deg, rgba(120,190,255,.34), transparent 55%)",
-            }}
-          />
-        </>
-      )}
-      {condition === "partly" && (
-        <>
-          {day && (
-            <div
-              className="weather-sun absolute inset-0"
-              style={{
-                background:
-                  "radial-gradient(circle at 24% 12%, rgba(255,236,170,.5), transparent 48%), linear-gradient(180deg, rgba(130,195,255,.2), transparent 55%)",
-              }}
-            />
-          )}
-          {clouds(4, "#ffffff", 0.55)}
-        </>
-      )}
-      {condition === "cloudy" && (
-        <>
-          <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(148,168,196,.34),transparent_62%)]" />
-          {clouds(6, "#eef2f7", 0.7)}
-        </>
-      )}
-      {condition === "overcast" && (
-        <>
-          <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(96,110,132,.5),rgba(96,110,132,.14)_68%)]" />
-          {clouds(6, "#c7d0dc", 0.8)}
-        </>
-      )}
-      {(condition === "rain" || condition === "storm") && (
-        <>
-          <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(70,92,128,.48),rgba(70,92,128,.16)_70%)]" />
-          {clouds(5, "#aebdd0", 0.75)}
-          <div
-            className={`absolute inset-0 ${condition === "storm" ? "weather-rain-heavy" : "weather-rain"}`}
-            style={{ maskImage: WINDOW_MASK, WebkitMaskImage: WINDOW_MASK }}
-          />
-          {/* Droplets on the glass */}
-          <div
-            className="absolute inset-0"
-            style={{ maskImage: WINDOW_MASK, WebkitMaskImage: WINDOW_MASK }}
-          >
-            {[6, 15, 24, 33, 44, 53, 62, 71, 80, 89, 12, 38, 58, 76, 95].map(
-              (left, i) => (
-                <span
-                  key={left}
-                  className="absolute rounded-full bg-white/50 blur-[1px]"
-                  style={{
-                    left: `${left}%`,
-                    top: `${(i * 11) % 52}%`,
-                    width: 5 + (i % 3) * 3,
-                    height: 7 + (i % 3) * 4,
-                  }}
-                />
-              ),
-            )}
-          </div>
-          {condition === "storm" && (
-            <div className="weather-lightning absolute inset-0 bg-[#eaf2ff]" />
-          )}
-        </>
-      )}
-      {condition === "fog" && (
-        <>
-          <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(226,232,238,.62),rgba(226,232,238,.3)_75%)]" />
-          <div className="weather-fog absolute inset-x-0 top-[8%] h-[52%]">
-            {[0, 1, 2].map((i) => (
-              <span
-                key={i}
-                className="absolute inset-x-[-10%] rounded-full bg-white/60 blur-xl"
-                style={{ top: `${i * 30}%`, height: "38%" }}
-              />
-            ))}
-          </div>
-        </>
-      )}
-      {condition === "snow" && (
-        <div
-          className="absolute inset-0 overflow-hidden"
-          style={{ maskImage: WINDOW_MASK, WebkitMaskImage: WINDOW_MASK }}
-        >
-          {[5, 14, 23, 34, 45, 56, 67, 78, 88, 95].map((left, i) => (
-            <span
-              key={left}
-              className="season-particle absolute top-0 block rounded-full bg-white"
-              style={{
-                left: `${left}%`,
-                width: 6 + (i % 3) * 3,
-                height: 6 + (i % 3) * 3,
-                animationDuration: `${6 + i * 1.1}s`,
-                animationDelay: `${i * 0.9}s`,
-              }}
-            />
-          ))}
-        </div>
-      )}
-      {condition === "wind" && (
-        <div className="absolute inset-x-0 top-[6%] h-[44%] overflow-hidden">
-          {[0, 1, 2, 3].map((i) => (
-            <span
-              key={i}
-              className="weather-wind absolute left-[6%] h-[3px] w-[52%] rounded-full bg-white/60 blur-[1px]"
-              style={{ top: `${12 + i * 20}%`, animationDelay: `${i * 0.7}s` }}
-            />
-          ))}
-        </div>
-      )}
-      {night && (
-        <>
-          {/* City lights twinkling through the high-rise window */}
-          <div
-            className="absolute inset-0"
-            style={{ maskImage: WINDOW_MASK, WebkitMaskImage: WINDOW_MASK }}
-          >
-            {[8, 18, 29, 41, 52, 63, 74, 85, 93, 13, 35, 57, 79].map(
-              (left, i) => (
-                <span
-                  key={left}
-                  className="weather-twinkle absolute rounded-full bg-[#ffd98a]"
-                  style={{
-                    left: `${left}%`,
-                    top: `${18 + ((i * 13) % 44)}%`,
-                    width: 4,
-                    height: 4,
-                    animationDelay: `${(i % 5) * 0.5}s`,
-                    boxShadow: "0 0 8px 2px rgba(255,205,110,.8)",
-                  }}
-                />
-              ),
-            )}
-          </div>
-          {(condition === "sunny" || condition === "partly" || condition === "none") && (
-            <div
-              className="absolute right-[10%] top-[5%] h-10 w-10 rounded-full"
-              style={{
-                background:
-                  "radial-gradient(circle at 38% 36%, #fffbe8, #f5e3ae 62%, rgba(245,227,174,0) 72%)",
-                boxShadow: "0 0 26px 8px rgba(255,240,190,.45)",
-              }}
-            />
-          )}
-        </>
-      )}
-    </div>
-  );
 }
 
 // Numeric stat chip (the old 精神/心情/肚子 bars are gone; every stat
@@ -672,9 +430,6 @@ type CardResult = {
 
 export function App() {
   const queryClient = useQueryClient();
-  const { hour, month } = useTaipeiNow();
-  const phase = phaseOf(hour);
-  const season = seasonOf(month);
   const [expanded, setExpanded] = useState(false);
   const [anim, setAnim] = useState<"idle" | "jump" | "sway" | "sleep">("idle");
   const [deltas, setDeltas] = useState<{ label: string; value: number }[]>([]);
@@ -686,26 +441,6 @@ export function App() {
   const [cardResult, setCardResult] = useState<CardResult | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [tab, setTab] = useState<"album" | "achieve" | "outfit" | "tasks" | "postcard" | "group" | "cards">("tasks");
-  // Animated outfits: each set loops its own motion; the toggle is a
-  // static mode for anyone who prefers still figures (the CSS also
-  // honours prefers-reduced-motion regardless of this switch).
-  const [motionOn, setMotionOn] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem("kita-outfit-motion") !== "off";
-    } catch {
-      return true;
-    }
-  });
-  const toggleMotion = () => {
-    setMotionOn((prev) => {
-      try {
-        localStorage.setItem("kita-outfit-motion", prev ? "off" : "on");
-      } catch {
-        // Storage unavailable; the toggle still applies this session.
-      }
-      return !prev;
-    });
-  };
   // Auto outfit (2026-12-13): when on, Kita changes into a random
   // UNLOCKED outfit once an hour. Locked outfits are never picked —
   // the candidate list is filtered to `unlocked` only, and the
@@ -907,7 +642,6 @@ export function App() {
       alive = false;
     };
   }, [needsEvImages]);
-  const condition = conditionOf(data?.weather?.desc);
 
   // Countdown ticker for cooldown buttons. Paused while 練團室／
   // 日麻館 is open (2026-12-17 lag fix): a whole-room re-render
@@ -1252,8 +986,8 @@ export function App() {
 
   return (
     <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
-      {/* room-paused freezes the room's CSS animations (weather,
-          outfit motion, sparkles) while a game covers it — the
+      {/* room-paused freezes the room's CSS animations (outfit
+          motion, sparkles) while a game covers it — the
           game dialogs render outside <main>, so their own
           animations keep running (2026-12-17 lag fix). While a
           練團室 song loads/plays the room unmounts entirely
@@ -1262,9 +996,9 @@ export function App() {
           back to the song list / result. */}
       {!rhythmTrimmed && (
       <main className={`mx-auto w-full max-w-md px-3 pb-safe-offset-4 pt-3 sm:max-w-2xl ${gameOpen ? "room-paused" : ""}`}>
-        {/* Header: title, weather, status bars (season/time-of-day and
-            weather update-time text removed 2026-12-13; the window
-            visuals still follow season, phase and weather) */}
+        {/* Header: title, weather badge, status bars (season/
+            time-of-day and weather update-time text removed
+            2026-12-13; scene fixed to daytime 2026-12-17) */}
         <section className="rounded-[28px] bg-[var(--surface)] p-4 shadow-[0_10px_30px_rgba(180,90,60,0.14)]">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <h1 className="flex items-center gap-1.5 text-xl font-black tracking-wide">
@@ -1536,32 +1270,7 @@ export function App() {
             src={roomImg}
             alt="寫實風少女樂手房間：高樓層落地窗俯瞰臺中市景，電吉他、唱片架與粉色床鋪"
             className="absolute inset-0 h-full w-full object-cover object-[50%_54%] sm:object-[50%_84%]"
-            style={{ filter: phase.dim }}
           />
-          {/* Window weather follows Taichung's real weather + time of day */}
-          <WeatherLayer condition={condition} hour={hour} />
-          <div
-            className="pointer-events-none absolute inset-0 z-[2]"
-            style={{ background: phase.tint }}
-            aria-hidden
-          />
-          {/* Season particles */}
-          <div className="pointer-events-none absolute inset-0 z-[3] overflow-hidden" aria-hidden>
-            {[8, 22, 38, 55, 70, 84, 94].map((left, i) => (
-              <span
-                key={left}
-                className="season-particle absolute top-0 block h-2.5 w-2.5"
-                style={{
-                  left: `${left}%`,
-                  background: season.particle,
-                  borderRadius: season.shape,
-                  animationDuration: `${7 + i * 1.7}s`,
-                  animationDelay: `${i * 1.3}s`,
-                }}
-              />
-            ))}
-          </div>
-
           {/* Speech bubble + friend chips (2026-12-13): the bubble
               spans the full width at the top (long lines wrap into
               fewer rows, capped height scrolls) and the friend
@@ -1649,9 +1358,8 @@ export function App() {
                 key={data?.outfit ?? "school"}
                 outfitId={data?.outfit ?? "school"}
                 src={OUTFIT_IMAGES[data?.outfit ?? "school"] ?? kitaImg}
-                alt={`Q版喜多郁代穿著${data?.outfits.find((o) => o.id === data.outfit)?.name ?? "學校制服"}，正在${OUTFIT_MOTIONS[data?.outfit ?? "school"]?.label ?? "元氣揮手跳跳"}`}
+                alt={`Q版喜多郁代穿著${data?.outfits.find((o) => o.id === data.outfit)?.name ?? "學校制服"}`}
                 variant="room"
-                motionOn={motionOn}
                 overrideClass={
                   anim === "jump"
                     ? "kita-jump"
@@ -2140,16 +1848,6 @@ export function App() {
                 <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5">
                   <button
                     type="button"
-                    aria-pressed={motionOn}
-                    aria-label={motionOn ? "關閉換裝動圖動作，改為靜態" : "開啟換裝動圖動作"}
-                    onClick={toggleMotion}
-                    className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-black text-white shadow-sm transition-transform active:scale-95 ${motionOn ? "bg-[#f06a8a]" : "bg-[#a07a68]"}`}
-                  >
-                    <Sparkles size={14} aria-hidden />
-                    動圖動作：{motionOn ? "開" : "關（靜態）"}
-                  </button>
-                  <button
-                    type="button"
                     aria-pressed={autoOutfitOn}
                     aria-label={autoOutfitOn ? "關閉自動換裝" : "開啟自動換裝，每小時自動更換已解鎖的服裝"}
                     onClick={toggleAutoOutfit}
@@ -2210,10 +1908,9 @@ export function App() {
                         <OutfitFigure
                           outfitId={o.id}
                           src={OUTFIT_IMAGES[o.id] ?? kitaImg}
-                          alt={`${o.name}造型，動作是${OUTFIT_MOTIONS[o.id]?.label ?? ""}`}
+                          alt={`${o.name}造型`}
                           variant="preview"
-                          motionOn={motionOn}
-                          locked={!o.unlocked}
+                                    locked={!o.unlocked}
                           imgClassName="h-[5.75rem] w-auto object-contain"
                         />
                         {!o.unlocked && (
@@ -2223,7 +1920,6 @@ export function App() {
                         )}
                       </div>
                       <p className="mt-1 text-xs font-black leading-tight">{o.name}</p>
-                      <p className="text-[11px] font-black leading-tight text-[#c2436b] dark:text-[#f7a8c4]">動作：{OUTFIT_MOTIONS[o.id]?.label}</p>
                       <p className="flex-1 text-[11px] font-bold leading-tight text-[var(--dim)]">{o.unlocked ? o.desc : `解鎖：${o.unlock}`}</p>
                       {o.unlocked ? (
                         <button type="button" disabled={busy || wearing}

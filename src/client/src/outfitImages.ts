@@ -4,11 +4,50 @@
 // every set normalized to the school uniform's size (character bbox
 // 780px on an 800px-tall canvas, same bottom line) so room and
 // wardrobe previews show one consistent size; previews lazy-load.
+// 2026-12-15: enclosed white background remnants (the opaque white
+// pockets left inside hair/arm/prop loops by the original cutout,
+// e.g. culture's side-ponytail loop) removed from 99 sets after a
+// per-component visual review of all 165, so those gaps are truly
+// transparent; legitimate white clothing/props kept intact.
 // 2026-12-13: elf/soccer/figure_skating/magical_girl/baseball plus
 // kyudo/rio_carnival/marching/countdown_gown had flat-cropped tops
 // (hair/wreath/cap/bow/feathers/plume/hat tip) and ballet a stray
 // artifact above the bun; all ten were redrawn complete and
 // re-normalized after a full 132-set top-edge scan.
+// 2026-12-17 white-fringe cleanup (玩家 circled steampunk's hair/arm
+// gap, gear holes and hair edges in the fixed-daytime room): the
+// earlier alpha 32-96 scan missed opaque white pockets and pale
+// fringe at other alphas. All 165 sets got edge-fringe recolor to
+// the nearest opaque core colour (alpha also cut around dark/
+// saturated cores; white lace/sleeves/eye-whites/watch faces kept),
+// steampunk's enclosed pockets (right hair/arm crescent, gear
+// holes) removed, and the nine soft-matte redraws above (their
+// luminance-keyed alpha left faces/white garments semi-transparent,
+// grey on dark backgrounds) reconstructed: alpha hardened, interior
+// opaque, enclosed garment holes filled, background gaps kept
+// transparent, low-alpha colour noise median-despckled. Those nine
+// are lossless webp; the rest q95-96/alpha-100, each verified on
+// the delivered file: zero pixels with alpha 32-96 and minRGB>=220
+// (was 73,521 across 165; kyudo 8,439, soccer 8,934,
+// figure_skating 7,206, baseball 6,763, marching 4,481,
+// magical_girl 7,720, steampunk 150 -> all 0).
+// 2026-12-17 late batch matte decontamination (玩家 still saw
+// enclosed white edges on sport/spring/korean/coat/hiking/idol/
+// scientist, idol_star clean as the quality baseline): the residue
+// was 1-3px semi-transparent pale fringe (white-bg alpha-matte
+// contamination) doubling up inside hair/shoulder gaps, not opaque
+// pockets — near-white component scan confirmed remaining white is
+// eye-whites/garments/lace. All 164 outfit sets got edge-band
+// (<=3px from transparent) coverage-estimated alpha + RGB
+// unmultiply toward the nearest opaque core colour, skipping
+// near-white cores entirely (white clothing/lace/eye-whites/watch
+// faces untouched), alpha floored at 45% of original so contours
+// are not eroded; pale edge pixels 55,639 -> 12,057 on delivered
+// files (remainder is legitimate pale props: umbrella, glow sticks,
+// snow fur, soccer ball, sparkles), q97/alpha-100, same names/sizes.
+// kita.webp (clay school uniform, already clean) restored
+// byte-identical. Full report + dark/light/checker sheets +
+// originals backup: ~/workspace/outfit-white-edge-report-2026-12-17/.
 import kitaImg from "./assets/kita.webp";
 import outfitYukataImg from "./assets/outfit-yukata.webp";
 import outfitChristmasImg from "./assets/outfit-christmas.webp";

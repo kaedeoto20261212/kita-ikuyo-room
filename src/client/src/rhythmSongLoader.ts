@@ -21,16 +21,18 @@
 // operation is best-effort: any failure just falls through to the
 // network.
 //
-// Direct streaming (2026-12-17 瘦身）: a song that is NOT in the
-// persistent cache no longer downloads into an ArrayBuffer + Blob
-// before play — rhythmUi streams it straight from its asset URL
-// through the <audio> element, so neither the compressed bytes nor
-// a Blob copy sit in memory during the run. loadCachedSongBytes()
-// below is the cache-only probe for that path; after a streamed run
-// ends, persistSongFromNetwork() fetches the bytes in the background
-// and stores them, so the NEXT play of that song is a local cache
-// hit exactly as before. fetchSongBytes() (download-then-Blob)
-// remains as the fallback when direct streaming fails to prepare.
+// Frame-stability fix (2026-12-17, later the same day): the 瘦身
+// direct-streaming path (cache-miss songs streamed from their
+// asset URL during play) made the frame rate lurch — download /
+// decode jitter dragged the notes — so it was removed. Every
+// song is again fully in hand as compressed bytes before play
+// (fetchSongBytes below: persistent cache, else a complete
+// download), and rhythmUi feeds those bytes to the <audio>
+// element as a Blob. The compressed file is ~4~6.6MB; the song
+// is never decoded into resident PCM (that was the earlier
+// memory-reclaim cause). Cache housekeeping (stale-hash pruning,
+// LRU touch) is awaited inside fetchSongBytes so no storage work
+// is still running when the run starts.
 
 export type SongLoadProgress =
   | { phase: "loading"; percent: number | null }
@@ -623,13 +625,14 @@ async function deletePersistentSong(url: string): Promise<void> {
   });
 }
 
-function touchCacheEntry(url: string, bytes: ArrayBuffer, contentType: string): void {
-  void enqueueMutation(async () => {
+function touchCacheEntry(url: string, bytes: ArrayBuffer, contentType: string): Promise<void> {
+  return enqueueMutation(async () => {
     const meta = readMeta();
     meta[url] = { size: bytes.byteLength, lastUsed: Date.now() };
     if (writeMeta(meta)) return;
     // No localStorage metadata: refresh the stored headers instead
-    // so LRU order survives (background rewrite of the same key).
+    // so LRU order survives (rewrite of the same key, awaited
+    // before play like every other storage touch).
     const cache = await openSongCache();
     if (!cache) return;
     try {
@@ -640,8 +643,8 @@ function touchCacheEntry(url: string, bytes: ArrayBuffer, contentType: string): 
   }).catch(() => undefined);
 }
 
-function touchIdbEntry(url: string, size: number): void {
-  void enqueueMutation(async () => {
+function touchIdbEntry(url: string, size: number): Promise<void> {
+  return enqueueMutation(async () => {
     const db = await openDb();
     if (!db) return;
     try {
@@ -774,105 +777,6 @@ async function fetchFromNetwork(
 }
 
 // ---------------------------------------------------------------------------
-// Direct-streaming support (2026-12-17 瘦身）
-// ---------------------------------------------------------------------------
-
-/**
- * Cache-only probe for the direct-streaming path: returns the
- * persistent copy when one exists (Cache Storage, then IndexedDB),
- * or null when the song should stream from its URL instead. Never
- * touches the network. Also prunes stale bundle-hash keys and
- * enforces the caps in the background, protecting this song.
- */
-export async function loadCachedSongBytes(
-  url: string,
-  currentUrls: readonly string[],
-  signal?: AbortSignal,
-): Promise<SongBytesResult | null> {
-  const absUrl = absoluteUrl(url);
-  const current = new Set(currentUrls.map(absoluteUrl));
-  current.add(absUrl);
-  const invalidate = () => deletePersistentSong(absUrl);
-  void enqueueMutation(() =>
-    enforceCaps(current, { protectUrl: absUrl, includeIdb: idbUsed() }),
-  ).catch(() => undefined);
-
-  const cache = await openSongCache();
-  throwIfAborted(signal);
-  if (cache) {
-    try {
-      const stored = await withTimeout(cache.match(absUrl), CACHE_READ_TIMEOUT_MS);
-      if (stored) {
-        const bytes = await withTimeout(stored.arrayBuffer(), CACHE_READ_TIMEOUT_MS);
-        throwIfAborted(signal);
-        const contentType = stored.headers.get("content-type") ?? "audio/mpeg";
-        touchCacheEntry(absUrl, bytes, contentType);
-        return { bytes, contentType, source: "cache", persist: null, invalidate };
-      }
-    } catch (err) {
-      throwIfAborted(signal);
-      if (err instanceof Error && err.message === "song load aborted") throw err;
-      // Corrupt/unreadable entry or timeout: treat as a miss; the
-      // streamed play still works and the background persist below
-      // overwrites the bad copy afterwards.
-    }
-  }
-  if (!cache || (await idbMayExist())) {
-    const db = await openDb();
-    throwIfAborted(signal);
-    if (db) {
-      try {
-        const record = await idbGetSong(db, absUrl);
-        throwIfAborted(signal);
-        if (record) {
-          markIdbUsed();
-          touchIdbEntry(absUrl, record.bytes.byteLength);
-          return {
-            bytes: record.bytes,
-            contentType: record.contentType,
-            source: "indexeddb",
-            persist: null,
-            invalidate,
-          };
-        }
-      } catch {
-        throwIfAborted(signal);
-        // Miss: stream instead.
-      }
-    }
-  }
-  return null;
-}
-
-/**
- * Background persist after a streamed run: fetch the complete song
- * (HTTP cache may already hold it from streaming) and store it in
- * the persistent cache so the next play is local. Best-effort —
- * any failure just means the next play streams again. The caller
- * defers this until the run ends so it never competes with
- * gameplay, same as the download path's persist.
- */
-export async function persistSongFromNetwork(
-  url: string,
-  currentUrls: readonly string[],
-): Promise<void> {
-  const absUrl = absoluteUrl(url);
-  const current = new Set(currentUrls.map(absoluteUrl));
-  current.add(absUrl);
-  try {
-    const { bytes, contentType } = await fetchFromNetwork(
-      absUrl,
-      "force-cache",
-      undefined,
-      undefined,
-    );
-    await persistSongBytes(absUrl, current, bytes, contentType);
-  } catch {
-    // Best-effort only.
-  }
-}
-
-// ---------------------------------------------------------------------------
 // Entry point
 // ---------------------------------------------------------------------------
 
@@ -892,11 +796,15 @@ export async function fetchSongBytes(
   currentUrls.add(absUrl);
   const invalidate = () => deletePersistentSong(absUrl);
 
-  // Prune old bundle hashes / enforce caps in the background; the
-  // song being loaded is protected from eviction.
-  void enqueueMutation(() =>
+  // Prune old bundle hashes / enforce caps BEFORE the song is
+  // handed over, awaited (2026-12-17 frame-stability fix): this
+  // used to run in the background and could still be doing
+  // storage I/O while the run played. The song being loaded is
+  // protected from eviction.
+  await enqueueMutation(() =>
     enforceCaps(currentUrls, { protectUrl: absUrl, includeIdb: idbUsed() }),
   ).catch(() => undefined);
+  throwIfAborted(options.signal);
 
   let persistentAvailable = false;
   if (!options.forceReload) {
@@ -911,7 +819,7 @@ export async function fetchSongBytes(
           const bytes = await withTimeout(stored.arrayBuffer(), CACHE_READ_TIMEOUT_MS);
           throwIfAborted(options.signal);
           const contentType = stored.headers.get("content-type") ?? "audio/mpeg";
-          touchCacheEntry(absUrl, bytes, contentType);
+          await touchCacheEntry(absUrl, bytes, contentType);
           return { bytes, contentType, source: "cache", persist: null, invalidate };
         }
       } catch (err) {
@@ -932,7 +840,7 @@ export async function fetchSongBytes(
           throwIfAborted(options.signal);
           if (record) {
             markIdbUsed();
-            touchIdbEntry(absUrl, record.bytes.byteLength);
+            await touchIdbEntry(absUrl, record.bytes.byteLength);
             return {
               bytes: record.bytes,
               contentType: record.contentType,

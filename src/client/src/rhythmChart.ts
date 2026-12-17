@@ -1,6 +1,6 @@
 // 練團室譜面 (expert, single difficulty per song).
 //
-// Standing charting rule ({name}， 2026-12-17): every song —
+// Standing charting rule (玩家， 2026-12-17): every song —
 // including every FUTURE song added to the 練團室 — is charted
 // at the baseline of 250 notes per minute of song length ±10%
 // (1 min -> ~250, 2 min -> ~500, 3 min -> ~750), taps only:
@@ -210,7 +210,7 @@ const chartLoads = new Map<string, Promise<RhythmChart>>();
 
 /**
  * Fetch + build one song's chart (deduped; only the latest song's
- * chart is kept). Runs in parallel with the song stream when 演奏
+ * chart is kept). Runs in parallel with the song download when 演奏
  * is tapped; the file is ~8KB so it is never the long pole.
  */
 export function loadRhythmChart(songId: string): Promise<RhythmChart> {
