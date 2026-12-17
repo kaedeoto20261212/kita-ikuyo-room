@@ -187,7 +187,16 @@ function cleanBoardText(value, maxLen) {
 function cleanBoardName(value) {
   if (typeof value !== "string") return "主人";
   const name = value.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 16);
-  return name || "主人";
+  if (!name) return "主人";
+  // Reserved: a player nickname that reads as 作者 / 作者回覆
+  // (ignoring spaces and zero-width characters) would impersonate
+  // the author, whose posts carry is_author. Tag it as a player
+  // instead of rejecting, so that nickname can still post.
+  const normalized = name.replace(/[\s\u3000\u200b-\u200d\ufeff]/g, "");
+  if (normalized === "作者" || normalized === "作者回覆") {
+    return `${name}（玩家）`;
+  }
+  return name;
 }
 
 function boardAuthorized(request, env) {
