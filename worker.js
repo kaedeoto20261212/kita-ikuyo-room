@@ -93,6 +93,6 @@ export default {
     if (url.pathname === "/__stats/read" && request.method === "GET") {
       return readStats(request, env);
     }
-    return env.ASSETS.fetch(request);
+    return env.STATIC_ASSETS.fetch(request);
   },
 };
