@@ -1715,8 +1715,10 @@ export function App() {
             </button>
           </div>
           {/* 留言板 row below the 主線劇情 row (2026-12-17):
-              one full-width solid-brown button, no subtitle
-              (wood texture removed 2026-12-17 per 玄音）.
+              one full-width brown button, no subtitle, same
+              top-light/bottom-dark gradient texture as the
+              other rows (wood texture removed, then flat solid
+              replaced with gradient 2026-12-17 per 玄音）.
               Players post under their chosen nickname; only the
               author replies/deletes (from his own room). */}
           <div className="mt-2">
@@ -1726,7 +1728,7 @@ export function App() {
               aria-label="留言板，留言反應感想或遊戲問題，作者會回覆"
               onPointerDown={preloadBoard}
               onClick={() => setBoardOpen(true)}
-              className={`${FEATURE_BTN} w-full bg-[#8a5a33]`}
+              className={`${FEATURE_BTN} w-full bg-gradient-to-b from-[#a06a38] to-[#5e3c1f]`}
             >
               <span className={FEATURE_BTN_TITLE}>
                 <MessagesSquare size={16} aria-hidden /> 留言板
