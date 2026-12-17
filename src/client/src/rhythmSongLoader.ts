@@ -92,7 +92,7 @@ interface IdbMetaRecord extends SongMeta {
 
 function absoluteUrl(url: string): string {
   try {
-    return new URL(url, window.location.href).href;
+    return new URL(url, document.baseURI).href;
   } catch {
     return url;
   }
