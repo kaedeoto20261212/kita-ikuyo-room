@@ -942,16 +942,12 @@ export function App() {
   });
 
   const handleExtras = (next: Room) => {
+    // Numeric-change toasts (+N 金幣 / 樂團・唱功・吉他 +N) removed
+    // 2026-12-17 per user request; balances/stats still update on
+    // screen. Daily sign-in/decay, shop result and achievement
+    // toasts stay.
     const notes: string[] = [];
     if (next.signinReward > 0) notes.push(`每日簽到 +${next.signinReward} 金幣（連續 ${next.signinStreak} 天）`);
-    if (next.coinGain > 0) notes.push(`+${next.coinGain} 金幣`);
-    const g = next.growth;
-    const gains = [
-      g.band > 0 ? `樂團 +${g.band}` : "",
-      g.vocal > 0 ? `唱功 +${g.vocal}` : "",
-      g.guitar > 0 ? `吉他 +${g.guitar}` : "",
-    ].filter(Boolean);
-    if (gains.length) notes.push(`♪ ${gains.join("、")}`);
     if (next.shopResult) notes.push(`使用「${next.shopResult.name}」：${next.shopResult.text}`);
     const d = next.statDecay;
     if (d) notes.push(`今日能力削弱：樂團 -${d.band}（-${d.bandPct}%）、唱功 -${d.vocal}（-${d.vocalPct}%）、吉他 -${d.guitar}（-${d.guitarPct}%）`);
