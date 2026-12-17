@@ -491,10 +491,10 @@ const ACTIONS: {
   cooldown?: CooldownKind;
   hint: string;
 }[] = [
-  { kind: "feed", label: "餵食", icon: <CakeSlice size={22} />, bg: "#22a06b", cooldown: "feed", hint: "每1小時" },
-  { kind: "guitar", label: "陪練", icon: <Guitar size={22} />, bg: "#2e7d8c", cooldown: "guitar", hint: "每1小時" },
-  { kind: "rest", label: "休息", icon: <MoonStar size={22} />, bg: "#7c6bb0", cooldown: "rest", hint: "每1小時" },
-  { kind: "chat", label: "聊天", icon: <MessagesSquare size={22} />, bg: "#e5484d", cooldown: "chat", hint: "每1小時" },
+  { kind: "feed", label: "餵食", icon: <CakeSlice size={22} />, bg: "#e8833a", cooldown: "feed", hint: "每1小時" },
+  { kind: "guitar", label: "陪練", icon: <Guitar size={22} />, bg: "#e8833a", cooldown: "guitar", hint: "每1小時" },
+  { kind: "rest", label: "休息", icon: <MoonStar size={22} />, bg: "#e8833a", cooldown: "rest", hint: "每1小時" },
+  { kind: "chat", label: "聊天", icon: <MessagesSquare size={22} />, bg: "#e8833a", cooldown: "chat", hint: "每1小時" },
   { kind: "walk", label: "散步", icon: <Footprints size={22} />, bg: "#e8833a", cooldown: "walk", hint: "每1小時" },
 ];
 
@@ -1616,7 +1616,7 @@ export function App() {
                   triggerEvent.mutate();
                 }
               }}
-              className={`${FEATURE_BTN} bg-gradient-to-b from-[#f2708f] to-[#e5484d]`}
+              className={`${FEATURE_BTN} bg-gradient-to-b from-[#c2436b] to-[#7a1f3d]`}
             >
               <span className={FEATURE_BTN_TITLE}>
                 <Sparkles size={16} aria-hidden />
@@ -1639,7 +1639,7 @@ export function App() {
                   : `抽卡，花費 ${data?.cards.drawCost ?? 10} 顆鑽石抽收藏卡片，目前 ${data?.diamonds ?? 0} 顆，收藏 ${data?.cards.collectedCount ?? 0}/${data?.cards.total ?? 105}`
               }
               onClick={() => { primeCardAudio(); setDrawResult(null); setDrawOpen(true); }}
-              className={`${FEATURE_BTN} bg-gradient-to-b from-[#38b6d9] to-[#2e7dd9]`}
+              className={`${FEATURE_BTN} bg-gradient-to-b from-[#c2436b] to-[#7a1f3d]`}
             >
               <span className={FEATURE_BTN_TITLE}>
                 <Gem size={16} aria-hidden /> 抽卡
@@ -1673,7 +1673,7 @@ export function App() {
                       : "樂團對戰次數用完了，累積到次數再來挑戰"
                   }
                   onClick={() => { primeBattleAudio(); battle.mutate(); }}
-                  className={`${FEATURE_BTN} bg-gradient-to-b from-[#6d214f] to-[#3a1630]`}
+                  className={`${FEATURE_BTN} bg-gradient-to-b from-[#c2436b] to-[#7a1f3d]`}
                 >
                   <span className={FEATURE_BTN_TITLE}>
                     <Swords size={16} aria-hidden /> 對戰
@@ -1689,7 +1689,7 @@ export function App() {
               disabled={busy || !data}
               aria-label="商店，用金幣買一次性道具立刻使用"
               onClick={() => setShopOpen(true)}
-              className={`${FEATURE_BTN} bg-gradient-to-b from-[#e8a33d] to-[#c46a1b]`}
+              className={`${FEATURE_BTN} bg-gradient-to-b from-[#c2436b] to-[#7a1f3d]`}
             >
               <span className={FEATURE_BTN_TITLE}>
                 <ShoppingBag size={16} aria-hidden /> 商店
@@ -1708,7 +1708,7 @@ export function App() {
               disabled={busy || !data}
               aria-label={data?.tarot.today ? "塔羅占卜，查看今日運勢結果" : "塔羅占卜，每天一次占卜今日運勢"}
               onClick={() => setTarotOpen(true)}
-              className={`${FEATURE_BTN} bg-gradient-to-b from-[#5b3a8c] to-[#2e1a52]`}
+              className={`${FEATURE_BTN} bg-gradient-to-b from-[#c2436b] to-[#7a1f3d]`}
             >
               <span className={FEATURE_BTN_TITLE}>
                 <MoonStar size={16} aria-hidden /> 塔羅
@@ -1734,7 +1734,7 @@ export function App() {
                 ? `老虎機，免費旋轉剩 ${data.casino.slot.freeSpins} 次`
                 : "老虎機，用房間金幣下注，777 與免費旋轉"}
               onClick={() => setSlotOpen(true)}
-              className={`${FEATURE_BTN} bg-gradient-to-b from-[#c2436b] to-[#7a1f3d]`}
+              className={`${FEATURE_BTN} bg-gradient-to-b from-[#7c3aed] to-[#4c1d95]`}
             >
               <span className={FEATURE_BTN_TITLE}>
                 <Cherry size={16} aria-hidden /> 老虎機
@@ -1752,7 +1752,7 @@ export function App() {
                 ? "刮刮樂，有一張買好還沒刮，點我繼續刮"
                 : `刮刮樂，每張 ${data?.casino.scratch.price ?? 10} 金幣，頭獎 ${(data?.casino.scratch.jackpot ?? 2000).toLocaleString()} 金幣`}
               onClick={() => setScratchOpen(true)}
-              className={`${FEATURE_BTN} bg-gradient-to-b from-[#d99a2b] to-[#8a5208]`}
+              className={`${FEATURE_BTN} bg-gradient-to-b from-[#7c3aed] to-[#4c1d95]`}
             >
               <span className={FEATURE_BTN_TITLE}>
                 <Ticket size={16} aria-hidden /> 刮刮樂
@@ -1766,7 +1766,7 @@ export function App() {
               disabled={busy || !data}
               aria-label="日麻館，四個團員打日本麻將東風戰"
               onClick={() => setMahjongOpen(true)}
-              className={`${FEATURE_BTN} bg-gradient-to-b from-[#1d7a4f] to-[#0d4d2e]`}
+              className={`${FEATURE_BTN} bg-gradient-to-b from-[#7c3aed] to-[#4c1d95]`}
             >
               <span className={FEATURE_BTN_TITLE}>
                 <svg aria-hidden viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
