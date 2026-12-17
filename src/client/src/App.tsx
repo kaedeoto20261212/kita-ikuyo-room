@@ -320,11 +320,13 @@ function formatCountdown(ms: number): string {
   return `${Math.max(1, Math.ceil(ms / 60_000))} 分`;
 }
 
-// 聲望／粉絲數 display in 萬 with one decimal (2026-12-13; fans
-// unit changed 萬人 → 萬 later the same day):
-// 14,207 聲望 → 「1.4萬」; 1,000 粉絲 → 「0.1萬」, 12,050 → 「1.2萬」.
+// 聲望／粉絲數 display (2026-12-17 玩家指示）: at or above
+// 10,000 show whole 萬 with the remainder dropped (123,456 →
+// 「12萬」); below 10,000 show the plain number. Display only —
+// the underlying values and rank calculations are unchanged.
 function formatWan(value: number, unit: string): string {
-  return `${(value / 10_000).toFixed(1)}${unit}`;
+  if (value < 10_000) return `${Math.floor(value)}`;
+  return `${Math.floor(value / 10_000)}${unit}`;
 }
 
 // Daily affection decay settlement line (2026-12-13): all four
