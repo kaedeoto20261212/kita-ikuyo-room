@@ -19,6 +19,7 @@ type BoardMessage = {
   name: string;
   body: string;
   createdAt: number;
+  isAuthor?: boolean;
   replies: BoardReply[];
 };
 
@@ -178,8 +179,16 @@ export function BoardDialog({ onClose }: { onClose: () => void }) {
                 key={m.id}
                 className="rounded-3xl bg-black/[0.04] px-3.5 py-3 dark:bg-white/[0.07]"
               >
-                <p className="flex flex-wrap items-baseline gap-x-2">
+                <p className="flex flex-wrap items-center gap-x-2">
                   <span className="text-sm font-black">{m.name}</span>
+                  {m.isAuthor && (
+                    <span
+                      className="rounded-md px-1.5 py-0.5 text-[11px] font-black text-white"
+                      style={WOOD_STYLE}
+                    >
+                      作者
+                    </span>
+                  )}
                   <time className="text-[11px] font-bold tabular-nums text-[var(--dim)]">
                     {timeFmt.format(m.createdAt)}
                   </time>

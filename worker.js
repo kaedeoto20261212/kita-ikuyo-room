@@ -7,6 +7,9 @@
 //
 //   GET    /__board/messages?limit=20&before=<id>  list, newest first
 //   POST   /__board/messages                       {name, body}
+//     With the BOARD_SECRET bearer the post is the author's own:
+//     name is forced to 作者 and is_author=1, so players cannot
+//     impersonate the author by choosing that nickname.
 //   POST   /__board/messages/<id>/reply            {body}  (secret)
 //   DELETE /__board/messages/<id>                          (secret)
 //
@@ -56,7 +59,8 @@ async function sha256Hex(text) {
 let tablesReady = null;
 function ensureTables(db) {
   if (!tablesReady) {
-    tablesReady = db.batch([
+    tablesReady = (async () => {
+      await db.batch([
       db.prepare(
         "CREATE TABLE IF NOT EXISTS days (day TEXT PRIMARY KEY, visits INTEGER NOT NULL DEFAULT 0, uniques INTEGER NOT NULL DEFAULT 0)",
       ),
@@ -64,7 +68,7 @@ function ensureTables(db) {
         "CREATE TABLE IF NOT EXISTS markers (day TEXT NOT NULL, hash TEXT NOT NULL, PRIMARY KEY (day, hash))",
       ),
       db.prepare(
-        "CREATE TABLE IF NOT EXISTS board_messages (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, body TEXT NOT NULL, created_at INTEGER NOT NULL, hash TEXT NOT NULL)",
+        "CREATE TABLE IF NOT EXISTS board_messages (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, body TEXT NOT NULL, created_at INTEGER NOT NULL, hash TEXT NOT NULL, is_author INTEGER NOT NULL DEFAULT 0)",
       ),
       db.prepare(
         "CREATE INDEX IF NOT EXISTS board_messages_hash_time ON board_messages (hash, created_at)",
@@ -72,10 +76,23 @@ function ensureTables(db) {
       db.prepare(
         "CREATE TABLE IF NOT EXISTS board_replies (id INTEGER PRIMARY KEY AUTOINCREMENT, message_id INTEGER NOT NULL, body TEXT NOT NULL, created_at INTEGER NOT NULL)",
       ),
-      db.prepare(
-        "CREATE INDEX IF NOT EXISTS board_replies_message ON board_replies (message_id, id)",
-      ),
-    ]);
+        db.prepare(
+          "CREATE INDEX IF NOT EXISTS board_replies_message ON board_replies (message_id, id)",
+        ),
+      ]);
+      // board_messages shipped before is_author existed
+      // (2026-12-17, same evening): add the column to the live
+      // table; on a fresh table it already exists and this throws.
+      try {
+        await db
+          .prepare(
+            "ALTER TABLE board_messages ADD COLUMN is_author INTEGER NOT NULL DEFAULT 0",
+          )
+          .run();
+      } catch {
+        // Column already present.
+      }
+    })();
   }
   return tablesReady;
 }
@@ -200,12 +217,12 @@ async function listBoardMessages(request, env) {
   const rows = (
     before
       ? await env.STATS_DB.prepare(
-          "SELECT id, name, body, created_at FROM board_messages WHERE id < ?1 ORDER BY id DESC LIMIT ?2",
+          "SELECT id, name, body, created_at, is_author FROM board_messages WHERE id < ?1 ORDER BY id DESC LIMIT ?2",
         )
           .bind(before, limit + 1)
           .all()
       : await env.STATS_DB.prepare(
-          "SELECT id, name, body, created_at FROM board_messages ORDER BY id DESC LIMIT ?1",
+          "SELECT id, name, body, created_at, is_author FROM board_messages ORDER BY id DESC LIMIT ?1",
         )
           .bind(limit + 1)
           .all()
@@ -237,6 +254,7 @@ async function listBoardMessages(request, env) {
       name: r.name,
       body: r.body,
       createdAt: r.created_at,
+      isAuthor: r.is_author === 1,
       replies: repliesByMessage[r.id] ?? [],
     })),
     hasMore,
@@ -255,7 +273,13 @@ async function postBoardMessage(request, env) {
   if (LINK_RE.test(body)) {
     return boardError("留言不能放連結喔，拿掉連結再送一次", 400);
   }
-  const name = cleanBoardName(payload?.name);
+  // Author post: a bearer token that matches BOARD_SECRET marks
+  // the message as the author's (name forced to 作者）; a wrong
+  // token is rejected rather than silently posting as a player.
+  const hasAuth = Boolean(request.headers.get("authorization"));
+  const isAuthor = hasAuth && boardAuthorized(request, env);
+  if (hasAuth && !isAuthor) return boardError("unauthorized", 401);
+  const name = isAuthor ? "作者" : cleanBoardName(payload?.name);
   await ensureTables(env.STATS_DB);
   const hash = await boardHash(request, env);
   const now = Date.now();
@@ -265,16 +289,16 @@ async function postBoardMessage(request, env) {
   )
     .bind(hash, now - 60_000, now - 3_600_000)
     .first();
-  if ((counts?.last_minute ?? 0) >= 3) {
+  if (!isAuthor && (counts?.last_minute ?? 0) >= 3) {
     return boardError("留言太快啦，休息一下再留喔", 429);
   }
-  if ((counts?.last_hour ?? 0) >= 20) {
+  if (!isAuthor && (counts?.last_hour ?? 0) >= 20) {
     return boardError("這一小時留言夠多啦，晚點再來喔", 429);
   }
   const inserted = await env.STATS_DB.prepare(
-    "INSERT INTO board_messages (name, body, created_at, hash) VALUES (?1, ?2, ?3, ?4)",
+    "INSERT INTO board_messages (name, body, created_at, hash, is_author) VALUES (?1, ?2, ?3, ?4, ?5)",
   )
-    .bind(name, body, now, hash)
+    .bind(name, body, now, hash, isAuthor ? 1 : 0)
     .run();
   return boardJson(
     {
@@ -283,6 +307,7 @@ async function postBoardMessage(request, env) {
         name,
         body,
         createdAt: now,
+        isAuthor,
         replies: [],
       },
     },
