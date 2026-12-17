@@ -167,8 +167,11 @@ const BOARD_CORS = {
   "access-control-max-age": "86400",
 };
 
-function boardJson(data, status = 200) {
-  return Response.json(data, { status, headers: BOARD_CORS });
+function boardJson(data, status = 200, extraHeaders = {}) {
+  return Response.json(data, {
+    status,
+    headers: { ...BOARD_CORS, ...extraHeaders },
+  });
 }
 
 function boardError(message, status) {
@@ -257,17 +260,24 @@ async function listBoardMessages(request, env) {
       });
     }
   }
-  return boardJson({
-    messages: page.map((r) => ({
-      id: r.id,
-      name: r.name,
-      body: r.body,
-      createdAt: r.created_at,
-      isAuthor: r.is_author === 1,
-      replies: repliesByMessage[r.id] ?? [],
-    })),
-    hasMore,
-  });
+  // Short cache (2026-12-18 anti-spam): the list is identical for
+  // every reader, so a 5s browser/CDN cache absorbs refresh spam
+  // without hiding new posts for long. Posting limits unchanged.
+  return boardJson(
+    {
+      messages: page.map((r) => ({
+        id: r.id,
+        name: r.name,
+        body: r.body,
+        createdAt: r.created_at,
+        isAuthor: r.is_author === 1,
+        replies: repliesByMessage[r.id] ?? [],
+      })),
+      hasMore,
+    },
+    200,
+    { "cache-control": "public, max-age=5" },
+  );
 }
 
 async function postBoardMessage(request, env) {

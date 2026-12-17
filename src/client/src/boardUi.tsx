@@ -9,7 +9,7 @@
 // worker allows via CORS.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { MessagesSquare, Send, X } from "lucide-react";
+import { MessagesSquare, RotateCw, Send, X } from "lucide-react";
 import { getPlayerName } from "./localSave";
 import { WOOD_STYLE } from "./woodStyle";
 
@@ -29,6 +29,9 @@ const BOARD_ORIGIN =
     : "https://kita-ikuyo-room.ikuyo777.workers.dev";
 const PAGE_SIZE = 20;
 const MAX_LEN = 300;
+// Refresh cooldown (2026-12-18 anti-spam): one press, then the
+// button stays disabled for ~3s so it cannot be hammered.
+const REFRESH_COOLDOWN_S = 3;
 
 const timeFmt = new Intl.DateTimeFormat("zh-TW", {
   timeZone: "Asia/Taipei",
@@ -64,6 +67,7 @@ export function BoardDialog({ onClose }: { onClose: () => void }) {
   const [loadError, setLoadError] = useState("");
   const [loadingMore, setLoadingMore] = useState(false);
   const [draft, setDraft] = useState("");
+  const [refreshCooldown, setRefreshCooldown] = useState(0);
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState("");
   const listRef = useRef<HTMLDivElement>(null);
@@ -85,6 +89,21 @@ export function BoardDialog({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     void loadFirst();
   }, [loadFirst]);
+
+  useEffect(() => {
+    if (refreshCooldown <= 0) return;
+    const t = window.setTimeout(
+      () => setRefreshCooldown((s) => Math.max(0, s - 1)),
+      1000,
+    );
+    return () => window.clearTimeout(t);
+  }, [refreshCooldown]);
+
+  const refresh = () => {
+    if (refreshCooldown > 0) return;
+    setRefreshCooldown(REFRESH_COOLDOWN_S);
+    void loadFirst();
+  };
 
   const loadMore = async () => {
     const last = messages?.[messages.length - 1];
@@ -147,6 +166,29 @@ export function BoardDialog({ onClose }: { onClose: () => void }) {
           <h2 className="min-w-0 flex-1 truncate text-xl font-black">留言板</h2>
           <button
             type="button"
+            onClick={refresh}
+            disabled={refreshCooldown > 0}
+            aria-label={
+              refreshCooldown > 0
+                ? `重新整理留言，冷卻 ${refreshCooldown} 秒`
+                : "重新整理留言"
+            }
+            className="flex h-10 shrink-0 items-center gap-1 rounded-full bg-black/[0.05] px-3 text-sm font-black tabular-nums transition-transform active:scale-95 disabled:opacity-45 dark:bg-white/10"
+          >
+            <RotateCw
+              size={15}
+              aria-hidden
+              className={refreshCooldown > 0 ? "animate-spin" : undefined}
+              style={
+                refreshCooldown > 0
+                  ? { animationDuration: "1.2s" }
+                  : undefined
+              }
+            />
+            {refreshCooldown > 0 ? `${refreshCooldown}s` : "重新整理"}
+          </button>
+          <button
+            type="button"
             onClick={onClose}
             aria-label="關閉留言板"
             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-black/[0.05] transition-transform active:scale-95 dark:bg-white/10"
@@ -166,10 +208,13 @@ export function BoardDialog({ onClose }: { onClose: () => void }) {
               <p className="text-sm font-black text-[var(--dim)]">{loadError}</p>
               <button
                 type="button"
-                onClick={() => void loadFirst()}
-                className="mt-3 rounded-full bg-black/[0.06] px-4 py-2 text-sm font-black transition-transform active:scale-95 dark:bg-white/10"
+                onClick={refresh}
+                disabled={refreshCooldown > 0}
+                className="mt-3 rounded-full bg-black/[0.06] px-4 py-2 text-sm font-black tabular-nums transition-transform active:scale-95 disabled:opacity-45 dark:bg-white/10"
               >
-                重新載入
+                {refreshCooldown > 0
+                  ? `重新載入（${refreshCooldown}s）`
+                  : "重新載入"}
               </button>
             </div>
           )}
