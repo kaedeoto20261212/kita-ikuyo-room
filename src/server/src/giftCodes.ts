@@ -77,6 +77,14 @@ export const GIFT_CODES: GiftCodeDef[] = [
     message: "哇，是禮物箱的第一組序號！{name}準備的禮物，閃閃發亮，謝謝你！",
     reward: { coins: 100, diamonds: 100 },
   },
+  {
+    // Designated by 玩家 on 2026-12-18: 1,000 diamonds only,
+    // claimable once (repeatable omitted = once).
+    code: "20261218",
+    title: "直播收入DAY1",
+    message: "哇，是直播收入！{name}準備的禮物，閃閃發亮，謝謝你！",
+    reward: { diamonds: 1000 },
+  },
 ];
 
 // Codes are matched forgivingly: full-width characters fold to
