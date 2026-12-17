@@ -11,6 +11,24 @@ const queryClient = new QueryClient({
   },
 });
 
+// Private visit statistics (2026-12-17): one silent beacon per
+// browser session, only on the public site. Nothing is shown on the
+// page and no personal data is sent — the worker counts sessions
+// and approximate daily uniques from a daily-salted hash.
+try {
+  if (
+    window.location.hostname === "kita-ikuyo-room.ikuyo777.workers.dev" &&
+    !sessionStorage.getItem("kita-stats-beacon")
+  ) {
+    sessionStorage.setItem("kita-stats-beacon", "1");
+    void fetch("/__stats/visit", { method: "POST", keepalive: true }).catch(
+      () => undefined,
+    );
+  }
+} catch {
+  // Statistics must never affect the room.
+}
+
 const rootEl = document.querySelector<HTMLElement>("[data-room-root]");
 if (!rootEl) {
   throw new Error("missing room root element");

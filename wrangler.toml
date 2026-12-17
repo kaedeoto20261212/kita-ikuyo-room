@@ -1,4 +1,5 @@
 name = "kita-ikuyo-room"
+main = "worker.js"
 compatibility_date = "2025-01-01"
 pages_build_output_dir = "dist"
 
@@ -7,3 +8,8 @@ command = "npm run build"
 
 [assets]
 directory = "./dist"
+binding = "ASSETS"
+
+[[kv_namespaces]]
+binding = "STATS"
+id = "4155d8b7355f4f5ba7bc63e2904c5e18"
