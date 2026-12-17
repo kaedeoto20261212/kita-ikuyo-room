@@ -167,13 +167,13 @@ function fill(tpl: string, vars: Record<string, string>): string {
 // dialogue always matches the illustration and title.
 const COAST_LINES: Record<string, string[]> = {
   喜多: [
-    "玄音你看，{detail}！臺中果然閃閃發亮，{place}來對了！",
+    "{name}你看，{detail}！臺中果然閃閃發亮，{place}來對了！",
     "{place}的風吹過來好舒服，喜多氣場全開！等一下{activity}，一定超開心！",
-    "哇啊，{detail}！拍照拍照，這張要當手機桌布，回去給玄音看！",
+    "哇啊，{detail}！拍照拍照，這張要當手機桌布，回去給{name}看！",
     "散步到{place}，心情自動變成晴天了呢。{food}也在等我們喔！",
     "{detail}……這種閃亮的感覺，就是散步的意義吧！",
     "大家快看！{detail}！我想把這一刻寫進新歌裡！",
-    "{place}好棒喔，海風的味道甜甜的。玄音，下次要一起來喔！",
+    "{place}好棒喔，海風的味道甜甜的。{name}，下次要一起來喔！",
     "嘿嘿，{activity}之前先深呼吸——{detail}，幸福感滿分！",
     "這裡的景色像專輯封面一樣！{place}，我記住你了！",
     "散步就是要這樣閃閃發亮！{place}的{food}，我來了！",
@@ -217,18 +217,18 @@ const COAST_LINES: Record<string, string[]> = {
 };
 
 const COAST_SOLO_LINES: string[] = [
-  "玄音，我一個人來{place}散步探險！{detail}，背著吉他站在這裡，突然好想寫一首海邊的歌。{food}我有幫你記下來，下次一起來吃喔！",
-  "一個人的{place}之旅！{detail}，閃閃發亮到想立刻開直播分享。玄音，你在房間裡等我，我拍了好多照片回去給你看！",
-  "玄音，{place}比想像中還棒！{detail}。一個人{activity}，心跳跟節拍器一樣快，這就是散步的感覺吧！",
+  "{name}，我一個人來{place}散步探險！{detail}，背著吉他站在這裡，突然好想寫一首海邊的歌。{food}我有幫你記下來，下次一起來吃喔！",
+  "一個人的{place}之旅！{detail}，閃閃發亮到想立刻開直播分享。{name}，你在房間裡等我，我拍了好多照片回去給你看！",
+  "{name}，{place}比想像中還棒！{detail}。一個人{activity}，心跳跟節拍器一樣快，這就是散步的感覺吧！",
 ];
 
 const COAST_REVISIT_LINES: Record<string, string[]> = {
   喜多: [
     "又來到{place}了！上次的閃亮還記得清清楚楚，散步再訪也要閃閃發亮！",
-    "{place}再訪！玄音，每次來都有新的發現呢！",
+    "{place}再訪！{name}，每次來都有新的發現呢！",
     "嘿嘿，{place}，我們又見面了！這次要拍更多照片回去！",
     "{place}的海風還是那麼舒服，喜多氣場自動全開！",
-    "玄音，{place}果然是來幾次都不會膩的地方！",
+    "{name}，{place}果然是來幾次都不會膩的地方！",
     "這次的{place}散步，要把上次沒吃到的都補回來！",
   ],
   小孤獨: [
@@ -259,28 +259,28 @@ const COAST_REVISIT_LINES: Record<string, string[]> = {
 
 const ACTIVITY_REPLIES = [
   "{activity}的時候笑聲停不下來，這一站閃閃發亮，已經寫進我們的散步筆記裡了！",
-  "一起{activity}，拍了好多照片！玄音，回去一張一張給你看喔！",
+  "一起{activity}，拍了好多照片！{name}，回去一張一張給你看喔！",
   "{activity}大成功！{place}的這一刻，要當作寶物收藏起來！",
   "慢慢地{activity}，心情也跟著放鬆了。散步就是要這樣！",
   "{activity}的時候，大家的表情都好棒，這趟來對了！",
-  "玄音，{activity}的感想只有一句話：下次還要一起來！",
+  "{name}，{activity}的感想只有一句話：下次還要一起來！",
 ];
 const FOOD_REPLIES = [
-  "{food}好好吃！散步就是要這樣慢慢享受，玄音下次也要一起來喔！",
+  "{food}好好吃！散步就是要這樣慢慢享受，{name}下次也要一起來喔！",
   "吃到{food}的瞬間，大家一起發出了幸福的聲音！",
   "{food}果然是{place}的名物，涼前輩已經想買第二份了。",
   "熱呼呼的{food}，疲勞都融化了。美食就是散步的閃亮時刻！",
   "{food}的味道要記下來，回去寫進散步筆記的第一頁！",
-  "玄音，{food}我幫你試吃過了，滿分！下次一起來吃！",
+  "{name}，{food}我幫你試吃過了，滿分！下次一起來吃！",
 ];
 const REVISIT_REPLIES_A = [
   "再訪{place}，熟悉的風景還是那麼閃亮，這次的回憶也要好好收藏！",
   "和上次一樣開心，甚至更開心！{place}果然是我們的能量站。",
-  "玄音，再訪的感想是：這裡的好地方來幾次都不會膩！",
+  "{name}，再訪的感想是：這裡的好地方來幾次都不會膩！",
   "這次在{place}拍的照片，要和上次的放在一起比較呢。",
 ];
 const REVISIT_REPLIES_B = [
-  "{food}還是那個味道！再訪就是要吃這一味，玄音下次一起來！",
+  "{food}還是那個味道！再訪就是要吃這一味，{name}下次一起來！",
   "吃到{food}的瞬間，上次的回憶全部回來了，好幸福！",
   "{food}果然不會讓人失望，涼前輩已經在看第二份了。",
   "再訪{place}的理由有一半是{food}，這是大家的共識。",

@@ -77,7 +77,7 @@ const PEAKS: PeakRow[] = [
 // members have pools referencing the peak's detail / action / food,
 // so every line names its own peak.
 const KITA_LINES: string[][] = [
-  ["玄音，我們來爬{label}了！{detail}，登山裝備全套上身，喜多氣場全開，出發！", "{label}登山口到啦！{detail}，今天要{act1}，一步一步閃閃發亮地往上爬！"],
+  ["{name}，我們來爬{label}了！{detail}，登山裝備全套上身，喜多氣場全開，出發！", "{label}登山口到啦！{detail}，今天要{act1}，一步一步閃閃發亮地往上爬！"],
   ["攻頂成功！{label}的{detail}，站在台灣的屋脊上，整個世界都在腳下閃亮！", "{label}登頂啦！我們{act2}，百岳又收集一座，這張照片要當手機桌布！"],
   ["爬百岳就是要吃{food}！在{label}補充能量，喜多氣場重新充滿電！", "{food}上桌啦！{detail}，在高山上吃這個，幸福感直接爆表！"],
   ["{label}的日出太美了！{detail}，晨光把雲海染成金色，像新歌的副歌一樣閃亮！", "清晨的{label}！我們{act2}，這一頁要寫進百岳筆記的最前面！"],
@@ -93,14 +93,14 @@ const VARIANTS = ["・出發篇", "・攻頂篇", "・補給美食篇", "・日�
 const CHOICE_A: [string, string][] = [
   ["一起{act1}", "{act1}，一步一步往上爬，{label}的風景越來越閃亮！"],
   ["一起{act2}", "{act2}大成功！{label}的雲海和笑聲，就是這趟百岳之旅最閃亮的一頁！"],
-  ["一起品嚐{food}", "{food}好好吃！{label}的味道要記一輩子，玄音下次也要一起來喔！"],
+  ["一起品嚐{food}", "{food}好好吃！{label}的味道要記一輩子，{name}下次也要一起來喔！"],
   ["一起{act2}", "{act2}的時候大家都安靜下來，{label}的日出閃閃發亮，已經寫進百岳筆記了！"],
 ];
 const CHOICE_B: [string, string][] = [
   ["在登山口拍照留念", "登山口合照拍到了！{detail}，出發前的笑容最閃亮！"],
   ["在山頂深呼吸休息", "山頂的空氣好清新，大家一起深呼吸，充滿能量！"],
   ["再逛逛{label}步道", "吃飽後慢慢走步道，{detail}，幸福就是這麼簡單！"],
-  ["下山吃{food}", "{food}好好吃！爬百岳就是要這樣慢慢享受，玄音下次也要一起來喔！"],
+  ["下山吃{food}", "{food}好好吃！爬百岳就是要這樣慢慢享受，{name}下次也要一起來喔！"],
 ];
 const EFFECTS_A: [number, number, number][] = [[-7, 14, -4], [-8, 18, -5], [-2, 13, 15], [-5, 17, -3]];
 const EFFECTS_B: [number, number, number][] = [[-2, 13, -2], [6, 14, -2], [-4, 12, 2], [-3, 12, 14]];

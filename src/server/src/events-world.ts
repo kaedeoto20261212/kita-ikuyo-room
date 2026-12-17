@@ -105,7 +105,7 @@ const WORLD_PLACES: WorldRow[] = [
 const WORLD_LINES: Record<string, string[]>[] = [
   { // 初訪
     喜多: [
-      "玄音，我們到{label}了！{detail}，閃閃發亮到眼睛都睜不開！",
+      "{name}，我們到{label}了！{detail}，閃閃發亮到眼睛都睜不開！",
       "哇——{label}比照片裡還夢幻！{detail}，快幫我們拍照！",
       "世界好大！站在{label}，{detail}，喜多氣場全開啦！",
       "{label}初體驗！{detail}，這一站要寫進旅行筆記的第一頁！",
@@ -130,7 +130,7 @@ const WORLD_LINES: Record<string, string[]>[] = [
     喜多: [
       "又回到{label}了！上次沒逛夠，這次要{act2}，閃閃發亮地補完！",
       "{label}再訪！{detail}，第二次看還是心跳加速！",
-      "玄音，我們又來{label}了！這次的目標是{act2}喔！",
+      "{name}，我們又來{label}了！這次的目標是{act2}喔！",
     ],
     小孤獨: [
       "再、再來{label}……上次人太多沒看清楚，這次慢慢看……",
@@ -151,7 +151,7 @@ const WORLD_LINES: Record<string, string[]>[] = [
   { // 黃昏
     喜多: [
       "{label}的黃昏好浪漫！{detail}，夕陽把一切都染成金色了！",
-      "玄音快看，{label}的晚霞！{detail}，閃閃發亮的程度破表了！",
+      "{name}快看，{label}的晚霞！{detail}，閃閃發亮的程度破表了！",
       "在{label}看夕陽，心裡的旋律自己跑出來了……",
     ],
     小孤獨: [
@@ -172,7 +172,7 @@ const WORLD_LINES: Record<string, string[]>[] = [
   },
   { // 美食
     喜多: [
-      "來{label}就是要吃{food}！玄音，旅行就是要這樣閃閃發亮地吃！",
+      "來{label}就是要吃{food}！{name}，旅行就是要這樣閃閃發亮地吃！",
       "{food}上桌啦！在{label}吃這個，幸福感直接爆表！",
       "美食巡禮到{label}！{food}的香氣，喜多氣場都餓了！",
     ],
@@ -189,7 +189,7 @@ const WORLD_LINES: Record<string, string[]>[] = [
     涼: [
       "……{food}。再來一份。",
       "……{label}的{food}。可以為了這個再飛一次。",
-      "……好吃。玄音的那份，我先幫忙吃掉。",
+      "……好吃。{name}的那份，我先幫忙吃掉。",
     ],
   },
 ];
@@ -213,7 +213,7 @@ function worldEvents(): ExtraEvent[] {
         dialogueFor(members, vars, h, WORLD_LINES[v]!),
         v === 3 ? `一起品嚐${food}` : `一起${act}`,
         v === 3
-          ? `${food}好好吃！${label}的味道要記一輩子，玄音下次也要一起來喔！`
+          ? `${food}好好吃！${label}的味道要記一輩子，{name}下次也要一起來喔！`
           : v === 2
             ? `夕陽沉下去的那一刻，大家都安靜了。${label}的黃昏，是這趟世界之旅最閃亮的一頁！`
             : `${act}的時候笑聲停不下來，${label}這一站閃閃發亮，已經寫進我們的旅行筆記了！`,
@@ -221,7 +221,7 @@ function worldEvents(): ExtraEvent[] {
         v === 3 ? `再逛逛${label}` : `品嚐${food}`,
         v === 3
           ? `吃飽後慢慢逛${label}，${detail}，幸福就是這麼簡單！`
-          : `${food}好好吃！旅行就是要這樣慢慢享受，玄音下次也要一起來喔！`,
+          : `${food}好好吃！旅行就是要這樣慢慢享受，{name}下次也要一起來喔！`,
         [-(h % 3), 11 + (h % 4), 11 + (h % 7)],
       ]);
     }
@@ -277,8 +277,8 @@ const TOUR_THEMES = ["開場曲", "新歌首演", "安可大合唱", "壓軸曲"
 
 const TOUR_LINES: Record<string, string[]> = {
   喜多: [
-    "玄音，{city}站開唱了！{venue}的{detail}，喜多氣場全開，閃閃發亮地唱給你聽！",
-    "{venue}的{theme}要開始了！{detail}，應援拜託你了，玄音！",
+    "{name}，{city}站開唱了！{venue}的{detail}，喜多氣場全開，閃閃發亮地唱給你聽！",
+    "{venue}的{theme}要開始了！{detail}，應援拜託你了，{name}！",
     "世界巡迴{city}站！{detail}，這就是結束樂團的閃亮時刻！",
     "{theme}的副歌一響，{venue}的螢光棒全亮了！{city}，我們來了！",
     "在{venue}唱{theme}，心跳跟虹夏的鼓點一樣快！{detail}！",
@@ -291,7 +291,7 @@ const TOUR_LINES: Record<string, string[]> = {
   ],
   虹夏: [
     "{city}站，節奏交給我！{venue}的大家，跟著鼓點一起搖！",
-    "{theme}的編排完美！{detail}，玄音準備好應援了嗎？",
+    "{theme}的編排完美！{detail}，{name}準備好應援了嗎？",
     "世界巡迴{city}站，{venue}的熱度衝上最高點！",
     "{theme}最後一段要加速喔，大家跟上我的鼓點！{city}，衝啊！",
   ],
@@ -304,13 +304,13 @@ const TOUR_LINES: Record<string, string[]> = {
 };
 
 const TOUR_REPLIES_A = [
-  "玄音的應援聲傳到台上了！{theme}唱完的那一刻，{venue}全場一起歡呼，太閃亮了！",
+  "{name}的應援聲傳到台上了！{theme}唱完的那一刻，{venue}全場一起歡呼，太閃亮了！",
   "應援大成功！{city}站的熱度衝上最高點，結束樂團的世界巡迴又往前一步了！",
-  "聽到玄音的聲音，我的歌聲都更有力量了！{venue}的{theme}，完美落幕！",
+  "聽到{name}的聲音，我的歌聲都更有力量了！{venue}的{theme}，完美落幕！",
 ];
 const TOUR_REPLIES_B = [
   "全場合唱{theme}的副歌，螢光棒像星星的海洋，{city}的夜晚要寫進我們的歷史裡！",
-  "跟著一起唱的玄音也閃閃發亮！{venue}的安可聲停不下來啦！",
+  "跟著一起唱的{name}也閃閃發亮！{venue}的安可聲停不下來啦！",
   "合唱大成功！回去的路上，大家還在哼{theme}的旋律，{city}站圓滿結束！",
 ];
 

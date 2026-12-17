@@ -400,7 +400,8 @@ const roomResponse = z.object({
   coinsToday: z.number(),
   gachaCost: z.number(),
   // 鑽石＋抽卡收藏 (2026-12-13): diamonds from battle wins (1~5),
-  // 10 per draw; 105 cards (7 characters × R1/SR2/SSR3/UR4/LR5),
+  // 10 per draw; 330 cards (22 characters × R1/SR2/SSR3/UR4/LR5,
+  // 孤獨搖滾 7 + MyGO!!!!! 5 + Ave Mujica 5 + Girls Band Cry 5 since 2026-12-17),
   // duplicates convert to 保底碎片 and 1,000 fragments guarantee
   // UR/LR on the next draw. Pure collection, no effects. The
   // catalog ships with the room so the collection tab can render
@@ -419,6 +420,7 @@ const roomResponse = z.object({
     owned: z.record(z.string(), z.number()),
     characters: z.array(z.object({
       id: z.string(), name: z.string(), short: z.string(), color: z.string(),
+      work: z.string(),
     })),
     rarities: z.array(z.object({
       id: z.enum(["R", "SR", "SSR", "UR", "LR"]),
@@ -426,6 +428,7 @@ const roomResponse = z.object({
     })),
     catalog: z.array(z.object({
       id: z.string(), characterId: z.string(), character: z.string(),
+      work: z.string(),
       rarity: z.enum(["R", "SR", "SSR", "UR", "LR"]),
       name: z.string(), flavor: z.string(),
     })),
@@ -530,7 +533,7 @@ const roomResponse = z.object({
     big: z.boolean(), jackpot: z.boolean(),
   }).nullable(),
   // 禮物箱序號 (2026-12-14): the button right of the 語音 switch
-  // opens a dialog to enter a code 玄音 designates (definitions in
+  // opens a dialog to enter a code 玩家 designates (definitions in
   // server/src/giftCodes.ts, starting empty) and claim its currency
   // / item reward. giftBox.history is the claim record (newest
   // first) that also enforces once-per-code; giftResult carries
@@ -771,7 +774,7 @@ function maybeForcedEvent(state: State): { state: State; coinCost: number; trigg
     {
       key: "forced_binge",
       speaker: "喜多郁代",
-      zh: `夠了夠了！我又累又餓又不開心，玄音都不管我！我要去大吃大喝，誰都別攔我！！（怒吃大喝花了 ${coinCost} 金幣…吃飽之後，喜多冷靜下來了）`,
+      zh: `夠了夠了！我又累又餓又不開心，{name}都不管我！我要去大吃大喝，誰都別攔我！！（怒吃大喝花了 ${coinCost} 金幣…吃飽之後，喜多冷靜下來了）`,
       ja: "",
     },
   );
@@ -791,16 +794,16 @@ function forcedDef(id: string): EventDef | undefined {
     title: "喜多的大爆發：怒吃大喝之夜",
     image: "snack",
     dialogue: mk("d",
-      `精神、心情、肚子都快見底了，喜多終於大爆發！她氣呼呼地衝去夜市和甜點店大吃大喝：拉麵、炸雞、草莓聖代、布丁塔……全部掃光！這頓怒吃大喝花了 ${coinCost} 金幣${coinCost < FORCED_COIN_COST ? "（金幣不夠，錢包直接見底）" : ""}。吃飽喝足之後，她摸著肚子冷靜下來，精神、心情和肚子都回復了。玄音，下次要記得照顧她喔！`),
+      `精神、心情、肚子都快見底了，喜多終於大爆發！她氣呼呼地衝去夜市和甜點店大吃大喝：拉麵、炸雞、草莓聖代、布丁塔……全部掃光！這頓怒吃大喝花了 ${coinCost} 金幣${coinCost < FORCED_COIN_COST ? "（金幣不夠，錢包直接見底）" : ""}。吃飽喝足之後，她摸著肚子冷靜下來，精神、心情和肚子都回復了。{name}，下次要記得照顧她喔！`),
     choices: [
       {
         label: "對不起啦喜多，以後會注意的",
-        reply: mk("a", "哼……看在玄音道歉的份上原諒你。下次我累了餓了不開心，要早點發現喔！不過剛才的草莓聖代真的好好吃……"),
+        reply: mk("a", "哼……看在{name}道歉的份上原諒你。下次我累了餓了不開心，要早點發現喔！不過剛才的草莓聖代真的好好吃……"),
         effects: [0, 0, 0],
       },
       {
         label: "吃飽就好，下次我請客",
-        reply: mk("b", "真的嗎？那下次玄音要陪我一起吃！……不過這次真的太難受了，不要再讓我變成那樣了啦。"),
+        reply: mk("b", "真的嗎？那下次{name}要陪我一起吃！……不過這次真的太難受了，不要再讓我變成那樣了啦。"),
         effects: [0, 0, 0],
       },
     ],
@@ -1510,7 +1513,7 @@ function applyGiftReward(
   }
   if (r.outfitId) {
     const outfit = OUTFITS.find((o) => o.id === r.outfitId);
-    if (!outfit) throw new Error("這組序號的獎勵設定有問題（找不到換裝），先跟玄音說一聲喔！");
+    if (!outfit) throw new Error("這組序號的獎勵設定有問題（找不到換裝），先跟{name}說一聲喔！");
     if (outfitUnlocked(next, outfit.id)) {
       parts.push(`換裝「${outfit.name}」（已擁有）`);
     } else {
@@ -1523,7 +1526,7 @@ function applyGiftReward(
   }
   if (r.shopItemId) {
     const item = SHOP_ITEMS.find((i) => i.id === r.shopItemId);
-    if (!item) throw new Error("這組序號的獎勵設定有問題（找不到道具），先跟玄音說一聲喔！");
+    if (!item) throw new Error("這組序號的獎勵設定有問題（找不到道具），先跟{name}說一聲喔！");
     const e = item.effects;
     const itemGrowth: Growth = {
       band: shopStatGain(next.bandStat, e.band ?? 0),
@@ -1557,14 +1560,14 @@ function applyGiftReward(
   }
   if (r.cardId) {
     const card = CARDS.find((c) => c.id === r.cardId);
-    if (!card) throw new Error("這組序號的獎勵設定有問題（找不到卡片），先跟玄音說一聲喔！");
+    if (!card) throw new Error("這組序號的獎勵設定有問題（找不到卡片），先跟{name}說一聲喔！");
     const owned = parseOwnedCards(next.ownedCards);
     owned[card.id] = (owned[card.id] ?? 0) + 1;
     next = { ...next, ownedCards: JSON.stringify(owned) };
     parts.push(`卡片「${card.character}・${card.name}（${card.rarity}）」`);
   }
   if (parts.length === 0) {
-    throw new Error("這組序號的獎勵設定有問題（沒有獎勵內容），先跟玄音說一聲喔！");
+    throw new Error("這組序號的獎勵設定有問題（沒有獎勵內容），先跟{name}說一聲喔！");
   }
   return { state: next, rewardText: parts.join("、"), coinGain, growth };
 }
@@ -1921,6 +1924,7 @@ async function toRoom(
         })),
         catalog: CARDS.map((c) => ({
           id: c.id, characterId: c.characterId, character: c.character,
+          work: c.work,
           rarity: c.rarity, name: c.name, flavor: c.flavor,
         })),
       };
@@ -2411,7 +2415,7 @@ export const Actions = {
 
   redeemGiftCode: defineAction({
     description:
-      "禮物箱序號兌換（展開資訊旁「語音」開關右邊的「禮物箱」按鈕）：輸入玄音指定的序號，領取該序號設定的特定貨幣或道具獎勵（可包含金幣、鑽石、保底碎片、對戰次數、樂團/唱功/吉他、對戰經驗、聲望、粉絲、精神/心情/肚子、四人好感點數、換裝解鎖、商店道具或收藏卡片，依序號設定而定）。序號定義在 server/src/giftCodes.ts、由玄音指定新增（第一組序號 20261212「演唱會收入DAY1」可獲得 100 金幣＋100 鑽石）；比對不分大小寫且忽略空格與連字號。每組序號只能領一次（序號另有註明可重複者除外），領過的會記錄在禮物箱歷史；序號不存在、已領過或不在有效期間內會提示原因、不會扣任何東西。",
+      "禮物箱序號兌換（展開資訊旁「語音」開關右邊的「禮物箱」按鈕）：輸入指定的序號，領取該序號設定的特定貨幣或道具獎勵（可包含金幣、鑽石、保底碎片、對戰次數、樂團/唱功/吉他、對戰經驗、聲望、粉絲、精神/心情/肚子、四人好感點數、換裝解鎖、商店道具或收藏卡片，依序號設定而定）。序號定義在 server/src/giftCodes.ts、由管理員指定新增（第一組序號 20261212「演唱會收入DAY1」可獲得 100 金幣＋100 鑽石）；比對不分大小寫且忽略空格與連字號。每組序號只能領一次（序號另有註明可重複者除外），領過的會記錄在禮物箱歷史；序號不存在、已領過或不在有效期間內會提示原因、不會扣任何東西。",
     request: z.object({ code: z.string().trim().min(1, "先輸入序號喔！").max(64) }),
     response: roomResponse,
     async handler(ctx, args): Promise<Room> {
@@ -2432,7 +2436,7 @@ export const Actions = {
       const applied = applyGiftReward(state, def);
       const message =
         def.message ??
-        `哇，禮物箱裡有「${def.title}」！玄音準備的禮物，閃閃發亮，謝謝你！`;
+        `哇，禮物箱裡有「${def.title}」！{name}準備的禮物，閃閃發亮，謝謝你！`;
       state = say(applied.state, {
         key: `gift_${normalized.toLowerCase()}`,
         speaker: "喜多郁代",
@@ -2480,7 +2484,7 @@ export const Actions = {
       if (!outfit) throw new Error("找不到這套服裝喔！");
       if (!outfitUnlocked(state, outfit.id)) throw new Error(`「${outfit.name}」還沒解鎖：${outfit.unlock}`);
       state = say({ ...state, outfit: outfit.id },
-        { key: `outfit_${outfit.id}`, speaker: "喜多郁代", zh: `換上「${outfit.name}」了！玄音，怎麼樣，有沒有閃閃發亮？`, ja: "" });
+        { key: `outfit_${outfit.id}`, speaker: "喜多郁代", zh: `換上「${outfit.name}」了！{name}，怎麼樣，有沒有閃閃發亮？`, ja: "" });
       state = await save(ctx, state);
       ctx.invalidateQueries();
       return toRoom(ctx, state);
@@ -2503,7 +2507,7 @@ export const Actions = {
         coins: state.coins - outfit.price,
         ownedOutfits: JSON.stringify([...ownedOutfitIds(state), outfit.id]),
         outfit: outfit.id,
-      }, { key: `outfit_buy_${outfit.id}`, speaker: "喜多郁代", zh: `哇，玄音買了「${outfit.name}」給我！馬上換上——怎麼樣，有沒有閃閃發亮？`, ja: "" });
+      }, { key: `outfit_buy_${outfit.id}`, speaker: "喜多郁代", zh: `哇，{name}買了「${outfit.name}」給我！馬上換上——怎麼樣，有沒有閃閃發亮？`, ja: "" });
       state = await save(ctx, state);
       ctx.invalidateQueries();
       return toRoom(ctx, state);
@@ -2525,7 +2529,7 @@ export const Actions = {
         ...state,
         ownedOutfits: JSON.stringify([...ownedOutfitIds(state), outfit.id]),
         outfit: outfit.id,
-      }, { key: `outfit_claim_${outfit.id}`, speaker: "喜多郁代", zh: `節日限定「${outfit.name}」到手！玄音，我們一起慶祝吧，閃閃發亮！`, ja: "" });
+      }, { key: `outfit_claim_${outfit.id}`, speaker: "喜多郁代", zh: `節日限定「${outfit.name}」到手！{name}，我們一起慶祝吧，閃閃發亮！`, ja: "" });
       state = await save(ctx, state);
       ctx.invalidateQueries();
       return toRoom(ctx, state);
@@ -3063,7 +3067,7 @@ export const Actions = {
 
   drawCard: defineAction({
     description:
-      "抽卡收藏：花費10顆鑽石抽一張收藏卡片（鑽石由樂團對戰勝利隨機獲得1~5顆）。卡池共105張：孤獨搖滾7位角色（喜多郁代、後藤一里、伊地知虹夏、山田涼、伊地知星歌、廣井菊里、後藤二里）各15張，稀有度R每角色1種卡面、SR2種、SSR3種、UR4種、LR5種，越稀有卡面與卡框越華麗。機率R70%、SR25%、SSR4%、UR0.9%、LR0.1%（稀有度內每張卡等機率）。抽到重複卡會另外獲得保底碎片（基礎值R1個、SR2個、SSR10個、UR25個、LR100個，卡片本身照樣保留累積持有數；同一張卡持有數量每滿100張，之後重複獲得的碎片就再+100%：持有100張時以200%結算、200張時300%，依此類推無上限，例如R卡持有100張時重複+2個、200張時+3個，各稀有度都以自己的基礎值乘上倍率）；保底碎片集滿1000個時，下一次抽卡必出UR或LR（UR90%/LR10%）並扣除1000個碎片。卡片純收藏、沒有能力或效果，在原直播分頁改成的「卡片」收藏頁觀看（依角色/稀有度篩選、未收集剪影、點開大圖）。鑽石不足會提示先去對戰獲勝賺鑽石。",
+      "抽卡收藏：花費10顆鑽石抽一張收藏卡片（鑽石由樂團對戰勝利隨機獲得1~5顆）。卡池共330張：孤獨搖滾7位角色（喜多郁代、後藤一里、伊地知虹夏、山田涼、伊地知星歌、廣井菊里、後藤二里）、MyGO!!!!! 5位角色（高松燈、千早愛音、要樂奈、長崎爽世、椎名立希）、Ave Mujica 5位角色（豐川祥子、三角初華、若葉睦、八幡海鈴、祐天寺若麥）與Girls Band Cry 5位角色（井芹仁菜、河原木桃香、安和昴、海老塚智、魯帕）各15張，稀有度R每角色1種卡面、SR2種、SSR3種、UR4種、LR5種，越稀有卡面與卡框越華麗。機率R70%、SR25%、SSR4%、UR0.9%、LR0.1%（稀有度內每張卡等機率）。抽到重複卡會另外獲得保底碎片（基礎值R1個、SR2個、SSR10個、UR25個、LR100個，卡片本身照樣保留累積持有數；同一張卡持有數量每滿100張，之後重複獲得的碎片就再+100%：持有100張時以200%結算、200張時300%，依此類推無上限，例如R卡持有100張時重複+2個、200張時+3個，各稀有度都以自己的基礎值乘上倍率）；保底碎片集滿1000個時，下一次抽卡必出UR或LR（UR90%/LR10%）並扣除1000個碎片。卡片純收藏、沒有能力或效果，在原直播分頁改成的「卡片」收藏頁觀看（依作品（孤獨搖滾/MyGO!!!!!/Ave Mujica/Girls Band Cry）/稀有度篩選、未收集剪影、點開大圖）。鑽石不足會提示先去對戰獲勝賺鑽石。",
     request: z.object({}),
     response: roomResponse,
     async handler(ctx): Promise<Room> {
@@ -3405,7 +3409,7 @@ export const Actions = {
 
   finishRhythm: defineAction({
     description:
-      "練團室節奏遊戲結算（刮刮樂右邊的「練團室」按鈕，單一高手難度譜面）：四軌落下音符，單點／連點／雙押（滑鍵、長按已取消，開場無倒數、直接配合音樂開始），判定只有 PERFECT／GOOD／MISS，不計分只看 COMBO，只有 MISS 斷連；全接 FULL COMBO（歌曲清單綠色 FC 徽章）、全 PERFECT 顯示 ALL PERFECT（紅色 AP 徽章）。每首歌首次過關獎勵 100 金幣＋100 鑽石，只發一次；另外每次結算打出 FULL COMBO 隨機加吉他 5~20、ALL PERFECT 隨機加吉他 15~30（AP 只套 15~30、不疊加 FC，每次達成都給，吉他上限 9,999，結算畫面顯示實際增加量）。目前歌曲共 14 首（皆結束樂團、每首 700 音符、譜面照拍子走）：青春情結、小小海洋、吉他,孤獨與藍色星球、有什麼不好、那個樂團、孤身一人的東京、若能化為星座、破音!!、秘密基地、紛亂嘈雜、追憶、唱不出情歌、絕不會忘記、翻轉岩石,晨光灑落你身。歌曲清單只顯示歌名＋樂團名。",
+      "練團室節奏遊戲結算（刮刮樂右邊的「練團室」按鈕，單一高手難度譜面）：四軌落下音符，單點／連點／雙押（滑鍵、長按已取消，開場無倒數、直接配合音樂開始），判定只有 PERFECT／GOOD／MISS，不計分只看 COMBO，只有 MISS 斷連；全接 FULL COMBO（歌曲清單綠色 FC 徽章）、全 PERFECT 顯示 ALL PERFECT（紅色 AP 徽章）。每首歌首次過關獎勵 100 金幣＋100 鑽石，只發一次；另外每次結算打出 FULL COMBO 隨機加吉他 5~20、ALL PERFECT 隨機加吉他 15~30（AP 只套 15~30、不疊加 FC，每次達成都給，吉他上限 9,999，結算畫面顯示實際增加量）。目前歌曲共 22 首（譜面照拍子走）：結束樂團 14 首每首 700 音符——青春情結、小小海洋、吉他,孤獨與藍色星球、有什麼不好、那個樂團、孤身一人的東京、若能化為星座、破音!!、秘密基地、紛亂嘈雜、追憶、唱不出情歌、絕不會忘記、翻轉岩石,晨光灑落你身；另依每分鐘 200 打點規則（2026-12-15 因打點太密會 LAG 由 400 減半，以後新歌都照此）有 AI 的 INMU KING（824 音符）與 Las Vegas 四首——在混亂中迷失（774 音符）、蹦蹦跳跳（722 音符）、正要清醒（733 音符）、讓我聽見（782 音符），其中在混亂中迷失、蹦蹦跳跳、讓我聽見有變速段、譜面照各段拍子走；再加聯合公園三首——昏厥（561 音符）、麻木感（624 音符）、新界（894 音符）。歌曲清單只顯示歌名＋演唱者。",
     request: z.object({
       songId: z.string().min(1).max(64),
       perfect: z.number().int().min(0).max(100000),

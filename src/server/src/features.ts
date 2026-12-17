@@ -342,11 +342,11 @@ export interface RecipeDef {
   line: string;
 }
 export const RECIPES: RecipeDef[] = [
-  { id: "omurice", name: "閃亮蛋包飯", ingredients: "雞蛋＋番茄醬＋白飯", effects: [6, 14, 30], line: "蛋包飯上畫了星星！玄音，這是喜多特製閃亮蛋包飯，好吃到想唱歌！" },
-  { id: "ramen", name: "練團後拉麵", ingredients: "拉麵＋溏心蛋＋蔥花", effects: [8, 10, 34], line: "練團後就是要吃拉麵！熱呼呼的湯，疲勞全部融化了，謝謝玄音！" },
+  { id: "omurice", name: "閃亮蛋包飯", ingredients: "雞蛋＋番茄醬＋白飯", effects: [6, 14, 30], line: "蛋包飯上畫了星星！{name}，這是喜多特製閃亮蛋包飯，好吃到想唱歌！" },
+  { id: "ramen", name: "練團後拉麵", ingredients: "拉麵＋溏心蛋＋蔥花", effects: [8, 10, 34], line: "練團後就是要吃拉麵！熱呼呼的湯，疲勞全部融化了，謝謝{name}！" },
   { id: "strawberry", name: "草莓聖代", ingredients: "草莓＋冰淇淋＋鮮奶油", effects: [2, 18, 16], line: "草莓聖代好夢幻！酸酸甜甜的，喜多氣場直接全開啦！" },
-  { id: "bento", name: "應援便當", ingredients: "白飯＋玉子燒＋小香腸", effects: [10, 12, 28], line: "便當裡的小香腸是章魚造型耶！玄音的應援，我收到了！" },
-  { id: "soup", name: "暖心味噌湯", ingredients: "味噌＋豆腐＋海帶芽", effects: [12, 8, 18], line: "味噌湯暖暖的，從肚子暖到心裡……玄音，你真的好溫柔喔。" },
+  { id: "bento", name: "應援便當", ingredients: "白飯＋玉子燒＋小香腸", effects: [10, 12, 28], line: "便當裡的小香腸是章魚造型耶！{name}的應援，我收到了！" },
+  { id: "soup", name: "暖心味噌湯", ingredients: "味噌＋豆腐＋海帶芽", effects: [12, 8, 18], line: "味噌湯暖暖的，從肚子暖到心裡……{name}，你真的好溫柔喔。" },
   { id: "pancake", name: "星星鬆餅", ingredients: "鬆餅粉＋蜂蜜＋奶油", effects: [4, 16, 22], line: "星星形狀的鬆餅！淋上蜂蜜閃閃發亮，捨不得吃……啊，還是吃掉好了！" },
 ];
 
@@ -436,7 +436,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: "card_ssr", name: "SSR入手", desc: "抽到一張 SSR 卡片" },
   { id: "card_ur", name: "UR入手", desc: "抽到一張 UR 卡片" },
   { id: "card_lr", name: "傳說入手", desc: "抽到一張 LR 卡片" },
-  { id: "card_all105", name: "全卡制霸", desc: "集齊全部 105 張卡片" },
+  { id: "card_all105", name: "全卡制霸", desc: "集齊全部 330 張卡片" },
 ];
 
 export interface TaskDef {
@@ -478,40 +478,40 @@ export interface FestivalDef {
 export const FESTIVALS: FestivalDef[] = [
   { id: "newyear", name: "新年", from: "01-01", to: "01-03", deco: "#e8a33d",
     title: "節日限定：新年快樂！",
-    dialogue: "玄音，新年快樂！新的一年，結束樂團也要閃閃發亮！我們一起許願吧！",
+    dialogue: "{name}，新年快樂！新的一年，結束樂團也要閃閃發亮！我們一起許願吧！",
     choices: [
       { label: "許願樂團大紅", reply: "願望寫好了！今年一定要讓更多人聽見我們的歌！", effects: [4, 16, 0] },
-      { label: "一起吃年糕湯", reply: "年糕湯熱呼呼的，新年的味道！玄音，今年也請多多指教喔！", effects: [6, 12, 14] }] },
+      { label: "一起吃年糕湯", reply: "年糕湯熱呼呼的，新年的味道！{name}，今年也請多多指教喔！", effects: [6, 12, 14] }] },
   { id: "valentine", name: "情人節", from: "02-14", to: "02-14", deco: "#ec4899",
     title: "節日限定：情人節巧克力",
-    dialogue: "玄音，今天是情人節喔！我做了巧克力……是感謝的巧克力，謝謝你一直陪著我！",
+    dialogue: "{name}，今天是情人節喔！我做了巧克力……是感謝的巧克力，謝謝你一直陪著我！",
     choices: [
-      { label: "開心收下", reply: "嘿嘿，玄音喜歡就好！裡面有星星形狀的喔，閃閃發亮！", effects: [2, 18, 10] },
-      { label: "回送小禮物", reply: "哇，玄音也有準備！好開心，今天是閃亮的情人節！", effects: [2, 20, 6] }] },
+      { label: "開心收下", reply: "嘿嘿，{name}喜歡就好！裡面有星星形狀的喔，閃閃發亮！", effects: [2, 18, 10] },
+      { label: "回送小禮物", reply: "哇，{name}也有準備！好開心，今天是閃亮的情人節！", effects: [2, 20, 6] }] },
   { id: "kita_birthday", name: "喜多生日", from: "04-21", to: "04-21", deco: "#e5484d",
     title: "節日限定：喜多郁代生日！",
-    dialogue: "玄音，今天是我的生日喔！團員們準備了驚喜，你也要陪我一起慶祝，對吧？",
+    dialogue: "{name}，今天是我的生日喔！團員們準備了驚喜，你也要陪我一起慶祝，對吧？",
     choices: [
-      { label: "唱生日快樂歌", reply: "謝謝玄音！這是我聽過最閃亮的生日快樂歌！", effects: [2, 22, 4] },
-      { label: "送上生日蛋糕", reply: "草莓蛋糕！玄音最懂我了！新的一歲也要閃閃發亮！", effects: [4, 20, 14] }] },
+      { label: "唱生日快樂歌", reply: "謝謝{name}！這是我聽過最閃亮的生日快樂歌！", effects: [2, 22, 4] },
+      { label: "送上生日蛋糕", reply: "草莓蛋糕！{name}最懂我了！新的一歲也要閃閃發亮！", effects: [4, 20, 14] }] },
   { id: "summer_festival", name: "夏日祭典", from: "08-01", to: "08-31", deco: "#2e7d8c",
     title: "節日限定：夏日祭典",
-    dialogue: "夏日祭典開始了！浴衣、炒麵、蘋果糖，晚上還有煙火！玄音，我們一起去逛吧！",
+    dialogue: "夏日祭典開始了！浴衣、炒麵、蘋果糖，晚上還有煙火！{name}，我們一起去逛吧！",
     choices: [
-      { label: "一起看煙火", reply: "煙火在夜空綻放，像星星一樣！和玄音一起看，特別閃亮！", effects: [-2, 20, -2] },
+      { label: "一起看煙火", reply: "煙火在夜空綻放，像星星一樣！和{name}一起看，特別閃亮！", effects: [-2, 20, -2] },
       { label: "逛攤位吃炒麵", reply: "炒麵加蘋果糖，祭典的味道！小孤獨還撈到了金魚呢！", effects: [-2, 16, 16] }] },
   { id: "halloween", name: "萬聖節", from: "10-31", to: "10-31", deco: "#7c6bb0",
     title: "節日限定：萬聖節派對",
-    dialogue: "不給糖就搗蛋！玄音，我扮的是閃亮小魔女喔，帽子上有星星！",
+    dialogue: "不給糖就搗蛋！{name}，我扮的是閃亮小魔女喔，帽子上有星星！",
     choices: [
       { label: "給她糖果", reply: "哇，好多糖果！小魔女喜多心滿意足，閃閃發亮！", effects: [2, 16, 10] },
       { label: "一起扮裝拍照", reply: "合照拍好了！今年的萬聖節，我們是最閃亮的組合！", effects: [0, 18, 2] }] },
   { id: "christmas", name: "聖誕節", from: "12-24", to: "12-25", deco: "#22a06b",
     title: "節日限定：聖誕快樂！",
-    dialogue: "聖誕快樂，玄音！聖誕樹的燈飾閃閃發亮，我們來交換禮物吧！",
+    dialogue: "聖誕快樂，{name}！聖誕樹的燈飾閃閃發亮，我們來交換禮物吧！",
     choices: [
-      { label: "交換禮物", reply: "我收到的是星星吊飾！玄音，謝謝你，我會一直帶著的！", effects: [2, 20, 4] },
-      { label: "一起吃聖誕蛋糕", reply: "草莓聖誕蛋糕！和玄音一起過的聖誕節，最閃亮了！", effects: [4, 18, 14] }] },
+      { label: "交換禮物", reply: "我收到的是星星吊飾！{name}，謝謝你，我會一直帶著的！", effects: [2, 20, 4] },
+      { label: "一起吃聖誕蛋糕", reply: "草莓聖誕蛋糕！和{name}一起過的聖誕節，最閃亮了！", effects: [4, 18, 14] }] },
 ];
 
 export function festivalOn(monthDay: string): FestivalDef | null {
@@ -520,7 +520,7 @@ export function festivalOn(monthDay: string): FestivalDef | null {
 
 export const DREAMS = [
   { id: "dream_stage", title: "夢境：武道館舞台", image: "concert",
-    text: "夢裡，結束樂團站上了武道館的舞台。燈光亮起的瞬間，四個人相視而笑——「我們做到了！」台下玄音的應援聲，聽得一清二楚。" },
+    text: "夢裡，結束樂團站上了武道館的舞台。燈光亮起的瞬間，四個人相視而笑——「我們做到了！」台下{name}的應援聲，聽得一清二楚。" },
   { id: "dream_sea", title: "夢境：星空下的海邊", image: "tw_pingtung",
     text: "夢裡大家在星空下的海邊彈吉他，海浪聲是天然的節拍器。小孤獨輕輕哼著新歌，虹夏打著拍子，涼睡著了。" },
   { id: "dream_cake", title: "夢境：草莓蛋糕山", image: "snack",
@@ -532,9 +532,9 @@ export const DREAMS = [
 ];
 
 export const AFFECTION_CHAT_LINES = [
-  "玄音，有你在身邊，我覺得自己比星星還閃亮喔。這句話只對你說！",
-  "偷偷告訴你，我把玄音的名字寫進新歌的歌詞裡了……嘿嘿，秘密喔。",
-  "每次進房間看到玄音，我的心情就會自動變成晴天呢。",
+  "{name}，有你在身邊，我覺得自己比星星還閃亮喔。這句話只對你說！",
+  "偷偷告訴你，我把{name}的名字寫進新歌的歌詞裡了……嘿嘿，秘密喔。",
+  "每次進房間看到{name}，我的心情就會自動變成晴天呢。",
 ];
 
 // ---- Band rank + battle (2026-12-12) ------------------------------------
@@ -711,13 +711,13 @@ export const RIVAL_BANDS: RivalBand[] = [
 ];
 
 export const BATTLE_WIN_LINES = [
-  "贏了！玄音你聽到了嗎，觀眾的歡呼聲！結束樂團又往前一步了！",
+  "贏了！{name}你聽到了嗎，觀眾的歡呼聲！結束樂團又往前一步了！",
   "對戰勝利！副歌唱完的那一刻，我就知道我們贏了！",
   "太閃亮了！這場演唱會對決，是結束樂團的勝利喔！",
   "贏啦！小孤獨的吉他、虹夏的鼓、涼前輩的貝斯，還有我的歌聲，完美配合！",
 ];
 export const BATTLE_LOSE_LINES = [
-  "輸了……不過對手真的好強。玄音，下次我們一定贏回來！",
+  "輸了……不過對手真的好強。{name}，下次我們一定贏回來！",
   "唔，這次被比下去了。沒關係，回去加倍練團，下次閃亮復仇！",
   "輸了有點不甘心……但聽到那麼棒的演出，我們也學到了很多呢。",
   "這次先讓給他們！結束樂團的進化，才正要開始喔！",
@@ -793,11 +793,11 @@ export const SHOP_ITEMS: ShopItemDef[] = [
   { id: "nijika_onigiri", name: "虹夏的手作飯糰", desc: "練團休息時間的定番，鮭魚口味。", price: 24, effects: { hunger: 25, energy: 6, mood: 4 }, line: "虹夏的飯糰！吃完元氣滿滿，練團繼續加油！" },
   { id: "ryo_strings", name: "涼的二手貝斯弦", desc: "涼前輩換下來的弦，低音依然沉穩。", price: 40, effects: { band: 3 }, line: "涼前輩的貝斯弦，聲音好沉穩！樂團的低音更穩了！" },
   { id: "bocchi_notes", name: "小孤獨的練習筆記", desc: "密密麻麻的吉他練習紀錄，滿滿的努力。", price: 70, effects: { guitar: 5 }, line: "小孤獨的筆記好詳細！照著練，吉他進步了好多！" },
-  { id: "kita_hairpin", name: "喜多的閃亮髮夾", desc: "星星造型的髮夾，喜多氣場加倍。", price: 50, effects: { vocal: 2, rep: 3, mood: 8 }, line: "新髮夾！玄音，怎麼樣，有沒有更閃閃發亮？" },
+  { id: "kita_hairpin", name: "喜多的閃亮髮夾", desc: "星星造型的髮夾，喜多氣場加倍。", price: 50, effects: { vocal: 2, rep: 3, mood: 8 }, line: "新髮夾！{name}，怎麼樣，有沒有更閃閃發亮？" },
   { id: "flyer", name: "Live House 傳單", desc: "在下北澤街頭發傳單，宣傳結束樂團。", price: 20, effects: { rep: 4 }, line: "傳單發完了！好多人說下次要來看我們的演出喔！" },
   { id: "studio_coupon", name: "錄音室優惠券", desc: "STARRY 錄音室一小時，錄下新歌 Demo。", price: 80, effects: { band: 5, vocal: 3 }, line: "錄音室的時間好珍貴！新歌的 Demo 錄好了，超閃亮！" },
   { id: "fan", name: "粉絲應援扇", desc: "寫著「結束樂團」的應援扇，台下搖起來。", price: 36, effects: { rep: 5, mood: 5 }, line: "應援扇好可愛！看到台下搖著它，唱歌更有力量了！" },
-  { id: "onsen_egg", name: "溫泉蛋禮盒", desc: "溫泉街名物，蛋黃半熟剛剛好。", price: 44, effects: { energy: 10, hunger: 15, mood: 6 }, line: "溫泉蛋熱呼呼的！疲勞都融化了，謝謝玄音！" },
+  { id: "onsen_egg", name: "溫泉蛋禮盒", desc: "溫泉街名物，蛋黃半熟剛剛好。", price: 44, effects: { energy: 10, hunger: 15, mood: 6 }, line: "溫泉蛋熱呼呼的！疲勞都融化了，謝謝{name}！" },
   { id: "guitar_oil", name: "吉他保養油", desc: "擦亮吉他，音色也跟著閃亮。", price: 56, effects: { guitar: 4 }, line: "吉他擦得亮晶晶！音色都變清脆了，好開心！" },
   { id: "metronome_battery", name: "節拍器電池", desc: "節拍器復活，節奏練習繼續。", price: 24, effects: { guitar: 2, band: 1 }, line: "節拍器滴答滴答，節奏感回來了！" },
   { id: "encore_score", name: "安可曲譜面", desc: "新編的安可曲樂譜，全員一起練。", price: 90, effects: { band: 4, vocal: 4, guitar: 2 }, line: "安可曲的譜面好棒！下次演出一定要唱這首！" },
@@ -807,7 +807,7 @@ export const SHOP_ITEMS: ShopItemDef[] = [
   { id: "vocal_tea", name: "潤喉草本茶", desc: "演出前喝一杯，嗓子狀態滿分。", price: 36, effects: { vocal: 4 }, line: "草本茶暖暖的，嗓子狀態滿分！今天的歌聲超閃亮！" },
   { id: "poster", name: "樂團海報印刷券", desc: "印一疊結束樂團的海報，貼滿下北澤。", price: 64, effects: { rep: 8 }, line: "海報貼出去了！結束樂團的名字，越來越多人知道了！" },
   { id: "sns_boost", name: "社群貼文推廣", desc: "把演出影片推廣給更多人看。", price: 100, effects: { rep: 12 }, line: "影片的觀看數衝上去了！好多新粉絲留言說喜歡我們！" },
-  { id: "guitar_lesson", name: "樂器行體驗課", desc: "吉他老師一對一指導一小時。", price: 120, effects: { guitar: 6, band: 2 }, line: "老師教了好多技巧！吉他又進步了，謝謝玄音！" },
+  { id: "guitar_lesson", name: "樂器行體驗課", desc: "吉他老師一對一指導一小時。", price: 120, effects: { guitar: 6, band: 2 }, line: "老師教了好多技巧！吉他又進步了，謝謝{name}！" },
   { id: "vocal_lesson", name: "聲樂體驗課", desc: "聲樂老師指導發聲與共鳴。", price: 120, effects: { vocal: 6 }, line: "發聲方法學到了！歌聲變得更閃亮、更響亮了！" },
   { id: "rehearsal", name: "練團室加時券", desc: "練團室延長一小時，全員加練。", price: 110, effects: { band: 6 }, line: "加練一小時！大家的默契又變好了，結束樂團進化中！" },
   { id: "curry", name: "慶功咖哩飯", desc: "演出後的慶功定番，熱呼呼一大盤。", price: 48, effects: { hunger: 30, mood: 8, energy: 6 }, line: "慶功咖哩飯！吃飽了，下次演出也要閃閃發亮！" },
@@ -815,9 +815,9 @@ export const SHOP_ITEMS: ShopItemDef[] = [
   { id: "energy_drink", name: "能量飲料", desc: "熬夜練團的救星，精神百倍。", price: 40, effects: { energy: 20, mood: 3 }, line: "精神來了！今晚練團到最後一刻都沒問題！" },
   { id: "earplug", name: "演唱會耳塞", desc: "保護耳朵，聽得更清楚每個音。", price: 44, effects: { band: 2, vocal: 2 }, line: "戴上耳塞，每個音都聽得好清楚！配合更默契了！" },
   { id: "cable", name: "高級導線", desc: "雜音消失，吉他音色純淨閃亮。", price: 76, effects: { guitar: 5, band: 1 }, line: "新導線音色好純淨！吉他的聲音閃閃發亮！" },
-  { id: "mic_windscreen", name: "麥克風防噴罩", desc: "錄音必備，歌聲更乾淨。", price: 52, effects: { vocal: 4, band: 1 }, line: "歌聲錄起來好乾淨！玄音，下次直播唱給你聽！" },
+  { id: "mic_windscreen", name: "麥克風防噴罩", desc: "錄音必備，歌聲更乾淨。", price: 52, effects: { vocal: 4, band: 1 }, line: "歌聲錄起來好乾淨！{name}，下次直播唱給你聽！" },
   { id: "ticket", name: "觀摩演唱會門票", desc: "去看前輩樂團的演出，偷學舞台技巧。", price: 140, effects: { exp: 35, rep: 6, band: 3 }, line: "前輩的演出好震撼！學到了好多舞台技巧，下次對戰更有把握了！" },
-  { id: "contest_fee", name: "樂團比賽報名費", desc: "報名下北澤樂團大賽，挑戰強敵。", price: 180, effects: { exp: 50, rep: 10 }, line: "報名成功！結束樂團要在大賽上閃閃發亮，玄音要來應援喔！" },
+  { id: "contest_fee", name: "樂團比賽報名費", desc: "報名下北澤樂團大賽，挑戰強敵。", price: 180, effects: { exp: 50, rep: 10 }, line: "報名成功！結束樂團要在大賽上閃閃發亮，{name}要來應援喔！" },
   { id: "lucky_charm", name: "舞台幸運御守", desc: "神社的音樂御守，保佑演出順利。", price: 96, effects: { exp: 20, rep: 5, mood: 8 }, line: "幸運御守掛在吉他包上了！感覺下次對戰會贏呢！" },
   // Guitar items (2026-12-13, +20): all raise 吉他； price and gain
   // follow the description — consumables and small accessories are
@@ -828,16 +828,16 @@ export const SHOP_ITEMS: ShopItemDef[] = [
   { id: "capo", name: "變調夾", desc: "夾上琴頸輕鬆轉調，伴奏歌曲一把罩。", price: 42, effects: { guitar: 3 }, line: "變調夾好好用！什麼調的歌都能伴奏了，閃閃發亮！" },
   { id: "chord_handbook", name: "和弦速查手冊", desc: "常用和弦指法一查就懂，練歌不卡關。", price: 44, effects: { guitar: 3 }, line: "原來這個和弦這樣按！手冊太方便了，練歌順順的！" },
   { id: "clip_tuner", name: "夾式調音器", desc: "夾在琴頭就能調音，演出前快速校準。", price: 48, effects: { guitar: 3, band: 1 }, line: "音準調得剛剛好！大家的聲音合在一起更好聽了！" },
-  { id: "star_strap", name: "星星吉他背帶", desc: "閃亮星星圖案的背帶，站著彈也穩穩的。", price: 54, effects: { guitar: 3, mood: 6 }, line: "星星背帶好可愛！玄音你看，是不是超級閃閃發亮？" },
+  { id: "star_strap", name: "星星吉他背帶", desc: "閃亮星星圖案的背帶，站著彈也穩穩的。", price: 54, effects: { guitar: 3, mood: 6 }, line: "星星背帶好可愛！{name}你看，是不是超級閃閃發亮？" },
   { id: "neck_care", name: "琴頸保養組", desc: "指板檸檬油加擦琴布，琴頸滑順好按弦。", price: 42, effects: { guitar: 3 }, line: "指板擦得滑滑亮亮的！按弦好輕鬆，手指都不痛了！" },
   { id: "string_height_setup", name: "弦距調整服務", desc: "樂器行師傅調整弦距，按弦省力、音準更穩。", price: 62, effects: { guitar: 4 }, line: "弦距調好之後按弦好輕鬆！快速樂句也跟得上了！" },
-  { id: "practice_playlist", name: "小孤獨的練習曲清單", desc: "小孤獨親選的練習曲目，照順序練功力大增。", price: 58, effects: { guitar: 4 }, line: "照著小孤獨的清單練，手指越來越靈活了！謝謝玄音！" },
+  { id: "practice_playlist", name: "小孤獨的練習曲清單", desc: "小孤獨親選的練習曲目，照順序練功力大增。", price: 58, effects: { guitar: 4 }, line: "照著小孤獨的清單練，手指越來越靈活了！謝謝{name}！" },
   { id: "kita_lucky_pick", name: "喜多的幸運撥片", desc: "印著星星的限定撥片，拿著就覺得會彈得很好。", price: 72, effects: { guitar: 4, mood: 8, rep: 2 }, line: "幸運撥片！感覺今天的吉他會閃閃發亮，粉絲也會變多喔！" },
   { id: "metronome_app", name: "節拍器 App 高級版", desc: "各種拍號與節奏型都有，練節奏的神隊友。", price: 68, effects: { guitar: 4, band: 1 }, line: "節奏型好豐富！跟著練，樂團的律動也變穩了！" },
-  { id: "humidity_kit", name: "吉他加濕保養包", desc: "濕度計加加濕包，保護木吉他不乾裂變形。", price: 56, effects: { guitar: 4, mood: 2 }, line: "吉他被好好照顧著，音色也穩定了。謝謝玄音這麼細心！" },
+  { id: "humidity_kit", name: "吉他加濕保養包", desc: "濕度計加加濕包，保護木吉他不乾裂變形。", price: 56, effects: { guitar: 4, mood: 2 }, line: "吉他被好好照顧著，音色也穩定了。謝謝{name}這麼細心！" },
   { id: "silent_practice", name: "靜音練琴耳機組", desc: "接上耳機半夜也能練琴，不吵鄰居。", price: 86, effects: { guitar: 5, energy: 4 }, line: "半夜練琴也不怕吵到人了！安靜的夜晚，吉他聲好清楚！" },
   { id: "restring_lesson", name: "換弦教學課", desc: "老師手把手教換弦與基本保養，一次學會。", price: 88, effects: { guitar: 6 }, line: "換弦學會了！以後自己就能保養吉他，感覺變厲害了！" },
-  { id: "fingerstyle_course", name: "指彈入門課程", desc: "不用撥片，用手指彈出豐富的音色層次。", price: 98, effects: { guitar: 6, mood: 4 }, line: "指彈的音色好溫柔！彈給玄音聽，好不好？" },
+  { id: "fingerstyle_course", name: "指彈入門課程", desc: "不用撥片，用手指彈出豐富的音色層次。", price: 98, effects: { guitar: 6, mood: 4 }, line: "指彈的音色好溫柔！彈給{name}聽，好不好？" },
   { id: "ryo_pedal", name: "涼的二手破音效果器", desc: "涼前輩淘汰的效果器，破音依然帶勁。", price: 112, effects: { guitar: 6, mood: 4 }, line: "涼前輩的效果器！破音好帥，搖滾魂燃起來了！" },
   { id: "delay_pedal", name: "延遲效果器", desc: "回聲層層疊疊，獨奏空間感直接拉滿。", price: 126, effects: { guitar: 6, band: 2 }, line: "延遲效果好夢幻！獨奏聽起來像在演唱會現場一樣！" },
   { id: "audio_interface", name: "錄音介面入門款", desc: "吉他接電腦錄音，練習成果聽得一清二楚。", price: 142, effects: { guitar: 7, band: 2 }, line: "錄下來回放才發現好多細節！進步的方向更清楚了！" },

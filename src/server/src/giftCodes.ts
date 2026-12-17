@@ -1,7 +1,7 @@
 // 禮物箱序號 (2026-12-14, user request): the 禮物箱 button to the
 // right of the 語音 switch opens a dialog where a code can be
 // entered to claim a specific currency / item reward. The codes
-// themselves are added here, in GIFT_CODES below, whenever 玄音
+// themselves are added here, in GIFT_CODES below, whenever 玩家
 // designates a new one. Redemption is settled server-side in
 // actions.ts (redeemGiftCode), each code is claimable once unless
 // `repeatable` is set, and every claim is recorded in
@@ -12,7 +12,7 @@
 //   {
 //     code: "KITA-2026-OPEN",
 //     title: "開幕禮包",
-//     message: "玄音準備的開幕禮物，閃閃發亮！",
+//     message: "玩家準備的開幕禮物，閃閃發亮！",
 //     reward: { coins: 200, diamonds: 20 },
 //   },
 // Matching ignores letter case, spaces and hyphens, so
@@ -66,15 +66,15 @@ export interface GiftCodeDef {
   repeatable?: boolean;
 }
 
-// 玄音未來新增的指定序號加在這裡。
+// 玩家未來新增的指定序號加在這裡。
 export const GIFT_CODES: GiftCodeDef[] = [
   {
-    // First code, designated by 玄音 on 2026-12-14: 100 coins +
+    // First code, designated by 玩家 on 2026-12-14: 100 coins +
     // 100 diamonds, claimable once (repeatable omitted = once).
     // Renamed from 第一組序號禮包 to 演唱會收入DAY1 the same day.
     code: "20261212",
     title: "演唱會收入DAY1",
-    message: "哇，是禮物箱的第一組序號！玄音準備的禮物，閃閃發亮，謝謝你！",
+    message: "哇，是禮物箱的第一組序號！{name}準備的禮物，閃閃發亮，謝謝你！",
     reward: { coins: 100, diamonds: 100 },
   },
 ];

@@ -113,7 +113,7 @@ export const MUSIC_ACTIVITY_SLUGS = new Set([
 const LINES: Record<string, string[]>[] = [
   { // 參加篇
     喜多: [
-      "玄音，我們來參加{label}了！{detail}，閃閃發亮到眼睛都睜不開！",
+      "{name}，我們來參加{label}了！{detail}，閃閃發亮到眼睛都睜不開！",
       "哇——{label}比想像中還熱鬧！{detail}，快一起{act1}！",
       "{label}開幕啦！{detail}，喜多氣場全開，今天要玩個痛快！",
       "第一次參加{label}！{detail}，這一頁要寫進旅行筆記的最前面！",
@@ -136,7 +136,7 @@ const LINES: Record<string, string[]>[] = [
   },
   { // 體驗篇
     喜多: [
-      "{label}體驗時間！我們來{act2}，玄音也一起來嘛！",
+      "{label}體驗時間！我們來{act2}，{name}也一起來嘛！",
       "光看不過癮！在{label}{act2}，閃閃發亮的回憶又多一個！",
       "{detail}，這種時候就是要{act2}，喜多氣場全開啦！",
     ],
@@ -148,7 +148,7 @@ const LINES: Record<string, string[]>[] = [
     虹夏: [
       "體驗行程開始！{label}就是要{act2}才算來過！",
       "大家跟上，{act2}的時間到啦，{detail}，氣氛剛剛好！",
-      "{label}的精華就是{act2}，玄音準備好相機了嗎？",
+      "{label}的精華就是{act2}，{name}準備好相機了嗎？",
     ],
     涼: [
       "……{act2}。然後吃飯。這是約定。",
@@ -158,7 +158,7 @@ const LINES: Record<string, string[]>[] = [
   },
   { // 美食篇
     喜多: [
-      "來{label}就是要吃{food}！玄音，節慶就是要這樣閃閃發亮地吃！",
+      "來{label}就是要吃{food}！{name}，節慶就是要這樣閃閃發亮地吃！",
       "{food}上桌啦！在{label}吃這個，幸福感直接爆表！",
       "美食巡禮到{label}！{food}的香氣，喜多氣場都餓了！",
     ],
@@ -175,7 +175,7 @@ const LINES: Record<string, string[]>[] = [
     涼: [
       "……{food}。再來一份。",
       "……{label}的{food}。可以為了這個再來一次。",
-      "……好吃。玄音的那份，我先幫忙吃掉。",
+      "……好吃。{name}的那份，我先幫忙吃掉。",
     ],
   },
 ];
@@ -203,7 +203,7 @@ function sceneEvents(
         dialogueFor(members, vars, h, LINES[v]!),
         v === 2 ? `一起品嚐${food}` : `一起${act}`,
         v === 2
-          ? `${food}好好吃！${label}的味道要記一輩子，玄音下次也要一起來喔！`
+          ? `${food}好好吃！${label}的味道要記一輩子，{name}下次也要一起來喔！`
           : v === 1
             ? `${act2}的時候笑聲停不下來，${label}的體驗閃閃發亮，已經寫進我們的旅行筆記了！`
             : `${act1}大成功！${label}的熱鬧和笑聲，就是這趟旅程最閃亮的一頁！`,
@@ -211,7 +211,7 @@ function sceneEvents(
         v === 2 ? `再逛逛${label}` : `品嚐${food}`,
         v === 2
           ? `吃飽後慢慢逛${label}，${detail}，幸福就是這麼簡單！`
-          : `${food}好好吃！節慶就是要這樣慢慢享受，玄音下次也要一起來喔！`,
+          : `${food}好好吃！節慶就是要這樣慢慢享受，{name}下次也要一起來喔！`,
         [-(h % 3), 12 + (h % 4), 11 + (h % 7)],
       ]);
     }

@@ -3,9 +3,11 @@
 // browser against the encrypted local save. Every player therefore
 // starts from zero and keeps their own save in their own browser.
 //
-// Dialogue in the original room addresses the owner by name （玄音）;
-// here every response string has that name swapped for the player's
-// own chosen name, so renaming also updates old log lines.
+// Dialogue data addresses the player as {name}; every response
+// string has that placeholder swapped for the player's own chosen
+// name (legacy saves may still hold the original owner's name in
+// old log lines, so that is swapped too), so renaming also updates
+// old log lines.
 
 import { Actions } from "../../server/src/actions";
 import {
@@ -65,8 +67,8 @@ export const api = new Proxy({} as ActionMap, {
         const result = await def.handler(makeCtx(), (args ?? {}) as never);
         return personalize(result, getPlayerName());
       } catch (err) {
-        if (err instanceof Error && err.message.includes("玄音")) {
-          throw new Error(err.message.split("玄音").join(getPlayerName()));
+        if (err instanceof Error && (err.message.includes("玄音") || err.message.includes("{name}"))) {
+          throw new Error(err.message.split("玄音").join(getPlayerName()).split("{name}").join(getPlayerName()));
         }
         throw err;
       }

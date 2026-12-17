@@ -1,5 +1,8 @@
 // 抽卡收藏 UI (2026-12-13): diamond card draws + the 卡片 collection
-// tab that replaced 直播. 105 cards, 7 characters × R1/SR2/SSR3/
+// tab that replaced 直播. 330 cards, 22 characters （孤獨搖滾 7 +
+// MyGO!!!!! 5 + Ave Mujica 5 + Girls Band Cry 5, added
+// 2026-12-17; filter groups
+// by work) × R1/SR2/SSR3/
 // UR4/LR5; rarity frames and glow escalate with rarity (R plain
 // silver → LR animated prismatic + holo shine), matching the art
 // escalation baked into each illustration. Cards are pure
@@ -147,7 +150,7 @@ function CardBack() {
     <div className="flex h-full w-full flex-col items-center justify-center gap-2 rounded-[14px] bg-gradient-to-b from-[#2e5f8c] via-[#1d3a5f] to-[#241228] shadow-[0_6px_24px_rgba(46,125,217,.5)] ring-2 ring-[#8ec9ff]/60">
       <Gem size={54} className="text-[#bfe6ff]" aria-hidden />
       <span className="flex items-center gap-1 text-sm font-black tracking-[0.3em] text-[#bfe6ff]">
-        <Sparkles size={14} aria-hidden /> 結束樂團 <Sparkles size={14} aria-hidden />
+        <Sparkles size={14} aria-hidden /> 少女樂團 <Sparkles size={14} aria-hidden />
       </span>
       <span className="text-[11px] font-bold text-white/60">卡片收藏</span>
     </div>
@@ -230,6 +233,28 @@ const AVATAR_FACE_OFFSET: Record<string, { x: number; y: number; w: number }> = 
   // Kikuri's R art is a closer crop, so zoom out to fit her face.
   kikuri: { x: -57, y: -4, w: 170 },
   futari: { x: -50, y: -26, w: 215 },
+  tomori: { x: -30, y: 0, w: 155 },
+  anon: { x: -52, y: -5, w: 179 },
+  // MyGO!!!!! R art redrawn 2026-12-17 per the official-site
+  // references the user supplied; face offsets re-simulated.
+  rana: { x: -36, y: -7, w: 194 },
+  soyo: { x: -42, y: -5, w: 194 },
+  taki: { x: -58, y: -1, w: 155 },
+  // Ave Mujica R art redrawn 2026-12-17 per the character
+  // references the user supplied; face offsets re-simulated
+  // (Nyamu's new R art is a closer crop, so zoom out).
+  sakiko: { x: -40, y: -16, w: 215 },
+  uika: { x: -43, y: -15, w: 215 },
+  mutsumi: { x: -43, y: -11, w: 215 },
+  umiri: { x: -43, y: -10, w: 215 },
+  nyamu: { x: -42, y: -17, w: 170 },
+  nina: { x: -42, y: -12, w: 215 },
+  // Momoka's R art is a full-body composition, face small and
+  // high, so zoom in further (300%).
+  momoka: { x: -45, y: -14, w: 300 },
+  subaru: { x: -47, y: -12, w: 215 },
+  tomo: { x: -50, y: -13, w: 215 },
+  rupa: { x: -45, y: -8, w: 215 },
 };
 
 // Surprised-character avatar: face crop of that character's R card
@@ -733,7 +758,7 @@ export function DrawCardDialog({
             </div>
           ) : (
             <p className="text-sm font-bold leading-relaxed text-white/75">
-              7 位角色共 {cards.total} 張卡，越稀有卡面越華麗。
+              {cards.characters.length} 位角色共 {cards.total} 張卡，越稀有卡面越華麗。
               <br />
               卡片純收藏、沒有能力效果，集齊全套吧！
             </p>
@@ -797,14 +822,14 @@ export function CardCollection({
   onOpenDraw: () => void;
 }) {
   const { cards } = data;
-  const [charFilter, setCharFilter] = useState("all");
+  const [workFilter, setWorkFilter] = useState("all");
   const [rarityFilter, setRarityFilter] = useState("all");
   const [onlyOwned, setOnlyOwned] = useState(false);
   const [selected, setSelected] = useState<CardInfo | null>(null);
 
   const visible = cards.catalog.filter(
     (c) =>
-      (charFilter === "all" || c.characterId === charFilter) &&
+      (workFilter === "all" || c.work === workFilter) &&
       (rarityFilter === "all" || c.rarity === rarityFilter) &&
       (!onlyOwned || (cards.owned[c.id] ?? 0) > 0),
   );
@@ -845,27 +870,22 @@ export function CardCollection({
         />
       </div>
 
-      <div className="mt-2.5 flex flex-wrap gap-1.5" role="group" aria-label="依角色篩選卡片">
-        <button type="button" className={chip(charFilter === "all")} aria-label="全部角色" onClick={() => setCharFilter("all")}>
+      <div className="mt-2.5 flex flex-wrap gap-1.5" role="group" aria-label="依作品篩選卡片">
+        <button type="button" className={chip(workFilter === "all")} aria-label="全部作品" onClick={() => setWorkFilter("all")}>
           全部
         </button>
-        {cards.characters.map((ch) => {
-          const mine = cards.catalog.filter((c) => c.characterId === ch.id);
+        {[...new Set(cards.characters.map((ch) => ch.work))].map((work) => {
+          const mine = cards.catalog.filter((c) => c.work === work);
           const got = mine.filter((c) => (cards.owned[c.id] ?? 0) > 0).length;
           return (
             <button
-              key={ch.id}
+              key={work}
               type="button"
-              className={chip(charFilter === ch.id)}
-              aria-label={`${ch.name}的卡片，已收集 ${got}/${mine.length}`}
-              onClick={() => setCharFilter(ch.id)}
+              className={chip(workFilter === work)}
+              aria-label={`${work}的卡片，已收集 ${got}/${mine.length}`}
+              onClick={() => setWorkFilter(work)}
             >
-              <span
-                className="mr-1 inline-block h-2 w-2 rounded-full align-middle"
-                style={{ background: ch.color }}
-                aria-hidden
-              />
-              {ch.short} {got}/{mine.length}
+              {work} {got}/{mine.length}
             </button>
           );
         })}
@@ -980,6 +1000,7 @@ function CardDetail({
           {(
             [
               ["角色", card.character],
+              ["作品", card.work],
               ["稀有度", `${card.rarity}（機率 ${rarity?.rate ?? "?"}%）`],
               ["持有數量", n > 0 ? `×${n}` : "尚未收集"],
               [

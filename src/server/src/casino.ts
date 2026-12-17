@@ -145,7 +145,7 @@ export const SLOT_LINES_WIN = [
 ];
 export const SLOT_LINES_BIG = [
   "大獎！！！全場都在看我們，演唱會等級的慶祝啦🎉",
-  "這是……傳說中的大連線！玄音的手氣太強了！",
+  "這是……傳說中的大連線！{name}的手氣太強了！",
 ];
 export const SLOT_LINES_FREE = [
   "吉他三把！免費旋轉開始，陪你轉到開心為止🎸",
@@ -580,12 +580,12 @@ export function drawScratchTicket(themeId: string): ScratchTicket {
 // Kita's reactions, by result flavour.
 export const SCRATCH_LINES_WIN = [
   "中了中了！刮開的瞬間心臟怦怦跳，閃閃發亮！✨",
-  "有獎金！這張刮刮樂選得好，玄音的手氣不錯喔🎫",
+  "有獎金！這張刮刮樂選得好，{name}的手氣不錯喔🎫",
   "哇，塗層下面真的有東西！開心！",
 ];
 export const SCRATCH_LINES_BIG = [
   "大獎！！！這張刮刮樂要裱框起來，演唱會等級的慶祝啦🎉",
-  "刮到大獎了！玄音是被幸運眷顧的人✨",
+  "刮到大獎了！{name}是被幸運眷顧的人✨",
 ];
 export const SCRATCH_LINES_JACKPOT = [
   // Amount-free on purpose: the reveal UI prints the exact payout,
