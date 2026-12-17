@@ -15,3 +15,11 @@ declare module "*.mp3" {
   const src: string;
   export default src;
 }
+declare module "*.chart" {
+  const src: string;
+  export default src;
+}
+declare module "*.story" {
+  const src: string;
+  export default src;
+}

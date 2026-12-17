@@ -48,10 +48,10 @@ DREAMS, FESTIVALS, GACHA_COST,
 OUTFITS, OUTFIT_CATEGORY_LABEL, RANKS, RANK_THRESHOLD_SCALE, RECIPES, RIVAL_BANDS, SHOP_ITEMS, TASK_POOL, affectionLevel, affectionPointsForLevel, affectionProgress, categoryOf, festivalOn,
 rankIndexOf, rankThresholdMultiplier, type Category,
 } from "./features";
-import { GROUP_CHATS } from "./groupChats";
 import { drawTarotReading, type TarotReading } from "./tarot";
+import { GROUP_CHATS } from "./groupChats";
 import {
-CARDS, CARD_CHARACTERS, CARD_DRAW_COST, CARD_PITY_FRAGMENTS,
+CARDS, CARD_CHARACTERS, CARD_DRAW_COST, CARD_DRAW_TEN_COST, CARD_PITY_FRAGMENTS,
 CARD_RARITIES, drawCardDef, parseOwnedCards, settleCardDraw,
 } from "./cards";
 import { MUSIC_ACTIVITY_SLUGS } from "./events-festival";
@@ -401,7 +401,7 @@ const roomResponse = z.object({
   gachaCost: z.number(),
   // 鑽石＋抽卡收藏 (2026-12-13): diamonds from battle wins (1~5),
   // 10 per draw; 330 cards (22 characters × R1/SR2/SSR3/UR4/LR5,
-  // 孤獨搖滾 7 + MyGO!!!!! 5 + Ave Mujica 5 + Girls Band Cry 5 since 2026-12-17),
+  // 孤獨搖滾 7 + MyGO!!!!! 5 + Ave Mujica 5 since 2026-12-17),
   // duplicates convert to 保底碎片 and 1,000 fragments guarantee
   // UR/LR on the next draw. Pure collection, no effects. The
   // catalog ships with the room so the collection tab can render
@@ -411,6 +411,7 @@ const roomResponse = z.object({
   diamonds: z.number(),
   cards: z.object({
     drawCost: z.number(),
+    drawTenCost: z.number(),
     fragments: z.number(),
     pityThreshold: z.number(),
     pityReady: z.boolean(),
@@ -442,6 +443,19 @@ const roomResponse = z.object({
     fragmentsMultiplier: z.number(), fragmentsAfter: z.number(),
     pityTriggered: z.boolean(), diamondsAfter: z.number(),
   }).nullable(),
+  // Every draw of the last 抽卡 (1 entry for a single draw, 10
+  // for 十連抽 2026-12-17); cardResult above stays the single /
+  // best-rarity entry for the flip reveal. Empty when the last
+  // action was not a draw.
+  cardResults: z.array(z.object({
+    cardId: z.string(), character: z.string(),
+    rarity: z.enum(["R", "SR", "SSR", "UR", "LR"]),
+    name: z.string(), flavor: z.string(),
+    isNew: z.boolean(), ownedCount: z.number(),
+    fragmentsGain: z.number(), fragmentsBase: z.number(),
+    fragmentsMultiplier: z.number(), fragmentsAfter: z.number(),
+    pityTriggered: z.boolean(), diamondsAfter: z.number(),
+  })),
   affection: z.object({
     kita: z.object({ level: z.number(), points: z.number(), into: z.number(), need: z.number() }),
     bocchi: z.object({ level: z.number(), points: z.number(), into: z.number(), need: z.number() }),
@@ -1584,7 +1598,7 @@ function festivalDef(id: string): EventDef | undefined {
 function findEvent(id: string): EventDef | undefined {
   return ALL_EVENTS.find((e) => e.id === id) ?? festivalDef(id) ?? forcedDef(id);
 }
-type Extras = Partial<Pick<Room, "walkResult" | "visitResult" | "newAchievements" | "coinGain" | "signinReward" | "dream" | "groupChat" | "growth" | "battleResult" | "statDecay" | "affectionDecay" | "shopResult" | "tarotFresh" | "slotResult" | "scratchResult" | "cardResult" | "giftResult" | "rhythmResult" | "mahjongStart" | "mahjongResult">>;
+type Extras = Partial<Pick<Room, "walkResult" | "visitResult" | "newAchievements" | "coinGain" | "signinReward" | "dream" | "groupChat" | "growth" | "battleResult" | "statDecay" | "affectionDecay" | "shopResult" | "tarotFresh" | "slotResult" | "scratchResult" | "cardResult" | "cardResults" | "giftResult" | "rhythmResult" | "mahjongStart" | "mahjongResult">>;
 
 // Casino mood/energy effect (2026-12-12, tuned same day per user):
 // a miss — slot spin with no payout, or a scratch ticket with no
@@ -1911,6 +1925,7 @@ async function toRoom(
       const owned = parseOwnedCards(state.ownedCards);
       return {
         drawCost: CARD_DRAW_COST,
+        drawTenCost: CARD_DRAW_TEN_COST,
         fragments: state.cardFragments,
         pityThreshold: CARD_PITY_FRAGMENTS,
         pityReady: state.cardFragments >= CARD_PITY_FRAGMENTS,
@@ -1930,6 +1945,7 @@ async function toRoom(
       };
     })(),
     cardResult: extra?.cardResult ?? null,
+    cardResults: extra?.cardResults ?? [],
     affection: { kita: affectionProgress(state.affKita), bocchi: affectionProgress(state.affBocchi), nijika: affectionProgress(state.affNijika), ryo: affectionProgress(state.affRyo) },
     outfit: state.outfit,
     outfits: OUTFITS.map((o) => ({ id: o.id, name: o.name, desc: o.desc, unlock: o.unlock, category: o.category, unlocked: outfitUnlocked(state, o.id), price: o.price ?? null, claimable: outfitClaimable(state, o.id) })),
@@ -2054,6 +2070,12 @@ export const Actions = {
       [state, signinReward, statDecay, affectionDecay] = ensureDaily(state);
       // Fold offline-accrued battle charges into the saved balance.
       state = settleBattleCharges(state);
+      // 打歌／打牌期間不自動觸發 (2026-12-16): while 練團室 or
+      // 日麻館 is open the client passes suppressAutoEvent, so a
+      // refetch landing mid-game (settlement invalidate, etc.)
+      // never rolls a random/festival event. The forced binge
+      // event in save() still settles if stats hit critical, but
+      // its card likewise waits until the game closes.
       if (!args.suppressAutoEvent) {
         const fest = festivalOn(monthDay());
         const festKey = fest ? `festival:${fest.id}:${taipeiDay()}` : null;
@@ -2543,12 +2565,17 @@ export const Actions = {
     async handler(ctx, args): Promise<Room> {
       let state = decayed(await ensureState(ctx), new Date());
       [state] = ensureDaily(state);
+      // Stride 73 is coprime with 200, so topics jump between
+      // categories and all 200 appear before any repeat.
       const script = GROUP_CHATS[(state.groupCount * 73) % GROUP_CHATS.length]!;
       let chosen: Room["groupChat"] extends { chosen: infer C } | null ? C : never = null;
       let coinGain = 0; let newAchievements: string[] = [];
       if (args.choice != null) {
         const reply = script.replies[args.choice];
         if (!reply) throw new Error("這個回覆選項不存在喔！");
+        // Random affection for the member the chosen reply speaks
+        // to: 1~5 points (2026-12-16). addAffection halves raw
+        // amounts, so pass gain*2 to land exactly on gain points.
         const gain = 1 + Math.floor(Math.random() * 5);
         chosen = { label: reply.label, who: reply.who, response: reply.response, affection: gain };
         state = addAffection(state, reply.who, gain * 2);
@@ -3067,39 +3094,77 @@ export const Actions = {
 
   drawCard: defineAction({
     description:
-      "抽卡收藏：花費10顆鑽石抽一張收藏卡片（鑽石由樂團對戰勝利隨機獲得1~5顆）。卡池共330張：孤獨搖滾7位角色（喜多郁代、後藤一里、伊地知虹夏、山田涼、伊地知星歌、廣井菊里、後藤二里）、MyGO!!!!! 5位角色（高松燈、千早愛音、要樂奈、長崎爽世、椎名立希）、Ave Mujica 5位角色（豐川祥子、三角初華、若葉睦、八幡海鈴、祐天寺若麥）與Girls Band Cry 5位角色（井芹仁菜、河原木桃香、安和昴、海老塚智、魯帕）各15張，稀有度R每角色1種卡面、SR2種、SSR3種、UR4種、LR5種，越稀有卡面與卡框越華麗。機率R70%、SR25%、SSR4%、UR0.9%、LR0.1%（稀有度內每張卡等機率）。抽到重複卡會另外獲得保底碎片（基礎值R1個、SR2個、SSR10個、UR25個、LR100個，卡片本身照樣保留累積持有數；同一張卡持有數量每滿100張，之後重複獲得的碎片就再+100%：持有100張時以200%結算、200張時300%，依此類推無上限，例如R卡持有100張時重複+2個、200張時+3個，各稀有度都以自己的基礎值乘上倍率）；保底碎片集滿1000個時，下一次抽卡必出UR或LR（UR90%/LR10%）並扣除1000個碎片。卡片純收藏、沒有能力或效果，在原直播分頁改成的「卡片」收藏頁觀看（依作品（孤獨搖滾/MyGO!!!!!/Ave Mujica/Girls Band Cry）/稀有度篩選、未收集剪影、點開大圖）。鑽石不足會提示先去對戰獲勝賺鑽石。",
-    request: z.object({}),
+      "抽卡收藏：花費10顆鑽石抽一張收藏卡片，或100顆鑽石十連抽一次抽十張（count=10，2026-12-17新增；十連就是十次單抽依序結算，機率、重複碎片與保底都逐抽判定，保底可在十連中途觸發；鑽石由樂團對戰勝利隨機獲得1~5顆）。卡池共330張：孤獨搖滾7位角色（喜多郁代、後藤一里、伊地知虹夏、山田涼、伊地知星歌、廣井菊里、後藤二里）、MyGO!!!!! 5位角色（高松燈、千早愛音、要樂奈、長崎爽世、椎名立希）、Ave Mujica 5位角色（豐川祥子、三角初華、若葉睦、八幡海鈴、祐天寺若麥）與Girls Band Cry 5位角色（井芹仁菜、河原木桃香、安和昴、海老塚智、魯帕）各15張，稀有度R每角色1種卡面、SR2種、SSR3種、UR4種、LR5種，越稀有卡面與卡框越華麗。機率R70%、SR25%、SSR4%、UR0.9%、LR0.1%（稀有度內每張卡等機率）。抽到重複卡會另外獲得保底碎片（基礎值R1個、SR2個、SSR10個、UR25個、LR100個，卡片本身照樣保留累積持有數；同一張卡持有數量每滿100張，之後重複獲得的碎片就再+100%：持有100張時以200%結算、200張時300%，依此類推無上限，例如R卡持有100張時重複+2個、200張時+3個，各稀有度都以自己的基礎值乘上倍率）；保底碎片集滿1000個時，下一次抽卡必出UR或LR（UR90%/LR10%）並扣除1000個碎片。十連抽的演出只有新卡會跳出來顯示，抽到舊卡只顯示獲得的碎片數量。卡片純收藏、沒有能力或效果，在原直播分頁改成的「卡片」收藏頁觀看（依作品（孤獨搖滾/MyGO!!!!!/Ave Mujica/Girls Band Cry）/稀有度篩選、未收集剪影、點開大圖）。鑽石不足會提示先去對戰獲勝賺鑽石。",
+    request: z.object({
+      count: z.union([z.literal(1), z.literal(10)]).optional(),
+    }),
     response: roomResponse,
-    async handler(ctx): Promise<Room> {
+    async handler(ctx, args): Promise<Room> {
       let state = decayed(await ensureState(ctx), new Date());
       [state] = ensureDaily(state);
-      if (state.diamonds < CARD_DRAW_COST) {
-        throw new Error(`鑽石不足！抽卡一次需要 ${CARD_DRAW_COST} 顆鑽石，你現在有 ${state.diamonds} 顆。樂團對戰獲勝可以隨機獲得 1~5 顆鑽石喔！`);
+      const count = args.count ?? 1;
+      const cost = count === 10 ? CARD_DRAW_TEN_COST : CARD_DRAW_COST;
+      if (state.diamonds < cost) {
+        throw new Error(`鑽石不足！${count === 10 ? "抽卡十次" : "抽卡一次"}需要 ${cost} 顆鑽石，你現在有 ${state.diamonds} 顆。樂團對戰獲勝可以隨機獲得 1~5 顆鑽石喔！`);
       }
-      const pity = state.cardFragments >= CARD_PITY_FRAGMENTS;
-      const card = drawCardDef(Math.random, pity);
+      // Settle each draw in sequence (十連抽 = ten single draws):
+      // pity is checked against the fragment balance before each
+      // draw, so it can trigger mid-ten when duplicates push the
+      // balance over the threshold.
       const owned = parseOwnedCards(state.ownedCards);
-      const settle = settleCardDraw(owned, state.cardFragments, card, pity);
-      owned[card.id] = settle.ownedCount;
-      const line = settle.isNew
-        ? card.rarity === "LR"
-          ? `傳說的 LR 卡出現了！！「${card.name}」——${card.character}的傳說卡面，閃亮到睜不開眼睛！`
-          : card.rarity === "UR"
-            ? `UR 卡入手！「${card.name}」，${card.character}的華麗卡面，太耀眼了！`
-            : card.rarity === "SSR"
-              ? `SSR 卡入手！「${card.name}」，${card.character}的卡面好漂亮！`
-              : `抽到${card.rarity}卡「${card.name}」！${card.character}的收藏又多一張啦！`
-        : `是重複的「${card.name}」呢，換成 ${settle.fragmentsGain} 個保底碎片${settle.fragmentsMultiplier > 1 ? `（這張已經持有 ${settle.ownedCount - 1} 張，基礎 ${settle.fragmentsBase} 個 × ${settle.fragmentsMultiplier * 100}% 加成！）` : ""}（目前 ${settle.fragmentsAfter} 個，集滿 ${CARD_PITY_FRAGMENTS} 個下次必出 UR 或 LR 喔！）`;
+      let fragments = state.cardFragments;
+      const results: NonNullable<Room["cardResult"]>[] = [];
+      for (let i = 0; i < count; i++) {
+        const pity = fragments >= CARD_PITY_FRAGMENTS;
+        const card = drawCardDef(Math.random, pity);
+        const settle = settleCardDraw(owned, fragments, card, pity);
+        owned[card.id] = settle.ownedCount;
+        fragments = settle.fragmentsAfter;
+        results.push({
+          cardId: card.id, character: card.character, rarity: card.rarity,
+          name: card.name, flavor: card.flavor,
+          isNew: settle.isNew, ownedCount: settle.ownedCount,
+          fragmentsGain: settle.fragmentsGain,
+          fragmentsBase: settle.fragmentsBase,
+          fragmentsMultiplier: settle.fragmentsMultiplier,
+          fragmentsAfter: settle.fragmentsAfter,
+          pityTriggered: settle.pityTriggered,
+          diamondsAfter: state.diamonds - cost,
+        });
+      }
+      const rarityRank = { R: 0, SR: 1, SSR: 2, UR: 3, LR: 4 } as const;
+      const best = results.reduce((a, b) =>
+        rarityRank[b.rarity] > rarityRank[a.rarity] ? b : a,
+      );
+      const newCards = results.filter((r) => r.isNew);
+      const fragmentsGainTotal = results.reduce(
+        (sum, r) => sum + r.fragmentsGain, 0,
+      );
+      const pityTriggered = results.some((r) => r.pityTriggered);
+      const first = results[0]!;
+      const line = count === 1
+        ? first.isNew
+          ? first.rarity === "LR"
+            ? `傳說的 LR 卡出現了！！「${first.name}」——${first.character}的傳說卡面，閃亮到睜不開眼睛！`
+            : first.rarity === "UR"
+              ? `UR 卡入手！「${first.name}」，${first.character}的華麗卡面，太耀眼了！`
+              : first.rarity === "SSR"
+                ? `SSR 卡入手！「${first.name}」，${first.character}的卡面好漂亮！`
+                : `抽到${first.rarity}卡「${first.name}」！${first.character}的收藏又多一張啦！`
+          : `是重複的「${first.name}」呢，換成 ${first.fragmentsGain} 個保底碎片${first.fragmentsMultiplier > 1 ? `（這張已經持有 ${first.ownedCount - 1} 張，基礎 ${first.fragmentsBase} 個 × ${first.fragmentsMultiplier * 100}% 加成！）` : ""}（目前 ${first.fragmentsAfter} 個，集滿 ${CARD_PITY_FRAGMENTS} 個下次必出 UR 或 LR 喔！）`
+        : newCards.length > 0
+          ? `十連抽！新卡 ${newCards.length} 張入手${best.rarity === "LR" || best.rarity === "UR" ? `，最稀有的是 ${best.rarity}「${best.name}」！！` : `，最稀有的是 ${best.rarity}「${best.name}」！`}${fragmentsGainTotal > 0 ? `重複卡換成保底碎片 +${fragmentsGainTotal}（目前 ${fragments} 個）。` : ""}`
+          : `十連抽這次都是重複卡呢，換成保底碎片 +${fragmentsGainTotal}（目前 ${fragments} 個，集滿 ${CARD_PITY_FRAGMENTS} 個下次必出 UR 或 LR 喔！）`;
       state = say(
         {
           ...state,
-          diamonds: state.diamonds - CARD_DRAW_COST,
-          cardFragments: settle.fragmentsAfter,
+          diamonds: state.diamonds - cost,
+          cardFragments: fragments,
           ownedCards: JSON.stringify(owned),
-          cardDrawCount: state.cardDrawCount + 1,
+          cardDrawCount: state.cardDrawCount + count,
         },
         {
-          key: card.rarity === "UR" || card.rarity === "LR"
+          key: best.rarity === "UR" || best.rarity === "LR"
             ? "card_draw_rare" : "card_draw",
           speaker: "喜多郁代", zh: line, ja: "",
         },
@@ -3109,21 +3174,14 @@ export const Actions = {
       [state, newAchievements] = checkAchievements(state);
       state = await save(ctx, state);
       await addLog(ctx, "card",
-        `抽卡：${card.rarity}「${card.name}」（${card.character}）${settle.isNew ? "新卡入手！" : `重複，保底碎片 +${settle.fragmentsGain}${settle.fragmentsMultiplier > 1 ? `（基礎 ${settle.fragmentsBase} × ${settle.fragmentsMultiplier * 100}%）` : ""}`}${pity ? "（保底觸發，必出 UR/LR）" : ""}`);
+        count === 1
+          ? `抽卡：${first.rarity}「${first.name}」（${first.character}）${first.isNew ? "新卡入手！" : `重複，保底碎片 +${first.fragmentsGain}${first.fragmentsMultiplier > 1 ? `（基礎 ${first.fragmentsBase} × ${first.fragmentsMultiplier * 100}%）` : ""}`}${first.pityTriggered ? "（保底觸發，必出 UR/LR）" : ""}`
+          : `抽卡十連：新卡 ${newCards.length} 張（${newCards.map((r) => `${r.rarity}「${r.name}」`).join("、") || "無"}），重複 ${count - newCards.length} 張換保底碎片 +${fragmentsGainTotal}${pityTriggered ? "（保底觸發，必出 UR/LR）" : ""}`);
       ctx.invalidateQueries();
       return toRoom(ctx, state, {
         newAchievements,
-        cardResult: {
-          cardId: card.id, character: card.character, rarity: card.rarity,
-          name: card.name, flavor: card.flavor,
-          isNew: settle.isNew, ownedCount: settle.ownedCount,
-          fragmentsGain: settle.fragmentsGain,
-          fragmentsBase: settle.fragmentsBase,
-          fragmentsMultiplier: settle.fragmentsMultiplier,
-          fragmentsAfter: settle.fragmentsAfter,
-          pityTriggered: settle.pityTriggered,
-          diamondsAfter: state.diamonds,
-        },
+        cardResult: best,
+        cardResults: results,
       });
     },
   }),
@@ -3409,7 +3467,7 @@ export const Actions = {
 
   finishRhythm: defineAction({
     description:
-      "練團室節奏遊戲結算（刮刮樂右邊的「練團室」按鈕，單一高手難度譜面）：四軌落下音符，單點／連點／雙押（滑鍵、長按已取消，開場無倒數、直接配合音樂開始），判定只有 PERFECT／GOOD／MISS，不計分只看 COMBO，只有 MISS 斷連；全接 FULL COMBO（歌曲清單綠色 FC 徽章）、全 PERFECT 顯示 ALL PERFECT（紅色 AP 徽章）。每首歌首次過關獎勵 100 金幣＋100 鑽石，只發一次；另外每次結算打出 FULL COMBO 隨機加吉他 5~20、ALL PERFECT 隨機加吉他 15~30（AP 只套 15~30、不疊加 FC，每次達成都給，吉他上限 9,999，結算畫面顯示實際增加量）。目前歌曲共 22 首（譜面照拍子走）：結束樂團 14 首每首 700 音符——青春情結、小小海洋、吉他,孤獨與藍色星球、有什麼不好、那個樂團、孤身一人的東京、若能化為星座、破音!!、秘密基地、紛亂嘈雜、追憶、唱不出情歌、絕不會忘記、翻轉岩石,晨光灑落你身；另依每分鐘 200 打點規則（2026-12-15 因打點太密會 LAG 由 400 減半，以後新歌都照此）有 AI 的 INMU KING（824 音符）與 Las Vegas 四首——在混亂中迷失（774 音符）、蹦蹦跳跳（722 音符）、正要清醒（733 音符）、讓我聽見（782 音符），其中在混亂中迷失、蹦蹦跳跳、讓我聽見有變速段、譜面照各段拍子走；再加聯合公園三首——昏厥（561 音符）、麻木感（624 音符）、新界（894 音符）。歌曲清單只顯示歌名＋演唱者。",
+      "練團室節奏遊戲結算（刮刮樂右邊的「練團室」按鈕，單一高手難度譜面）：四軌落下音符，單點／連點／雙押（長按與滑鍵都沒有，開場無倒數、直接配合音樂開始），判定只有 PERFECT／GOOD／MISS，不計分只看 COMBO，只有 MISS 斷連。全接 FULL COMBO（歌曲清單綠色 FC 徽章）、全 PERFECT 顯示 ALL PERFECT（紅色 AP 徽章）。每首歌首次過關獎勵 100 金幣＋100 鑽石，只發一次；另外每次結算打出 FULL COMBO 隨機加吉他 5~20、ALL PERFECT 隨機加吉他 15~30（AP 只套 15~30、不疊加 FC，每次達成都給，吉他上限 9,999，結算畫面顯示實際增加量）。目前歌曲共 22 首，譜面照拍子走、變速段照各段拍子；2026-12-17 起全部照基準值標準：每分鐘 250 打點（依歌曲長度，±10% 內；基準原為每分鐘 200，2026-12-17 調高為 250），不加長按，以後新增的歌曲譜面也照此標準（250 打點、無長按）。各首音符數：青春情結 855 音符、小小海洋 933 音符、吉他,孤獨與藍色星球 954 音符、有什麼不好 948 音符、那個樂團 891 音符、孤身一人的東京 968 音符、若能化為星座 1076 音符、破音!! 848 音符、秘密基地 968 音符、紛亂嘈雜 1105 音符、追憶 1148 音符、唱不出情歌 788 音符、絕不會忘記 931 音符、翻轉岩石,晨光灑落你身 1133 音符、INMU KING 1030 音符、在混亂中迷失 943 音符、蹦蹦跳跳 857 音符、正要清醒 913 音符、讓我聽見 947 音符、昏厥 697 音符、麻木感 777 音符、新界 1115 音符。歌曲清單只顯示歌名＋演唱者。",
     request: z.object({
       songId: z.string().min(1).max(64),
       perfect: z.number().int().min(0).max(100000),

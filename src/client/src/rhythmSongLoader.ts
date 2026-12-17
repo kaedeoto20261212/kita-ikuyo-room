@@ -11,17 +11,30 @@
 // network: Cache Storage first ("kita-rhythm-songs-v1", keyed by
 // the hashed bundle URL, so a replaced song file is a different
 // key and never plays a stale copy), then IndexedDB (same caps),
-// then the in-memory decoded-buffer LRU in rhythmUi.tsx plus
-// fetch cache:"force-cache". At most 8 songs / 48MB persist, LRU
-// evicted, and keys from older bundle hashes are pruned. Only a
-// complete download is stored (never a partial body), writes run
-// in the background after decode so they never block the run, and
-// every cache operation is best-effort: any failure just falls
-// through to the network.
+// then the one prepared song kept in rhythmUi.tsx plus
+// fetch cache:"force-cache". At most 5 songs / 32MB persist (trimmed
+// from 8 / 48MB in the 2026-12-17 lag fix — fewer retained songs,
+// less memory/storage pressure on phones), LRU evicted, and keys
+// from older bundle hashes are pruned. Only a complete download is
+// stored (never a partial body); the caller defers the write until
+// the run ends so it never competes with gameplay, and every cache
+// operation is best-effort: any failure just falls through to the
+// network.
+//
+// Direct streaming (2026-12-17 瘦身）: a song that is NOT in the
+// persistent cache no longer downloads into an ArrayBuffer + Blob
+// before play — rhythmUi streams it straight from its asset URL
+// through the <audio> element, so neither the compressed bytes nor
+// a Blob copy sit in memory during the run. loadCachedSongBytes()
+// below is the cache-only probe for that path; after a streamed run
+// ends, persistSongFromNetwork() fetches the bytes in the background
+// and stores them, so the NEXT play of that song is a local cache
+// hit exactly as before. fetchSongBytes() (download-then-Blob)
+// remains as the fallback when direct streaming fails to prepare.
 
 export type SongLoadProgress =
   | { phase: "loading"; percent: number | null }
-  | { phase: "decoding" };
+  | { phase: "preparing" };
 
 export type SongBytesSource = "cache" | "indexeddb" | "network";
 
@@ -41,10 +54,9 @@ const IDB_SONGS_STORE = "songs";
 const IDB_META_STORE = "meta";
 const META_STORAGE_KEY = "kita-rhythm-songs-v1-meta";
 const IDB_USED_STORAGE_KEY = "kita-rhythm-songs-v1-idb-used";
-export const MAX_PERSISTENT_SONGS = 8;
-// Decimal MB so the cap holds under either reading of "48MB"
-// (the 8 largest songs total ~47.8MB).
-export const MAX_PERSISTENT_BYTES = 48_000_000;
+export const MAX_PERSISTENT_SONGS = 5;
+// Decimal MB so the cap holds under either reading of "32MB".
+export const MAX_PERSISTENT_BYTES = 32_000_000;
 const STALL_MS = 15_000;
 const CACHE_READ_TIMEOUT_MS = 5_000;
 
@@ -473,8 +485,8 @@ async function deleteEntries(
 
 /**
  * Prune stale bundle-hash keys and evict LRU excess so the stored
- * songs fit 8 / 48MB, optionally reserving room for an incoming
- * song. Runs inside the mutation queue.
+ * songs fit the caps (5 songs / 32MB), optionally reserving room
+ * for an incoming song. Runs inside the mutation queue.
  */
 async function enforceCaps(
   currentUrls: ReadonlySet<string>,
@@ -532,7 +544,7 @@ function songResponse(bytes: ArrayBuffer, contentType: string, lastUsed: number)
   });
 }
 
-/** Persist a complete, successfully decoded download. Background only. */
+/** Persist a complete, successfully prepared download. Background only. */
 async function persistSongBytes(
   url: string,
   currentUrls: ReadonlySet<string>,
@@ -740,6 +752,9 @@ async function fetchFromNetwork(
       joined.set(chunk, offset);
       offset += chunk.byteLength;
     }
+    // Release the streamed chunks once joined so the song is not
+    // held twice (chunks + joined buffer).
+    chunks.length = 0;
     return { bytes, contentType };
   } catch (err) {
     if (stalled) throw new Error("song download stalled");
@@ -755,6 +770,105 @@ async function fetchFromNetwork(
         // Already released.
       }
     }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Direct-streaming support (2026-12-17 瘦身）
+// ---------------------------------------------------------------------------
+
+/**
+ * Cache-only probe for the direct-streaming path: returns the
+ * persistent copy when one exists (Cache Storage, then IndexedDB),
+ * or null when the song should stream from its URL instead. Never
+ * touches the network. Also prunes stale bundle-hash keys and
+ * enforces the caps in the background, protecting this song.
+ */
+export async function loadCachedSongBytes(
+  url: string,
+  currentUrls: readonly string[],
+  signal?: AbortSignal,
+): Promise<SongBytesResult | null> {
+  const absUrl = absoluteUrl(url);
+  const current = new Set(currentUrls.map(absoluteUrl));
+  current.add(absUrl);
+  const invalidate = () => deletePersistentSong(absUrl);
+  void enqueueMutation(() =>
+    enforceCaps(current, { protectUrl: absUrl, includeIdb: idbUsed() }),
+  ).catch(() => undefined);
+
+  const cache = await openSongCache();
+  throwIfAborted(signal);
+  if (cache) {
+    try {
+      const stored = await withTimeout(cache.match(absUrl), CACHE_READ_TIMEOUT_MS);
+      if (stored) {
+        const bytes = await withTimeout(stored.arrayBuffer(), CACHE_READ_TIMEOUT_MS);
+        throwIfAborted(signal);
+        const contentType = stored.headers.get("content-type") ?? "audio/mpeg";
+        touchCacheEntry(absUrl, bytes, contentType);
+        return { bytes, contentType, source: "cache", persist: null, invalidate };
+      }
+    } catch (err) {
+      throwIfAborted(signal);
+      if (err instanceof Error && err.message === "song load aborted") throw err;
+      // Corrupt/unreadable entry or timeout: treat as a miss; the
+      // streamed play still works and the background persist below
+      // overwrites the bad copy afterwards.
+    }
+  }
+  if (!cache || (await idbMayExist())) {
+    const db = await openDb();
+    throwIfAborted(signal);
+    if (db) {
+      try {
+        const record = await idbGetSong(db, absUrl);
+        throwIfAborted(signal);
+        if (record) {
+          markIdbUsed();
+          touchIdbEntry(absUrl, record.bytes.byteLength);
+          return {
+            bytes: record.bytes,
+            contentType: record.contentType,
+            source: "indexeddb",
+            persist: null,
+            invalidate,
+          };
+        }
+      } catch {
+        throwIfAborted(signal);
+        // Miss: stream instead.
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * Background persist after a streamed run: fetch the complete song
+ * (HTTP cache may already hold it from streaming) and store it in
+ * the persistent cache so the next play is local. Best-effort —
+ * any failure just means the next play streams again. The caller
+ * defers this until the run ends so it never competes with
+ * gameplay, same as the download path's persist.
+ */
+export async function persistSongFromNetwork(
+  url: string,
+  currentUrls: readonly string[],
+): Promise<void> {
+  const absUrl = absoluteUrl(url);
+  const current = new Set(currentUrls.map(absoluteUrl));
+  current.add(absUrl);
+  try {
+    const { bytes, contentType } = await fetchFromNetwork(
+      absUrl,
+      "force-cache",
+      undefined,
+      undefined,
+    );
+    await persistSongBytes(absUrl, current, bytes, contentType);
+  } catch {
+    // Best-effort only.
   }
 }
 

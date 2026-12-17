@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
 BatteryCharging, BookOpen,
@@ -27,17 +27,80 @@ Users, Volume2, VolumeX, X
 import { api, type ApiResponse } from "./api";
 import { PublicPanel, WelcomeModal } from "./publicUi";
 import { getPlayerName, hasPlayerName, saveRecoveryNotice } from "./localSave";
-import { EV_IMAGES } from "./eventImages";
 import { OUTFIT_MOTIONS, OutfitFigure } from "./outfitMotion";
-import { TarotDialog } from "./tarotUi";
-import { ScratchDialog, SlotDialog } from "./casinoUi";
-import { RhythmDialog } from "./rhythmUi";
-import { StoryDialog } from "./storyUi";
-import { MahjongDialog } from "./mahjongUi";
-import { CardCollection, DrawCardDialog } from "./cardUi";
+import { consumeInterruptedRhythmRun } from "./rhythmRunLog";
 import { primeCardAudio } from "./cardAudio";
 import { primeBattleAudio } from "./battleAudio";
-import { BattleOverlay } from "./battleUi";
+
+// Feature dialogs load on first open (2026-12-17 瘦身， 玩家核准
+// 「照這樣瘦身」): the room kept being reclaimed by the phone under
+// memory pressure because every feature — 練團室, 主線劇情 full
+// text, 日麻館 engine, 老虎機/刮刮樂, 抽卡, 對戰, 塔羅 — executed
+// on room entry, building its data tables whether or not it was
+// ever opened. True code splitting is rejected by the build
+// pipeline (exactly one JS bundle; see client/build.mjs), but Bun
+// inlines dynamic import() as a deferred module init, so each
+// dialog below does not execute — code or data — until first
+// opened; the button that opens it preloads on pointerdown so the
+// tap still feels instant. primeCardAudio/primeBattleAudio stay
+// eager: they must run inside the opening tap's user gesture to
+// unlock audio, and their modules are small synth code with no
+// data tables.
+const TarotDialog = lazy(() =>
+  import("./tarotUi").then((m) => ({ default: m.TarotDialog })),
+);
+const SlotDialog = lazy(() =>
+  import("./casinoUi").then((m) => ({ default: m.SlotDialog })),
+);
+const ScratchDialog = lazy(() =>
+  import("./casinoUi").then((m) => ({ default: m.ScratchDialog })),
+);
+const RhythmDialog = lazy(() =>
+  import("./rhythmUi").then((m) => ({ default: m.RhythmDialog })),
+);
+const StoryDialog = lazy(() =>
+  import("./storyUi").then((m) => ({ default: m.StoryDialog })),
+);
+const MahjongDialog = lazy(() =>
+  import("./mahjongUi").then((m) => ({ default: m.MahjongDialog })),
+);
+const CardCollection = lazy(() =>
+  import("./cardUi").then((m) => ({ default: m.CardCollection })),
+);
+const DrawCardDialog = lazy(() =>
+  import("./cardUi").then((m) => ({ default: m.DrawCardDialog })),
+);
+const BattleOverlay = lazy(() =>
+  import("./battleUi").then((m) => ({ default: m.BattleOverlay })),
+);
+
+// Pointerdown preloads: start executing the feature module the
+// moment the finger lands, so by click/render it is ready.
+// Fire-and-forget — a failed preload just means Suspense waits on
+// the real import, same as without it.
+const preloadTarot = () => { void import("./tarotUi").catch(() => undefined); };
+const preloadCasino = () => { void import("./casinoUi").catch(() => undefined); };
+const preloadRhythm = () => { void import("./rhythmUi").catch(() => undefined); };
+const preloadStory = () => { void import("./storyUi").catch(() => undefined); };
+const preloadMahjong = () => { void import("./mahjongUi").catch(() => undefined); };
+const preloadCards = () => { void import("./cardUi").catch(() => undefined); };
+const preloadBattle = () => { void import("./battleUi").catch(() => undefined); };
+
+// Shown for the brief moment a feature module is still loading
+// after its button was tapped (first open only).
+function DialogLoading() {
+  return (
+    <div
+      role="status"
+      aria-label="載入中"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 backdrop-blur-[2px]"
+    >
+      <p className="rounded-full bg-[#5b3a2e] px-5 py-2.5 text-sm font-black text-[#ffe9c9] shadow-xl">
+        載入中…
+      </p>
+    </div>
+  );
+}
 import {
 initialVoiceEnabled, persistVoiceEnabled, playVoice, stopVoice,
 } from "./voice";
@@ -87,11 +150,16 @@ import memberBocchiImg from "./assets/member-bocchi.webp";
 import memberNijikaImg from "./assets/member-nijika.webp";
 import memberRyoImg from "./assets/member-ryo.webp";
 import { OUTFIT_IMAGES } from "./outfitImages";
+
 type Room = ApiResponse<typeof api, "getRoom">;
 type Kind = "feed" | "guitar" | "rest" | "chat" | "walk" | "visit";
 type CooldownKind = "feed" | "guitar" | "rest" | "chat" | "walk" | "visit" | "battle";
 type Friend = "後藤一里" | "伊地知虹夏" | "山田涼";
 
+function memberColor(who: string): string {
+  if (who === "喜多郁代") return "#e5484d";
+  return FRIENDS.find((f) => f.name === who)?.color ?? "#a07a68";
+}
 const FRIENDS: { name: Friend; short: string; color: string; role: string }[] = [
   { name: "後藤一里", short: "小孤獨", color: "#e58bb1", role: "吉他手" },
   { name: "伊地知虹夏", short: "虹夏", color: "#e8a33d", role: "鼓手" },
@@ -146,10 +214,30 @@ const EVENT_IMAGES: Record<string, { src: string; alt: string }> = {
   jp_onsen_yufuin: { src: jpOnsenYufuinImg, alt: "後藤一里和山田涼穿正確浴衣、頭上放小毛巾、踩木屐逛由布院溫泉街，背後是由布岳" },
 };
 
+// Dedicated event illustrations (eventImages.ts, ~700 image URLs)
+// load on first need (2026-12-17 瘦身）: the map used to execute on
+// room entry even though most entries show no event art. Until it
+// arrives, eventImage falls back to the shared illustrations; App
+// triggers the load when an event/dream card or the 圖鑑/回憶 tab
+// appears and re-renders when it lands.
+let evImages: Record<string, string> | null = null;
+let evImagesLoad: Promise<void> | null = null;
+function loadEvImages(): Promise<void> {
+  if (evImages) return Promise.resolve();
+  evImagesLoad ??= import("./eventImages")
+    .then((m) => {
+      evImages = m.EV_IMAGES;
+    })
+    .catch(() => {
+      evImagesLoad = null;
+    });
+  return evImagesLoad;
+}
+
 // Resolve an event's illustration: dedicated local-scenery / scene art
 // from eventImages.ts first, then the original shared illustrations.
 function eventImage(key: string, title: string): { src: string; alt: string } {
-  const dedicated = EV_IMAGES[key];
+  const dedicated = evImages?.[key];
   if (dedicated) return { src: dedicated, alt: `${title}的2D插圖` };
   return EVENT_IMAGES[key] ?? EVENT_IMAGES.kita!;
 }
@@ -588,10 +676,10 @@ export function App() {
   const phase = phaseOf(hour);
   const season = seasonOf(month);
   const [expanded, setExpanded] = useState(false);
-  const [showWelcome, setShowWelcome] = useState(() => !hasPlayerName());
   const [anim, setAnim] = useState<"idle" | "jump" | "sway" | "sleep">("idle");
   const [deltas, setDeltas] = useState<{ label: string; value: number }[]>([]);
   const [floatKind, setFloatKind] = useState<Kind | "event" | null>(null);
+  const [showWelcome, setShowWelcome] = useState(() => !hasPlayerName());
   const [notice, setNotice] = useState(() => saveRecoveryNotice ?? "");
   const [presentFriend, setPresentFriend] = useState<Friend | null>(null);
   const [eventOpen, setEventOpen] = useState(false);
@@ -661,7 +749,7 @@ export function App() {
   // toggle itself, or tapping the room scene once for the greeting /
   // sign-in line) — never from timers or room entry.
   const [voiceOn, setVoiceOn] = useState<boolean>(initialVoiceEnabled);
-  const [voicePlaying, setVoicePlaying] = useState<string | null>(null);
+  const [, setVoicePlaying] = useState<string | null>(null);
   const greetedRef = useRef(false);
   const pendingSigninVoiceRef = useRef(false);
   const speak = (key: string | null | undefined, category?: string | null) => {
@@ -707,12 +795,45 @@ export function App() {
   const [rhythmOpen, setRhythmOpen] = useState(false);
   const [storyOpen, setStoryOpen] = useState(false);
   const [mahjongOpen, setMahjongOpen] = useState(false);
+  // 練團室（打歌）／日麻館（打牌）開啟期間不自動觸發隨機事件
+  // (2026-12-16 玩家指示): the periodic room refresh pauses, any
+  // refetch that still happens (e.g. server invalidate after a
+  // settlement) tells getRoom to skip the auto-event roll, the
+  // event card stays hidden until the game closes, and the other
+  // background room calls (weather, shop shelf, auto outfit) wait
+  // until then too. A pending event is never lost — it shows as
+  // soon as the game dialog closes.
   const gameOpen = rhythmOpen || mahjongOpen;
+  // 練團室 memory trim (2026-12-17, 音遊玩到一半跳回房間）: while a
+  // song is loading or playing, the whole room <main> unmounts so
+  // its scene/outfit/tab images release their decoded bitmaps
+  // before the song loads — merely covering them with the
+  // game kept them resident and the page got reclaimed mid-song.
+  // App state (tab, filters, dialog state) survives; only the DOM
+  // goes. Scroll position is captured on trim and restored when
+  // the room remounts (back to the song list / result / close).
+  const [rhythmTrimmed, setRhythmTrimmed] = useState(false);
+  const rhythmTrimmedRef = useRef(false);
+  const roomScrollRef = useRef(0);
+  const handleRhythmTrimChange = useCallback((active: boolean) => {
+    if (active && !rhythmTrimmedRef.current) {
+      roomScrollRef.current = window.scrollY;
+      rhythmTrimmedRef.current = true;
+      setRhythmTrimmed(true);
+    } else if (!active && rhythmTrimmedRef.current) {
+      rhythmTrimmedRef.current = false;
+      setRhythmTrimmed(false);
+      const y = roomScrollRef.current;
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => window.scrollTo(0, y));
+      });
+    }
+  }, []);
   const [toast, setToast] = useState("");
   // Toast auto-dismiss timer, kept in a ref so the ✕ button (and a
   // newer toast) can cancel it — otherwise a dismissed daily
   // prompt's leftover timer could clear the next toast early
-  // (2026-12-17 每日提示右上加 X 可自己關掉).
+  // (2026-12-17 玩家要求每日提示右上加 X 可自己關掉).
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const showToast = (text: string, ms: number) => {
     if (toastTimer.current) clearTimeout(toastTimer.current);
@@ -724,9 +845,31 @@ export function App() {
     toastTimer.current = null;
     setToast("");
   };
+  // Interrupted 練團室 run (2026-12-17 memory fix): if the last
+  // run record is still active but was written by a previous page,
+  // that page died mid-song (reclaimed / closed / crashed) and
+  // this entry is the reload landing back in the room. Say so once
+  // instead of silently dropping 玩家 back here; the record itself
+  // stays on file in localStorage (kita-rhythm-run-v1). The
+  // wording never blames switching to the background: the page
+  // going hidden/pagehide/freeze is just as often the system
+  // reclaiming it on its own (玩家 reported exactly that), so the
+  // cause stays unstated and only the interruption is reported.
+  const rhythmDiagnosticCheckedRef = useRef(false);
+  useEffect(() => {
+    if (rhythmDiagnosticCheckedRef.current) return;
+    rhythmDiagnosticCheckedRef.current = true;
+    const interrupted = consumeInterruptedRhythmRun();
+    if (!interrupted) return;
+    const what =
+      interrupted.state === "loading" ? "載入到一半中斷了" : "演奏到一半中斷了";
+    showToast(`上次練團室「${interrupted.title}」${what}，已記錄下來。`, 8000);
+    // Mount-only check; showToast is stable enough for this.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [groupData, setGroupData] = useState<Room["groupChat"]>(null);
   const [drawOpen, setDrawOpen] = useState(false);
-  const [drawResult, setDrawResult] = useState<Room["cardResult"]>(null);
+  const [drawResults, setDrawResults] = useState<Room["cardResults"]>([]);
   const [dreamData, setDreamData] = useState<Room["dream"]>(null);
   const [battleData, setBattleData] = useState<Room["battleResult"]>(null);
   const animTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -737,17 +880,46 @@ export function App() {
     queryKey: ["room"],
     queryFn: () => api.getRoom({ suppressAutoEvent: gameOpen }),
     // Periodic refresh: stats drift, weather staleness, and a chance for
-    // a random event to appear while the room is open.
+    // a random event to appear while the room is open. Paused while
+    // 練團室／日麻館 is open so no event interrupts 打歌／打牌.
     refetchInterval: gameOpen ? false : 90_000,
   });
   const data = room.data;
+  // Dedicated event illustrations load on first need (2026-12-17
+  // 瘦身； see loadEvImages): an event/dream card on screen, the
+  // shop dialog (its header art), or the 圖鑑/回憶 tab. Re-render
+  // once the map lands so cards swap from the shared fallback art
+  // to their dedicated illustration.
+  const [, setEvImagesTick] = useState(0);
+  const needsEvImages =
+    Boolean(data?.event) ||
+    Boolean(dreamData) ||
+    shopOpen ||
+    tab === "album" ||
+    tab === "postcard";
+  useEffect(() => {
+    if (!needsEvImages || evImages) return;
+    let alive = true;
+    void loadEvImages().then(() => {
+      if (alive) setEvImagesTick((v) => v + 1);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [needsEvImages]);
   const condition = conditionOf(data?.weather?.desc);
 
-  // Countdown ticker for cooldown buttons.
+  // Countdown ticker for cooldown buttons. Paused while 練團室／
+  // 日麻館 is open (2026-12-17 lag fix): a whole-room re-render
+  // every second under the game dropped frames mid-song, and the
+  // cooldown labels it feeds are hidden behind the game anyway.
+  // Resuming stamps nowMs immediately so labels are fresh on exit.
   useEffect(() => {
+    if (gameOpen) return;
+    setNowMs(Date.now());
     const t = setInterval(() => setNowMs(Date.now()), 1000);
     return () => clearInterval(t);
-  }, []);
+  }, [gameOpen]);
 
   // Shop shelf refreshes every 300 minutes; when the boundary passes while
   // the room is open, refetch once so the new stock shows right away.
@@ -942,10 +1114,10 @@ export function App() {
   });
 
   const handleExtras = (next: Room) => {
-    // Numeric-change toasts (+N 金幣 / 樂團・唱功・吉他 +N) removed
-    // 2026-12-17 per user request; balances/stats still update on
-    // screen. Daily sign-in/decay, shop result and achievement
-    // toasts stay.
+    // 數值變動提示（+N 金幣、樂團／唱功／吉他 +N）不再跳棕色
+    // 提示框（2026-12-17 玩家要求）；數值本身照常入帳、畫面
+    // 上的金幣與能力數字照常更新。每日提示（簽到／能力削弱／
+    // 好感度衰減）保留，商店使用結果與成就達成也照常提示。
     const notes: string[] = [];
     if (next.signinReward > 0) notes.push(`每日簽到 +${next.signinReward} 金幣（連續 ${next.signinStreak} 天）`);
     if (next.shopResult) notes.push(`使用「${next.shopResult.name}」：${next.shopResult.text}`);
@@ -975,17 +1147,18 @@ export function App() {
     onError: (error) => setNotice(error instanceof Error && error.message ? error.message : "哎呀，剛剛沒傳成功，再試一次？"),
   });
 
-  // 抽卡 (2026-12-13): 10 diamonds a draw; the result drives the
-  // flip reveal in DrawCardDialog. Errors (not enough diamonds)
-  // surface in the room notice like other features.
+  // 抽卡 (2026-12-13): 10 diamonds a draw, 100 for 十連抽
+  // (2026-12-17); the results drive the reveal in DrawCardDialog
+  // (new cards pop out, duplicates show as fragments). Errors
+  // (not enough diamonds) surface in the room notice.
   const drawCard = useMutation({
-    mutationFn: () => api.drawCard({}),
+    mutationFn: (count: 1 | 10) => api.drawCard({ count }),
     onSuccess: (next) => {
       const prevRoom = queryClient.getQueryData<Room>(["room"]);
       showDeltas(prevRoom, next);
       queryClient.setQueryData(["room"], next);
       setNotice(""); handleExtras(next);
-      setDrawResult(next.cardResult);
+      setDrawResults(next.cardResults);
       if (next.voiceKey && next.voiceKey !== prevRoom?.voiceKey) {
         speak(next.voiceKey);
       }
@@ -1079,7 +1252,16 @@ export function App() {
 
   return (
     <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
-      <main className="mx-auto w-full max-w-md px-3 pb-safe-offset-4 pt-3 sm:max-w-2xl">
+      {/* room-paused freezes the room's CSS animations (weather,
+          outfit motion, sparkles) while a game covers it — the
+          game dialogs render outside <main>, so their own
+          animations keep running (2026-12-17 lag fix). While a
+          練團室 song loads/plays the room unmounts entirely
+          (rhythmTrimmed, 2026-12-17 memory fix) so its images
+          release their decoded bitmaps; it remounts on the way
+          back to the song list / result. */}
+      {!rhythmTrimmed && (
+      <main className={`mx-auto w-full max-w-md px-3 pb-safe-offset-4 pt-3 sm:max-w-2xl ${gameOpen ? "room-paused" : ""}`}>
         {/* Header: title, weather, status bars (season/time-of-day and
             weather update-time text removed 2026-12-13; the window
             visuals still follow season, phase and weather) */}
@@ -1174,7 +1356,8 @@ export function App() {
                   </span>
                 </span>
               </div>
-              {/* Rank-bar subtitle hidden 2026-12-14. */}
+              {/* Rank-bar subtitle hidden 2026-12-14 at 玩家's request
+                  (next-rank exp/rep requirements line removed). */}
 
               {/* Numeric stats: condition + abilities (cap 9,999) */}
               <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-6">
@@ -1215,7 +1398,8 @@ export function App() {
                   語音{voiceOn ? "開" : "關"}
                 </button>
                 {/* 禮物箱 (2026-12-14): immediately right of the 語音
-                    switch, same pill size as the 存檔 button. */}
+                    switch, same pill size; the row's gap-2 gives it
+                    exactly the spacing 展開資訊→語音 has on the left. */}
                 <button
                   type="button"
                   aria-label="開啟禮物箱，輸入序號領取獎勵"
@@ -1286,7 +1470,7 @@ export function App() {
                     語音：喜多會用日文可愛語音說話，畫面上的繁體中文就是字幕。進房問候、簽到、餵食／料理、陪練、休息、聊天、團員來訪時喜多的回應、對戰勝敗都是逐句配音；轉蛋與散步的事件卡依分類播放代表語音（四人演唱會特別事件逐句配音），換裝／商店／抽卡／塔羅各有一句代表台詞。所有聲音（語音、對戰與抽卡的音樂音效）統一由展開資訊旁的「語音」大開關控制，預設開啟、設定會保存；點一下房間場景會播問候（或簽到）台詞。團員來訪時只有喜多的回應有語音，團員的台詞以文字呈現。
                   </p>
                   <p className="font-medium leading-relaxed text-[var(--dim)]">
-                    餵食／陪練／休息／聊天／散步冷卻統一每1小時（散步走臺中（大甲/大安/外埔/清水/沙鹿/梧棲/龍井/大肚共56個景點111個事件，團員隨機同行，有選項、收圖鑑留回憶），休息精神隨機+50~90（報告顯示實際回復數字）；精神隨時間消耗已放慢為原來的一半，心情與肚子消耗已加快為原來的四倍；精神降到10以下後，精神的持續消耗改由心情與肚子各分攤一半；精神/心情/肚子任兩項低於10、或任一項歸零時，會觸發強制事件「喜多的大爆發：怒吃大喝之夜」——喜多生氣跑去大吃大喝、扣100金幣（金幣不足扣到0為止），吃飽後三項數值回復至安全值）、團員來訪也每1小時；樂團對戰改為每20分鐘累積1次、可累積（離線也累積、無上限），按下對戰一次消耗全部累積次數（不再一次只扣1次），只打一場演出判定勝負，結算成果乘上消耗次數（贏的經驗／聲望（減半）／粉絲／金幣／鑽石、輸的扣經驗／聲望（翻倍）、場次／勝場／連勝都×次數，結果顯示單場金額×次數明細；心情／精神／好感／每日任務照一場演出），按鈕只顯示可用次數、不顯示冷卻。演唱會事件會提升樂團／唱功，陪練提升吉他（上限9,999；增幅會隨目前數值比例放大，數值越高一次增加越多）；每天首次進房結算一次：樂團／唱功／吉他三項能力各隨機削弱1%～5%（三項各自抽比例、顯示結算提示，不低於初始保底值，數值越高扣的點數越多），靠陪練、演唱會與商店道具維持；四人好感度也每天首次進房各隨機衰減1～3級（不低於LV1、顯示結算提示，已解鎖的換裝保留不會被鎖回去），靠互動、事件與群聊補回來（團員群聊共200種話題：Live演出、練團製作、SNS宣傳周邊、學校生活、打工金錢、季節節日、出遊美食、團員夢想、健康美容，話題跳躍輪替、200種全部出現前不重複；選完回覆選項會隨機增加該選項對應團員好感度1~5點，結果會顯示實際數字）。對戰對手等級在我方等級-30%～+150%內出現（至少上下各1階，範圍內都遇得到），並依勝率調整匹配：以55%勝率為基準，總勝率與近10場勝率偏離基準越高、對手在範圍內越偏強，低於基準則偏弱（偏離越大偏向越明顯），按鈕下方會顯示勝率、55%基準與匹配說明；勝負由確定性多要素戰力評估決定、不擲骰：等級權重、樂團/唱功/吉他能力、三圍均衡、聲望與粉絲、好感羈絆、精神/心情/肚子與團員到場、換裝造型、圖鑑與成就、近期事件氣勢、對戰戰績、舞台經驗、簽到與每日任務累積、塔羅運勢、曲風相性共14項加權（能力超過999的部分以對數壓縮換算戰力，高等級對手三圍也會成長到數千），對手也有對應的聲望/粉絲/狀態/默契等細項，結果會顯示逐項評估明細與優勢劣勢摘要；贏了增加聲望、對戰經驗與粉絲數，粉絲增量依對手等級等比例放大（對手每高一階約多33%、越級挑戰再加成，輸了粉絲不減少），經驗與聲望兩者達標就升級、粉絲數不列入升級門檻（聲望與右邊粉絲數在樂團等級列內都以萬為單位）（E-到SSS+，越後面越困難；升級經驗與聲望門檻已降為先前的三分之一，對戰勝利經驗／聲望獎勵減半、落敗扣除經驗／聲望且金額翻倍，改版前既有等級保留不降），並額外獲得單場10金幣、連勝每多1場金幣再多10%（1連勝10、2連勝11、3連勝12枚依此類推，一次消耗多次時單場金幣×次數、連勝一次加上消耗次數，結果顯示連勝與加成）；對手共50個原創樂團（不同團名、曲風、標誌、配色與口號）；演出先打五場對位對決——主唱對決（喜多）、吉他手對決（小孤獨）、貝斯手對決（涼）、鼓手對決（虹夏）、支持者對決，對手成員是佩戴樂團標誌的白灰人影剪影，每個樂團各位置強弱固定不同，五場分數由對應能力、團員好感、當日狀態、粉絲數與總戰力差距推導（單場可輸、不改變勝負），接著三首歌熱度決勝，整段7秒可跳過、震動特效加強（每場對位對決與三曲決勝都會震屏，被壓制的一方面板劇烈搖晃），結果附五場對決戰績；對戰演出有合成的背景音樂與音效（原創搖滾循環＋五場對決各有專屬樂器音效、勝利金幣聲），由頂部語音大開關統一控制；輸了連勝重置為0且不扣金幣、改依目前樂團等級的經驗與聲望門檻隨機比例扣單場經驗與聲望再×消耗次數（經驗與聲望兩者都扣、扣減金額翻倍，比例隨等級遞減、金額隨等級增加，結果顯示扣減比例與數字，不扣成負數，跌破門檻時等級會下降、但不低於改版前既有等級），對戰後常會接著出現對戰勝利／敗北事件。對戰勝利另外隨機獲得單場1~5顆鑽石×消耗次數，轉蛋右邊的「抽卡」10顆鑽石抽一次收藏卡片：孤獨搖滾7位角色（喜多郁代、後藤一里、伊地知虹夏、山田涼、伊地知星歌、廣井菊里、後藤二里）、MyGO!!!!! 5位角色（高松燈、千早愛音、要樂奈、長崎爽世、椎名立希）、Ave Mujica 5位角色（豐川祥子、三角初華、若葉睦、八幡海鈴、祐天寺若麥）與Girls Band Cry 5位角色（井芹仁菜、河原木桃香、安和昴、海老塚智、魯帕）各15張共330張，R每角色1種卡面、SR2種、SSR3種、UR4種、LR5種，越稀有卡面與卡框越華麗，機率R70%、SR25%、SSR4%、UR0.9%、LR0.1%；抽到重複卡另外獲得保底碎片（基礎R1個、SR2個、SSR10個、UR25個、LR100個；同一張卡持有滿100張後重複碎片以200%結算、滿200張300%，每多100張再+100%，例如R卡持有100張時重複+2個、200張時+3個），集滿1000個下次抽卡必出UR或LR並扣除1000個；卡片純收藏沒有能力效果，在「卡片」分頁觀看（可依作品（孤獨搖滾/MyGO!!!!!/Ave Mujica/Girls Band Cry）/稀有度篩選、未收集剪影、點開大圖）。換裝共165套（2026-12-14 新增33套冒險主題服裝：登山、海邊、百貨、夜店與聯合演出造型，售價520~999金幣或以成就/好感/圖鑑解鎖）。轉蛋10金幣一次，事件共1730個：劇情日常252、台灣旅遊260（含原散步10個景點移入轉蛋的散步回憶）、日本旅遊250、溫泉67、演唱會81（含低機率四人演唱會特別事件）、對戰100、世界旅遊152（38處世界景點各4篇：初訪／再訪／黃昏／美食）、巡迴演唱會152（38座巡迴城市各4場：開場曲／新歌首演／安可／壓軸，巡迴場次也會提升樂團／唱功與聲望）、各國節日54（18個節日各3篇：台灣端午龍舟與河岸烤肉、中秋烤肉賞月、春節年貨大街、元宵燈會、大甲媽祖遶境、日本櫻花祭／夏日祭典／札幌雪祭、泰國潑水節、印度排燈節、巴西嘉年華、西班牙番茄節、墨西哥亡靈節、德國慕尼黑啤酒節、越南春節花市、美國獨立日、荷蘭鬱金香節、韓國燃燈會）、特殊活動54（18種活動各3篇：泰國曼谷電音節、高雄大港開唱、富士搖滾、英國草地音樂祭、首爾K-POP音樂祭、台東熱氣球嘉年華、澎湖海上花火、加拿大冰雪節、雪梨燈光節、福隆沙雕、峇里島風箏節、紐約馬拉松應援、黃金海岸衝浪、瑞士滑雪、蒂卡波觀星、印度侯麗節、巴黎時裝週、德島阿波舞，音樂祭活動也會提升樂團／唱功與聲望）、登山健行48（12座世界名山各4篇：富士山、玉山、馬特洪峰、聖母峰基地營、吉力馬札羅、馬丘比丘、優勝美地半圓頂、黃山、庫克山、教會山、漢拏山、白朗峰）、海邊游泳40（10處海灘各4篇：沖繩、墾丁、普吉島、峇里島、邦代、威基基、馬爾地夫、聖托里尼、里約科帕卡巴納、釜山海雲台）、百貨購物32（8處百貨商圈各4篇：台北101、銀座、明洞、海港城、烏節路、巴黎老佛爺、倫敦哈洛德、紐約第五大道）、夜店駐唱32（8間音樂夜店各4篇：下北澤、心齋橋、弘大、信義區、蘭桂坊、考山路、倫敦Soho、布魯克林）、聯合演出48（12場與原創知名樂團的聯合演出各4篇，夜店駐唱與聯合演出也會提升樂團／唱功與聲望）、台灣百岳108（27座台灣百岳各4篇：玉山主峰、雪山主峰、秀姑巒山、南湖大山、玉山東峰、奇萊北峰、合歡主峰、合歡東峰、合歡北峰、石門山、三叉山嘉明湖、向陽山、北大武山、關山、塔關山、庫哈諾辛山、畢祿山、羊頭山、屏風山、白姑大山、品田山、桃山、志佳陽大山、大霸尖山、小霸尖山、奇萊南峰、郡大山，出發／攻頂／補給美食／日出雲海，過場圖是寫實山林背景、角色穿登山裝備）；圖鑑另有散步111個，只由散步抽取，總計1841個。世界旅遊、巡迴演唱會、各國節日、特殊活動、登山健行、海邊游泳、百貨購物、夜店駐唱、聯合演出與台灣百岳完成後也會留下回憶，收進圖鑑右邊的「回憶」。每日簽到首次進房 +50 金幣，連續簽到有額外獎勵。商店每300分鐘上架8種一次性道具（共50種，其中20種是吉他道具，價格與吉他增幅依道具敘述由便宜小幅到昂貴大幅；原價18～180金幣、現價每日浮動漲跌33%以內且不設金額上下限，介面顯示原價／現價／漲跌，貨架每300分鐘換一次、介面顯示下次更新倒數），買了立刻使用，小幅提升能力（增幅隨目前數值比例放大、貨架顯示實際增加量，上限9,999）、經驗或聲望。商店右邊的「塔羅」每天可占卜一次今日運勢：完整78張牌（22張大阿爾克那＋權杖/聖杯/寶劍/錢幣各14張）洗牌抽過去/現在/未來三張牌陣，含正位/逆位，喜多會逐張講解並給出整體、工作/學業、感情、人際、健康與幸運小物的綜合解讀，結果保存、附歷史紀錄（僅供娛樂參考）。所有冷卻倒數都以剩餘分鐘顯示。轉蛋下方有「老虎機」與「刮刮樂」（純娛樂金幣）：老虎機3轉輪5條賠付線、圖案是四人＋吉他貝斯鼓棒麥克風星星、777與淡紫音符空白格（不賠付），吉他3把進免費旋轉（獎金×2），總勝率約14.8%、還原率約94.5%（2026-12-13 總勝率先加倍到約7.4%再加倍到約14.8%，獎金賠率不變，新增命中主要來自鼓棒/星星小役兩連，還原率不破100%無法刷錢）；刮刮樂每張10金幣，五種票面（結束樂團/演唱會之夜/海線夕陽/奇幻冒險/溫泉旅行）各有不同玩法，買好還沒刮的票會保存、離開再回來繼續刮，中大獎有四人點陣小人跳舞。兩台機器都與房間金幣連動，中獎加喜多的心情與精神；老虎機未中獎、刮刮樂沒中時，一次心情隨機扣1～10（結果會顯示數字），金幣輸光也沒關係、不會負債。語音開關右邊的「禮物箱」可以輸入指定序號，領取該序號設定的特定貨幣或道具獎勵（金幣、鑽石、道具、換裝等依序號而定）；比對不分大小寫、空格與連字號可有可無，每組序號只能領一次（另有註明可重複者除外），領過的紀錄會留在禮物箱裡。刮刮樂右邊的「日麻館」是四個團員打的日本麻將東風戰（四人中選一位操作、其他三人是 AI，依日本麻將一般規則：吃碰槓、立直、振聽、寶牌、役種與符點計算、流局聽牌罰符、連莊本場供託都有；入場100金幣，打完依所選角色名次結算第一名+250金幣、第二名+150金幣、第三名+50金幣、最後一名+1金幣，只發一次，中途離開未打完入場費不退、不發獎勵）；日麻館右邊的「練團室」是音樂節奏遊戲（單一高手難度譜面）：四軌落下音符，單點／連點／雙押（開場無倒數、直接配合音樂開始），判定只有 PERFECT／GOOD／MISS，不計分只看 COMBO、只有 MISS 斷連，全接顯示 FULL COMBO（歌曲清單綠色 FC 徽章）、全 PERFECT 顯示 ALL PERFECT（紅色 AP 徽章）；目前共 22 首（結束樂團 14 首每首 700 音符，另依每分鐘 200 打點規則（2026-12-15 因打點太密會 LAG 由 400 減半，以後新歌都照此）有 AI 的 INMU KING 824 音符、Las Vegas 四首——在混亂中迷失 774 音符、蹦蹦跳跳 722 音符、正要清醒 733 音符、讓我聽見 782 音符，與聯合公園三首——昏厥 561 音符、麻木感 624 音符、新界 894 音符，譜面照拍子走、變速段照各段拍子，打擊音效是清脆的鈴鼓聲）：青春情結、小小海洋、吉他,孤獨與藍色星球、有什麼不好、那個樂團、孤身一人的東京、若能化為星座、破音!!、秘密基地、紛亂嘈雜、追憶、唱不出情歌、絕不會忘記、翻轉岩石,晨光灑落你身、INMU KING、在混亂中迷失、蹦蹦跳跳、正要清醒、讓我聽見、昏厥、麻木感、新界；歌曲清單只顯示歌名＋演唱者，每首首次過關獎勵 100 金幣＋100 鑽石、只發一次。老虎機下方一行的「主線劇情」像輕小說一樣看劇情（封面＋章節插圖＋文字，可調字體大小）：第一部《孤獨搖滾 第一季》共十二章——第一章「翻轉孤獨」、第二章「明天見」、第三章「火速增員」、第四章「跳躍女孩們」、第五章「無法飛翔的魚」、第六章「八景」、第七章「前往你家」、第八章「孤獨搖滾」、第九章「江之島電扶梯」、第十章「黑夜之後」、第十一章「十二進位法的黃昏」、第十二章「晨光落在你身上（完結）」（第十二章兩張插圖，一張在閱讀頁上方、修好的定稿圖在內文最下面）。
+                    餵食／陪練／休息／聊天／散步冷卻統一每1小時（散步走臺中（大甲/大安/外埔/清水/沙鹿/梧棲/龍井/大肚共56個景點111個事件，團員隨機同行，有選項、收圖鑑留回憶），休息精神隨機+50~90（報告顯示實際回復數字）；精神隨時間消耗已放慢為原來的一半，心情與肚子消耗已加快為原來的四倍；精神降到10以下後，精神的持續消耗改由心情與肚子各分攤一半；精神/心情/肚子任兩項低於10、或任一項歸零時，會觸發強制事件「喜多的大爆發：怒吃大喝之夜」——喜多生氣跑去大吃大喝、扣100金幣（金幣不足扣到0為止），吃飽後三項數值回復至安全值）、團員來訪也每1小時；樂團對戰改為每20分鐘累積1次、可累積（離線也累積、無上限），按下對戰一次消耗全部累積次數（不再一次只扣1次），只打一場演出判定勝負，結算成果乘上消耗次數（贏的經驗／聲望（減半）／粉絲／金幣／鑽石、輸的扣經驗／聲望（翻倍）、場次／勝場／連勝都×次數，結果顯示單場金額×次數明細；心情／精神／好感／每日任務照一場演出），按鈕只顯示可用次數、不顯示冷卻。演唱會事件會提升樂團／唱功，陪練提升吉他（上限9,999；增幅會隨目前數值比例放大，數值越高一次增加越多）；每天首次進房結算一次：樂團／唱功／吉他三項能力各隨機削弱1%～5%（三項各自抽比例、顯示結算提示，不低於初始保底值，數值越高扣的點數越多），靠陪練、演唱會與商店道具維持；四人好感度也每天首次進房各隨機衰減1～3級（不低於LV1、顯示結算提示，已解鎖的換裝保留不會被鎖回去），靠互動、事件與群聊補回來（團員群聊共200種話題：Live演出、練團製作、SNS宣傳周邊、學校生活、打工金錢、季節節日、出遊美食、團員夢想、健康美容，話題跳躍輪替、200種全部出現前不重複；選完回覆選項會隨機增加該選項對應團員好感度1~5點，結果會顯示實際數字）。對戰對手等級在我方等級-30%～+150%內出現（至少上下各1階，範圍內都遇得到），並依勝率調整匹配：以55%勝率為基準，總勝率與近10場勝率偏離基準越高、對手在範圍內越偏強，低於基準則偏弱（偏離越大偏向越明顯），按鈕下方會顯示勝率、55%基準與匹配說明；勝負由確定性多要素戰力評估決定、不擲骰：等級權重、樂團/唱功/吉他能力、三圍均衡、聲望與粉絲、好感羈絆、精神/心情/肚子與團員到場、換裝造型、圖鑑與成就、近期事件氣勢、對戰戰績、舞台經驗、簽到與每日任務累積、塔羅運勢、曲風相性共14項加權（能力超過999的部分以對數壓縮換算戰力，高等級對手三圍也會成長到數千），對手也有對應的聲望/粉絲/狀態/默契等細項，結果會顯示逐項評估明細與優勢劣勢摘要；贏了增加聲望、對戰經驗與粉絲數，粉絲增量依對手等級等比例放大（對手每高一階約多33%、越級挑戰再加成，輸了粉絲不減少），經驗與聲望兩者達標就升級、粉絲數不列入升級門檻（聲望與右邊粉絲數在樂團等級列內都以萬為單位）（E-到SSS+，越後面越困難；升級經驗與聲望門檻已降為先前的三分之一，對戰勝利經驗／聲望獎勵減半、落敗扣除經驗／聲望且金額翻倍，改版前既有等級保留不降），並額外獲得單場10金幣、連勝每多1場金幣再多10%（1連勝10、2連勝11、3連勝12枚依此類推，一次消耗多次時單場金幣×次數、連勝一次加上消耗次數，結果顯示連勝與加成）；對手共50個原創樂團（不同團名、曲風、標誌、配色與口號）；演出先打五場對位對決——主唱對決（喜多）、吉他手對決（小孤獨）、貝斯手對決（涼）、鼓手對決（虹夏）、支持者對決，對手成員是佩戴樂團標誌的白灰人影剪影，每個樂團各位置強弱固定不同，五場分數由對應能力、團員好感、當日狀態、粉絲數與總戰力差距推導（單場可輸、不改變勝負），接著三首歌熱度決勝，整段7秒可跳過、震動特效加強（每場對位對決與三曲決勝都會震屏，被壓制的一方面板劇烈搖晃），結果附五場對決戰績；對戰演出有合成的背景音樂與音效（原創搖滾循環＋五場對決各有專屬樂器音效、勝利金幣聲），由頂部語音大開關統一控制；輸了連勝重置為0且不扣金幣、改依目前樂團等級的經驗與聲望門檻隨機比例扣單場經驗與聲望再×消耗次數（經驗與聲望兩者都扣、扣減金額翻倍，比例隨等級遞減、金額隨等級增加，結果顯示扣減比例與數字，不扣成負數，跌破門檻時等級會下降、但不低於改版前既有等級），對戰後常會接著出現對戰勝利／敗北事件。對戰勝利另外隨機獲得單場1~5顆鑽石×消耗次數，轉蛋右邊的「抽卡」10顆鑽石抽一次、100顆鑽石抽十次（十連抽演出只有新卡會跳出來顯示，抽到舊卡只顯示獲得的碎片數量）收藏卡片：孤獨搖滾7位角色（喜多郁代、後藤一里、伊地知虹夏、山田涼、伊地知星歌、廣井菊里、後藤二里）、MyGO!!!!! 5位角色（高松燈、千早愛音、要樂奈、長崎爽世、椎名立希）、Ave Mujica 5位角色（豐川祥子、三角初華、若葉睦、八幡海鈴、祐天寺若麥）與Girls Band Cry 5位角色（井芹仁菜、河原木桃香、安和昴、海老塚智、魯帕）各15張共330張，R每角色1種卡面、SR2種、SSR3種、UR4種、LR5種，越稀有卡面與卡框越華麗，機率R70%、SR25%、SSR4%、UR0.9%、LR0.1%；抽到重複卡另外獲得保底碎片（基礎R1個、SR2個、SSR10個、UR25個、LR100個；同一張卡持有滿100張後重複碎片以200%結算、滿200張300%，每多100張再+100%，例如R卡持有100張時重複+2個、200張時+3個），集滿1000個下次抽卡必出UR或LR並扣除1000個；卡片純收藏沒有能力效果，在「卡片」分頁觀看（可依作品（孤獨搖滾/MyGO!!!!!/Ave Mujica/Girls Band Cry）/稀有度篩選、未收集剪影、點開大圖）。換裝共165套（2026-12-14 新增33套冒險主題服裝：登山、海邊、百貨、夜店與聯合演出造型，售價520~999金幣或以成就/好感/圖鑑解鎖）。轉蛋10金幣一次，事件共1730個：劇情日常252、台灣旅遊260（含原散步10個景點移入轉蛋的散步回憶）、日本旅遊250、溫泉67、演唱會81（含低機率四人演唱會特別事件）、對戰100、世界旅遊152（38處世界景點各4篇：初訪／再訪／黃昏／美食）、巡迴演唱會152（38座巡迴城市各4場：開場曲／新歌首演／安可／壓軸，巡迴場次也會提升樂團／唱功與聲望）、各國節日54（18個節日各3篇：台灣端午龍舟與河岸烤肉、中秋烤肉賞月、春節年貨大街、元宵燈會、大甲媽祖遶境、日本櫻花祭／夏日祭典／札幌雪祭、泰國潑水節、印度排燈節、巴西嘉年華、西班牙番茄節、墨西哥亡靈節、德國慕尼黑啤酒節、越南春節花市、美國獨立日、荷蘭鬱金香節、韓國燃燈會）、特殊活動54（18種活動各3篇：泰國曼谷電音節、高雄大港開唱、富士搖滾、英國草地音樂祭、首爾K-POP音樂祭、台東熱氣球嘉年華、澎湖海上花火、加拿大冰雪節、雪梨燈光節、福隆沙雕、峇里島風箏節、紐約馬拉松應援、黃金海岸衝浪、瑞士滑雪、蒂卡波觀星、印度侯麗節、巴黎時裝週、德島阿波舞，音樂祭活動也會提升樂團／唱功與聲望）、登山健行48（12座世界名山各4篇：富士山、玉山、馬特洪峰、聖母峰基地營、吉力馬札羅、馬丘比丘、優勝美地半圓頂、黃山、庫克山、教會山、漢拏山、白朗峰）、海邊游泳40（10處海灘各4篇：沖繩、墾丁、普吉島、峇里島、邦代、威基基、馬爾地夫、聖托里尼、里約科帕卡巴納、釜山海雲台）、百貨購物32（8處百貨商圈各4篇：台北101、銀座、明洞、海港城、烏節路、巴黎老佛爺、倫敦哈洛德、紐約第五大道）、夜店駐唱32（8間音樂夜店各4篇：下北澤、心齋橋、弘大、信義區、蘭桂坊、考山路、倫敦Soho、布魯克林）、聯合演出48（12場與原創知名樂團的聯合演出各4篇，夜店駐唱與聯合演出也會提升樂團／唱功與聲望）、台灣百岳108（27座台灣百岳各4篇：玉山主峰、雪山主峰、秀姑巒山、南湖大山、玉山東峰、奇萊北峰、合歡主峰、合歡東峰、合歡北峰、石門山、三叉山嘉明湖、向陽山、北大武山、關山、塔關山、庫哈諾辛山、畢祿山、羊頭山、屏風山、白姑大山、品田山、桃山、志佳陽大山、大霸尖山、小霸尖山、奇萊南峰、郡大山，出發／攻頂／補給美食／日出雲海，過場圖是寫實山林背景、角色穿登山裝備）；圖鑑另有散步111個，只由散步抽取，總計1841個。世界旅遊、巡迴演唱會、各國節日、特殊活動、登山健行、海邊游泳、百貨購物、夜店駐唱、聯合演出與台灣百岳完成後也會留下回憶，收進圖鑑右邊的「回憶」。每日簽到首次進房 +50 金幣，連續簽到有額外獎勵。商店每300分鐘上架8種一次性道具（共50種，其中20種是吉他道具，價格與吉他增幅依道具敘述由便宜小幅到昂貴大幅；原價18～180金幣、現價每日浮動漲跌33%以內且不設金額上下限，介面顯示原價／現價／漲跌，貨架每300分鐘換一次、介面顯示下次更新倒數），買了立刻使用，小幅提升能力（增幅隨目前數值比例放大、貨架顯示實際增加量，上限9,999）、經驗或聲望。商店右邊的「塔羅」每天可占卜一次今日運勢：完整78張牌（22張大阿爾克那＋權杖/聖杯/寶劍/錢幣各14張）洗牌抽過去/現在/未來三張牌陣，含正位/逆位，喜多會逐張講解並給出整體、工作/學業、感情、人際、健康與幸運小物的綜合解讀，結果保存、附歷史紀錄（僅供娛樂參考）。所有冷卻倒數都以剩餘分鐘顯示。轉蛋下方有「老虎機」與「刮刮樂」（純娛樂金幣）：老虎機3轉輪5條賠付線、圖案是四人＋吉他貝斯鼓棒麥克風星星、777與淡紫音符空白格（不賠付），吉他3把進免費旋轉（獎金×2），總勝率約14.8%、還原率約94.5%（2026-12-13 總勝率先加倍到約7.4%再加倍到約14.8%，獎金賠率不變，新增命中主要來自鼓棒/星星小役兩連，還原率不破100%無法刷錢）；刮刮樂每張10金幣，五種票面（結束樂團/演唱會之夜/海線夕陽/奇幻冒險/溫泉旅行）各有不同玩法，買好還沒刮的票會保存、離開再回來繼續刮，中大獎有四人點陣小人跳舞。兩台機器都與房間金幣連動，中獎加喜多的心情與精神；老虎機未中獎、刮刮樂沒中時，一次心情隨機扣1～10（結果會顯示數字），金幣輸光也沒關係、不會負債。語音開關右邊的「禮物箱」可以輸入指定序號，領取該序號設定的特定貨幣或道具獎勵（金幣、鑽石、道具、換裝等依序號而定）；比對不分大小寫、空格與連字號可有可無，每組序號只能領一次（另有註明可重複者除外），領過的紀錄會留在禮物箱裡。刮刮樂右邊的「日麻館」是四個團員打的日本麻將東風戰（四人中選一位操作、其他三人是 AI，依日本麻將一般規則：吃碰槓、立直、振聽、寶牌、役種與符點計算、流局聽牌罰符、連莊本場供託都有；入場100金幣，打完依所選角色名次結算第一名+250金幣、第二名+150金幣、第三名+50金幣、最後一名+1金幣，只發一次，中途離開未打完入場費不退、不發獎勵）；日麻館右邊的「練團室」是音樂節奏遊戲（單一高手難度譜面）：四軌落下音符，單點／連點／雙押（沒有長按也沒有滑鍵，開場無倒數、直接配合音樂開始），判定只有 PERFECT／GOOD／MISS，不計分只看 COMBO、只有 MISS 斷連，全接顯示 FULL COMBO（歌曲清單綠色 FC 徽章）、全 PERFECT 顯示 ALL PERFECT（紅色 AP 徽章）；目前共 22 首，2026-12-17 起全部照基準值標準重寫：每分鐘 250 打點（依歌曲長度、±10% 內；基準原為每分鐘 200，2026-12-17 調高為 250），不加長按，以後新增的歌曲譜面也照此標準（250 打點、無長按），譜面照拍子走、變速段照各段拍子，打擊音效是清脆的鈴鼓聲。各首音符數：青春情結 855 音符、小小海洋 933 音符、吉他,孤獨與藍色星球 954 音符、有什麼不好 948 音符、那個樂團 891 音符、孤身一人的東京 968 音符、若能化為星座 1076 音符、破音!! 848 音符、秘密基地 968 音符、紛亂嘈雜 1105 音符、追憶 1148 音符、唱不出情歌 788 音符、絕不會忘記 931 音符、翻轉岩石,晨光灑落你身 1133 音符、INMU KING 1030 音符、在混亂中迷失 943 音符、蹦蹦跳跳 857 音符、正要清醒 913 音符、讓我聽見 947 音符、昏厥 697 音符、麻木感 777 音符、新界 1115 音符；歌曲清單只顯示歌名＋演唱者，每首首次過關獎勵 100 金幣＋100 鑽石、只發一次。老虎機下方一行的「主線劇情」像輕小說一樣看劇情（封面＋章節插圖＋文字，可調字體大小）：第一部《孤獨搖滾 第一季》共十二章——第一章「翻轉孤獨」、第二章「明天見」、第三章「火速增員」、第四章「跳躍女孩們」、第五章「無法飛翔的魚」、第六章「八景」、第七章「前往你家」、第八章「孤獨搖滾」、第九章「江之島電扶梯」、第十章「黑夜之後」、第十一章「十二進位法的黃昏」、第十二章「晨光落在你身上（完結）」（第十二章兩張插圖，一張在閱讀頁上方、修好的定稿圖在內文最下面）。
                   </p>
                   <div className="flex items-center justify-end gap-2">
                     <button
@@ -1634,7 +1818,8 @@ export function App() {
                   ? `抽卡，保底碎片已集滿，下次必出 UR 或 LR，花費 ${data.cards.drawCost} 顆鑽石，目前 ${data.diamonds} 顆`
                   : `抽卡，花費 ${data?.cards.drawCost ?? 10} 顆鑽石抽收藏卡片，目前 ${data?.diamonds ?? 0} 顆，收藏 ${data?.cards.collectedCount ?? 0}/${data?.cards.total ?? 330}`
               }
-              onClick={() => { primeCardAudio(); setDrawResult(null); setDrawOpen(true); }}
+              onPointerDown={preloadCards}
+              onClick={() => { primeCardAudio(); setDrawResults([]); setDrawOpen(true); }}
               className={`${FEATURE_BTN} bg-gradient-to-b from-[#c2436b] to-[#7a1f3d]`}
             >
               <span className={FEATURE_BTN_TITLE}>
@@ -1668,6 +1853,7 @@ export function App() {
                       ? `樂團對戰，與我方等級-30%至+150%內的樂團比拼演唱會，一次消耗全部 ${available} 次，結算成果 ×${available}。${bc?.matchNote ?? ""}`
                       : "樂團對戰次數用完了，累積到次數再來挑戰"
                   }
+                  onPointerDown={preloadBattle}
                   onClick={() => { primeBattleAudio(); battle.mutate(); }}
                   className={`${FEATURE_BTN} bg-gradient-to-b from-[#c2436b] to-[#7a1f3d]`}
                 >
@@ -1703,6 +1889,7 @@ export function App() {
               type="button"
               disabled={busy || !data}
               aria-label={data?.tarot.today ? "塔羅占卜，查看今日運勢結果" : "塔羅占卜，每天一次占卜今日運勢"}
+              onPointerDown={preloadTarot}
               onClick={() => setTarotOpen(true)}
               className={`${FEATURE_BTN} bg-gradient-to-b from-[#c2436b] to-[#7a1f3d]`}
             >
@@ -1718,7 +1905,7 @@ export function App() {
               日麻館 (riichi mahjong, 2026-12-15) on the right of
               刮刮樂 and 練團室 (rhythm game) after it. Same
               FEATURE_BTN texture as the rows above — no ring
-              border (2026-12-15: 外框白邊跟上面不一樣，
+              border (玩家 2026-12-15: 外框白邊跟上面不一樣，
               三行質感要相同）. 日麻館/練團室 have no subtitle;
               老虎機/刮刮樂 subtitles removed 2026-12-15 (only
               live status — free spins / pending ticket — shows). */}
@@ -1729,6 +1916,7 @@ export function App() {
               aria-label={data && data.casino.slot.freeSpins > 0
                 ? `老虎機，免費旋轉剩 ${data.casino.slot.freeSpins} 次`
                 : "老虎機，用房間金幣下注，777 與免費旋轉"}
+              onPointerDown={preloadCasino}
               onClick={() => setSlotOpen(true)}
               className={`${FEATURE_BTN} bg-gradient-to-b from-[#7c3aed] to-[#4c1d95]`}
             >
@@ -1747,6 +1935,7 @@ export function App() {
               aria-label={data && data.casino.scratch.pending
                 ? "刮刮樂，有一張買好還沒刮，點我繼續刮"
                 : `刮刮樂，每張 ${data?.casino.scratch.price ?? 10} 金幣，頭獎 ${(data?.casino.scratch.jackpot ?? 2000).toLocaleString()} 金幣`}
+              onPointerDown={preloadCasino}
               onClick={() => setScratchOpen(true)}
               className={`${FEATURE_BTN} bg-gradient-to-b from-[#7c3aed] to-[#4c1d95]`}
             >
@@ -1761,6 +1950,7 @@ export function App() {
               type="button"
               disabled={busy || !data}
               aria-label="日麻館，四個團員打日本麻將東風戰"
+              onPointerDown={preloadMahjong}
               onClick={() => setMahjongOpen(true)}
               className={`${FEATURE_BTN} bg-gradient-to-b from-[#7c3aed] to-[#4c1d95]`}
             >
@@ -1781,6 +1971,7 @@ export function App() {
                 const cleared = songs.filter((s) => s.cleared).length;
                 return `練團室，音樂節奏遊戲：共 ${songs.length} 首，已過關 ${cleared} 首`;
               })()}
+              onPointerDown={preloadRhythm}
               onClick={() => setRhythmOpen(true)}
               className={`${FEATURE_BTN} bg-gradient-to-b from-[#7c3aed] to-[#4c1d95]`}
             >
@@ -1792,14 +1983,15 @@ export function App() {
           {/* 主線劇情 row below the 老虎機 row (2026-12-15):
               light-novel style story reader, one full-width
               button in the same FEATURE_BTN texture, no subtitle
-              (same as 練團室）. Chapters are supplied by 
+              (same as 練團室）. Chapters are supplied by 玩家
               over time; see storyUi.tsx. */}
           <div className="mt-2">
             <button
               type="button"
               disabled={busy || !data}
               aria-label="主線劇情，像輕小說一樣看劇情：第一部《孤獨搖滾 第一季》"
-              onClick={() => setStoryOpen(true)}
+              onPointerDown={preloadStory}
+            onClick={() => setStoryOpen(true)}
               className={`${FEATURE_BTN} w-full bg-gradient-to-b from-[#1f9d7a] to-[#0f5f4a]`}
             >
               <span className={FEATURE_BTN_TITLE}>
@@ -1833,7 +2025,7 @@ export function App() {
                 ["cards", "卡片", <Layers key="i" size={18} />],
               ] as const).map(([id, label, icon]) => (
                 <button key={id} type="button" role="tab" aria-selected={tab === id}
-                  aria-label={`${label}分頁`} onClick={() => setTab(id)}
+                  aria-label={`${label}分頁`} onPointerDown={id === "cards" ? preloadCards : undefined} onClick={() => setTab(id)}
                   className={`flex flex-col items-center gap-0.5 rounded-2xl py-2 text-xs font-black transition-transform active:scale-95 ${tab === id ? "bg-[var(--accent)] text-white" : "bg-black/[0.04] dark:bg-white/[0.07]"}`}>
                   {icon}{label}
                 </button>
@@ -2128,7 +2320,7 @@ export function App() {
                         </div>
                         <div className="flex items-start gap-2">
                           <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-black text-white"
-                            style={{ background: groupData.chosen.who === "喜多郁代" ? "#e5484d" : FRIENDS.find((f) => f.name === groupData.chosen.who)?.color ?? "#a07a68" }} aria-hidden>{groupData.chosen.who.slice(0, 1)}</span>
+                            style={{ background: memberColor(groupData.chosen.who) }} aria-hidden>{groupData.chosen.who.slice(0, 1)}</span>
                           <div className="min-w-0 rounded-2xl rounded-tl-md bg-black/[0.05] px-3 py-2 dark:bg-white/[0.08]">
                             <p className="text-[11px] font-black text-[var(--dim)]">{groupData.chosen.who}</p>
                             <p className="text-sm font-bold leading-snug">{groupData.chosen.response}</p>
@@ -2160,33 +2352,39 @@ export function App() {
             )}
 
             {tab === "cards" && (
-              <CardCollection
-                data={data}
-                onOpenDraw={() => { primeCardAudio(); setDrawResult(null); setDrawOpen(true); }}
-              />
+              <Suspense fallback={<p role="status" className="py-8 text-center text-sm font-black text-[var(--dim)]">載入中…</p>}>
+                <CardCollection
+                  data={data}
+                  onOpenDraw={() => { primeCardAudio(); setDrawResults([]); setDrawOpen(true); }}
+                />
+              </Suspense>
             )}
           </section>
         )}
       </main>
-
+      )}
 
       {/* Concert battle cutscene */}
       {battleData && (
-        <BattleOverlay
-          result={battleData}
-          onClose={() => setBattleData(null)}
-          onResultShown={() => speak(data?.voiceKey)}
-        />
+        <Suspense fallback={<DialogLoading />}>
+          <BattleOverlay
+            result={battleData}
+            onClose={() => setBattleData(null)}
+            onResultShown={() => speak(data?.voiceKey)}
+          />
+        </Suspense>
       )}
 
-      {/* Toast: coins / achievements / sign-in. Rounded rectangle
+      {/* Toast: daily settlement / achievements / shop result
+          (per-interaction coin & ability gains no longer toast,
+          2026-12-17). Rounded rectangle
           (not a pill) with generous padding so the long daily
           first-entry message (signin + ability weakening + affection
           decay) stays inside the frame instead of spilling past the
           curved edges (2026-12-14 user report). Multi-part toasts
           join with newlines and render one part per line. The ✕ at
           the top-right dismisses it right away instead of waiting
-          out the auto-dismiss timer (2026-12-17); the extra
+          out the auto-dismiss timer (2026-12-17 玩家要求); the extra
           right padding keeps the text clear of it, and only the ✕
           takes pointer events so the rest of the toast still lets
           taps through to the room underneath. */}
@@ -2235,7 +2433,7 @@ export function App() {
         <div className="fixed inset-0 z-50 flex items-end justify-center p-3 pb-safe-offset-4 sm:items-center">
           <button type="button" aria-label="關閉商店" onClick={() => setShopOpen(false)} className="absolute inset-0 bg-black/45 backdrop-blur-[2px]" />
           <div role="dialog" aria-label="商店" className="bubble-in relative max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-[28px] bg-[var(--surface)] p-4 shadow-2xl">
-            <img src={EV_IMAGES.live3_15} alt="結束樂團在Live House門口迎接客人" className="mb-3 aspect-[16/7] w-full rounded-3xl object-cover" />
+            <img src={eventImage("live3_15", "結束樂團在Live House門口迎接客人").src} alt="結束樂團在Live House門口迎接客人" className="mb-3 aspect-[16/7] w-full rounded-3xl object-cover" />
             <h2 className="flex items-center gap-2 text-lg font-black">
               <ShoppingBag size={20} aria-hidden /> 商店
               <span className="ml-auto flex items-center gap-1 text-sm font-black text-[#9a6a12] dark:text-[#ffd98a]">
@@ -2415,28 +2613,56 @@ export function App() {
 
       {/* Tarot fortune-telling */}
       {tarotOpen && data && (
-        <TarotDialog
-          data={data}
-          drawing={tarot.isPending}
-          onDraw={() => tarot.mutate()}
-          onClose={() => setTarotOpen(false)}
-        />
+        <Suspense fallback={<DialogLoading />}>
+          <TarotDialog
+            data={data}
+            drawing={tarot.isPending}
+            onDraw={() => tarot.mutate()}
+            onClose={() => setTarotOpen(false)}
+          />
+        </Suspense>
       )}
 
-      {slotOpen && data && <SlotDialog data={data} onClose={() => setSlotOpen(false)} />}
-      {scratchOpen && data && <ScratchDialog data={data} onClose={() => setScratchOpen(false)} />}
-      {rhythmOpen && data && <RhythmDialog data={data} onClose={() => setRhythmOpen(false)} />}
-      {storyOpen && <StoryDialog onClose={() => setStoryOpen(false)} />}
-      {mahjongOpen && data && <MahjongDialog data={data} onClose={() => setMahjongOpen(false)} />}
+      {slotOpen && data && (
+        <Suspense fallback={<DialogLoading />}>
+          <SlotDialog data={data} onClose={() => setSlotOpen(false)} />
+        </Suspense>
+      )}
+      {scratchOpen && data && (
+        <Suspense fallback={<DialogLoading />}>
+          <ScratchDialog data={data} onClose={() => setScratchOpen(false)} />
+        </Suspense>
+      )}
+      {rhythmOpen && data && (
+        <Suspense fallback={<DialogLoading />}>
+          <RhythmDialog
+            data={data}
+            onClose={() => setRhythmOpen(false)}
+            onTrimChange={handleRhythmTrimChange}
+          />
+        </Suspense>
+      )}
+      {storyOpen && (
+        <Suspense fallback={<DialogLoading />}>
+          <StoryDialog onClose={() => setStoryOpen(false)} />
+        </Suspense>
+      )}
+      {mahjongOpen && data && (
+        <Suspense fallback={<DialogLoading />}>
+          <MahjongDialog data={data} onClose={() => setMahjongOpen(false)} />
+        </Suspense>
+      )}
       {drawOpen && data && (
-        <DrawCardDialog
-          data={data}
-          result={drawResult}
-          drawing={drawCard.isPending}
-          onDraw={() => drawCard.mutate()}
-          onClose={() => setDrawOpen(false)}
-          onOpenCollection={() => { setDrawOpen(false); setTab("cards"); }}
-        />
+        <Suspense fallback={<DialogLoading />}>
+          <DrawCardDialog
+            data={data}
+            results={drawResults}
+            drawing={drawCard.isPending}
+            onDraw={(count) => drawCard.mutate(count)}
+            onClose={() => setDrawOpen(false)}
+            onOpenCollection={() => { setDrawOpen(false); setTab("cards"); }}
+          />
+        </Suspense>
       )}
 
       {/* Dream card */}
@@ -2449,7 +2675,8 @@ export function App() {
         </CardShell>
       )}
 
-      {/* Random event card */}
+      {/* Random event card (never over 練團室／日麻館: a pending
+          event waits and appears once the game dialog closes) */}
       {data?.event && eventOpen && !gameOpen && !showWelcome && !cardResult && !battleData && !drawOpen && (
         <CardShell
           chip={

@@ -30,6 +30,11 @@
 export type Rarity = "R" | "SR" | "SSR" | "UR" | "LR";
 
 export const CARD_DRAW_COST = 10; // 鑽石 per draw
+// 十連抽 (2026-12-17, {name}）: ten draws at once for 100 鑽石 —
+// exactly ten single draws settled in sequence (rates, duplicate
+// fragments and the pity guarantee all apply per draw, so pity
+// can trigger mid-ten when fragments cross the threshold).
+export const CARD_DRAW_TEN_COST = CARD_DRAW_COST * 10;
 export const CARD_PITY_FRAGMENTS = 1000;
 
 export interface RarityDef {

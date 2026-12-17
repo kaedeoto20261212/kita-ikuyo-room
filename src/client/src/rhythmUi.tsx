@@ -6,16 +6,20 @@
 // 聯合公園 songs: 昏厥、麻木感、新界）. The Las Vegas
 // charts change tempo mid-song; their beat lines are drawn per
 // tempo segment (chart.beatSegments, see rhythmChart.ts). 單點 / 連點 (same-lane
-// repeats) / 雙押 (double notes) only: 滑鍵 and 長按 were both
-// removed 2026-12-15 (玩家: 打起來好不順 / 手感怪怪的）. The 14
-// 結束樂團 charts are exactly 700 notes; INMU KING, the four
-// Las Vegas songs and the three 聯合公園 songs follow 玩家's
-// new-song density rule (200 notes/minute ±10%, halved from
-// 400 the night they were added because the dense charts
-// lagged) at 824 / 774 / 722 / 733 / 782 / 561 / 624 / 894
-// notes — see rhythmChart.ts. The song list
+// repeats) / 雙押 (double notes) only; 滑鍵 and 長按 (hold
+// notes) stay out. 長按 was removed 2026-12-15 （手感怪怪的）,
+// brought back 2026-12-17 with all 22 charts rewritten to the
+// then-baseline of 200 notes per minute ±10% (set 2026-12-15,
+// halved from 400 because the dense charts lagged) with holds
+// woven in (~5-6%), and its tail judgement was made tap-like
+// the same day — but the feel still bothered 玩家 （尾判還是難以
+// 形容）, so later that day 長按 was removed for good, the
+// baseline raised to 250 notes per minute ±10%, and all 22
+// charts rewritten again. Future songs are charted the same
+// way: 250/minute, taps only, no holds — see rhythmChart.ts.
+// The song list
 // shows title + band only (no BPM / note count / duration). There is no opening 3-2-1
-// countdown either （玩家 asked for it gone): notes start
+// countdown either （{name} asked for it gone): notes start
 // falling the moment the playfield opens and the music kicks in
 // after a short lead-in so the first note gets its fall time
 // instead of landing instantly. No lyrics anywhere (2026-12-15,
@@ -30,7 +34,7 @@
 // diamonds once, and every FC/AP settlement adds 吉他 (FC 5~20,
 // AP 15~30, never stacked) — both server-side, see
 // server/src/rhythm.ts. The result screen shows the actual 吉他
-// gained and nothing else about the rule (玩家： no explanatory
+// gained and nothing else about the rule ({name}： no explanatory
 // small print on screen).
 //
 // Timing (reworked 2026-12-15 after 玩家 said the accuracy felt
@@ -43,19 +47,88 @@
 // performance.now() clock to audio.currentTime — which lags real
 // playback while the pipeline fills and updates coarsely, so the
 // drift correction snapped the clock backwards and the notes
-// retreated up the lanes. Now the song is fetched and decoded
-// into an AudioBuffer after 演奏 is tapped (the list itself loads
-// no audio; downloads stream with a percent on the button and
-// persist on-device — see rhythmSongLoader.ts), played through
-// WebAudio scheduled at an exact context time, and the
-// song clock is ctx.currentTime minus that start — monotonic
-// and sample-accurate, with pause as ctx.suspend(). A fixed
+// retreated up the lanes. The song is fetched after 演奏 is
+// tapped (the list itself loads no audio; downloads stream with
+// a percent on the button and persist on-device — see
+// rhythmSongLoader.ts) and fully prepared before the playfield
+// opens, so playback never competes with loading. (It used to
+// decode into an AudioBuffer and play through WebAudio; the
+// streaming fix below replaced that because the decoded PCM was
+// what got the page reclaimed — the clock design there keeps the
+// same monotonic, never-retreating behaviour.) A fixed
 // output-latency compensation shifts both the visuals and
 // judgement so a note lands on the line when its beat is
 // actually heard on a phone speaker. Inputs are judged at their
 // event timestamp, not when the handler runs. Windows are
 // PERFECT ±70ms / GOOD ±150ms, and a GOOD shows a small
 // FAST/SLOW so the player can feel which side they are on.
+//
+// Lag fix (2026-12-17, {name}： 偶爾玩起來會卡卡的；玩法手感不動）:
+// the room's 1s ticker and its CSS animations pause under the game
+// (App.tsx / theme.css); combo, judgement and the progress bar are
+// written straight to their DOM nodes instead of setState per hit
+// (a React re-render of the whole playfield on every note); the
+// receptors and judgement line are pre-rendered sprites / baked
+// into the stage cache instead of shadowBlur + gradients per
+// frame; only the current song is kept prepared (was an LRU of
+// decoded buffers) and the persistent cache write is deferred
+// until the run ends instead of running under gameplay.
+//
+// Memory fix (2026-12-17, {name}： 音遊玩到一半跳回房間；照減記憶體
+// 修）: the page was being reclaimed under memory pressure mid-song
+// and reloading into the room. Only the current song is kept (the
+// previous one is released before the next one downloads, not
+// after), and App.tsx unmounts the whole room underneath while a
+// song is loading or playing, so its scene/outfit/tab images give
+// their decoded bitmaps back first. A small run record in
+// localStorage (loading/playing/hidden/pagehide/freeze/finished/
+// quit) survives a reclaim, so the next room entry can tell 玩家
+// the last run was interrupted instead of silently landing back
+// in the room. The toast never claims 玩家 switched to the
+// background: hidden/pagehide/freeze also fire when the system
+// itself reclaims or freezes the page, so the wording stays
+// neutral （演奏到一半中斷了） and the raw event is only kept in
+// the record for diagnosis.
+//
+// Streaming fix (2026-12-17, later the same day; 玩家 still got
+// interrupted mid-song, e.g. INMU KING, and approved fixing the
+// cause instead of restoring the old system): keeping one decoded
+// song was not enough — one decoded song IS the problem. A
+// 247-second stereo song decoded to Float32 PCM is ~87MB
+// (59~97MB across the 22 songs), held for the whole run on top of
+// everything else, which is what kept getting the page reclaimed.
+// Songs now play streamed through an <audio> element fed from the
+// downloaded bytes as a Blob: the browser decodes incrementally
+// and only the ~4~6.6MB compressed file plus a small decode
+// buffer stay in memory — roughly a fifteenth of the PCM. The
+// clock no longer runs on WebAudio (see the playback section
+// below for how it stays sample-honest without the old
+// currentTime snap-back), and the button's 解碼中 phase became
+// 準備中 (waiting for the element to be able to play). Gameplay,
+// judgement windows, charts, rewards and the persistent
+// on-device song cache are unchanged.
+//
+// 瘦身 (2026-12-17, later still; 玩家 still got interrupted right
+// after starting, and approved 「照這樣瘦身」: 功能用到才載入、歌曲
+// 直接串流、加紀錄確認）. Two weights remained: (1) the room itself —
+// every feature executed on entry, building all 22 charts and every
+// dialog's data tables before anything was opened. True code
+// splitting is rejected by the build pipeline (exactly one JS
+// bundle), so App.tsx lazy-loads each dialog instead: Bun inlines
+// dynamic import() as a deferred module init, so a feature's code
+// and data tables do not execute until first opened. The charts
+// went one step further — each is a small data file fetched only
+// for the song being played (rhythmChart.ts). (2) the
+// song bytes: a cache-miss song used to download fully into an
+// ArrayBuffer + Blob before play. It now streams straight from its
+// asset URL through the <audio> element (range requests, incremental
+// decode, no compressed copy held in JS memory); the bytes are
+// fetched in the background after the run and stored in the same
+// persistent cache, so replays stay local. Cache hits keep the Blob
+// path, and a stream that fails to prepare falls back to the old
+// download path once. The run record (rhythmRunLog.ts) now also
+// stamps heap, KB of JS fetched so far, and the song's feed path,
+// so any further reclaim shows exactly how heavy the page was.
 
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -63,12 +136,25 @@ import {
 Coins, Gem, Guitar, Pause, Play, RotateCcw, X,
 } from "lucide-react";
 import { api, type ApiResponse } from "./api";
-import { RHYTHM_CHARTS, type ChartNote, type RhythmChart } from "./rhythmChart";
+import {
+  cachedRhythmChart,
+  loadRhythmChart,
+  type ChartNote,
+  type RhythmChart,
+} from "./rhythmChart";
 import {
   fetchSongBytes,
+  loadCachedSongBytes,
+  persistSongFromNetwork,
   type SongBytesResult,
   type SongLoadProgress,
 } from "./rhythmSongLoader";
+import {
+  beginRhythmRun,
+  setRhythmRunSongSource,
+  updateRhythmRun,
+  type RhythmSongSource,
+} from "./rhythmRunLog";
 import { stopVoice } from "./voice";
 import seisyunAudio from "./assets/song-seisyun-complex.mp3";
 import chiisanaUmiAudio from "./assets/song-chiisana-umi.mp3";
@@ -236,67 +322,101 @@ function primeHitAudio(): void {
   hitAudioCtx();
 }
 
-// Song playback through WebAudio (2026-12-15): the mp3 is fetched
-// and decoded into an AudioBuffer before the run starts, and the
-// game clock runs on ctx.currentTime — see the timing note at
-// the top of the file. With 22 songs in the list, decoding
-// everything up front would fetch ~75MB and hold 14 PCM buffers,
-// so songs load strictly on demand: opening the list requests no
+// Song playback, streamed (2026-12-17 streaming fix + 瘦身 direct
+// streaming; see the header notes): one shared <audio> element
+// decodes incrementally — the whole song is never decoded into PCM,
+// so a run holds a small decode buffer instead of 59~97MB of
+// Float32 samples. Where the element reads from depends on the
+// on-device cache (Cache Storage → IndexedDB, 5 songs / 32MB LRU —
+// rhythmSongLoader.ts):
+//   - cache hit: the stored bytes become a Blob (local, instant);
+//   - cache miss: the element streams straight from the song's
+//     asset URL — no ArrayBuffer, no Blob copy in memory — and the
+//     bytes are fetched in the background after the run to fill
+//     the cache, so the next play of that song is a local hit;
+//   - a stream that fails to prepare falls back once to the old
+//     download-then-Blob path (button percent and all).
+// Songs still load strictly on demand: opening the list requests no
 // audio at all (the old first-song preload stole bandwidth from
-// whichever song was actually tapped and doubled the wait —
-// removed 2026-12-15). Tapping 演奏 loads just that song: the
-// button streams a percent, then 解碼中， and the run starts the
-// moment it is decoded — the playfield never opens on a
-// half-loaded song, which is what caused the original lag.
-// Downloaded bytes persist on-device (Cache Storage → IndexedDB,
-// 8 songs / 48MB LRU — rhythmSongLoader.ts), so a replayed song
-// skips the network and only pays decode. Decoded buffers are
-// cached module-wide (LRU of 4, unchanged), so recent songs
-// start instantly.
-let songCtx: AudioContext | null = null;
-const songBuffers = new Map<string, AudioBuffer>();
-const MAX_CACHED_SONGS = 4;
-// Songs whose last bytes failed to decode: the next attempt
-// refetches with cache:"reload" instead of trusting any cache.
-const decodeFailedSongs = new Set<string>();
+// whichever song was actually tapped and doubled the wait — removed
+// 2026-12-15). Tapping 演奏 loads just that song and the run starts
+// the moment it can play — the playfield never opens on a
+// half-loaded song, which is what caused the original lag. Only
+// the current song stays prepared (released before a different
+// song loads), so replaying the same song starts instantly and
+// switching songs never holds two files.
+interface PreparedSong {
+  songId: string;
+  audio: HTMLAudioElement;
+  /** Blob URL for cache/download paths; null when direct-streamed. */
+  objectUrl: string | null;
+  durationSec: number;
+  source: RhythmSongSource;
+}
+let preparedSong: PreparedSong | null = null;
+// The one element every song plays through. Reusing it means the
+// 演奏 tap can prime this exact element (autoplay unlock) before
+// the bytes arrive, and no second element ever holds a song.
+let songElement: HTMLAudioElement | null = null;
+// Songs whose last bytes failed to prepare (unplayable): the next
+// attempt refetches with cache:"reload" instead of trusting any
+// cache.
+const prepareFailedSongs = new Set<string>();
+// Persistent-cache writes waiting for the current run to end
+// (see loadSongInternal). Flushed on game unmount and dialog
+// close; best-effort, failures are swallowed by design.
+const pendingPersists: (() => Promise<void>)[] = [];
+function flushPendingPersists(): void {
+  for (const persist of pendingPersists.splice(0)) {
+    void persist().catch(() => undefined);
+  }
+}
 
 interface SongLoadEntry {
   controller: AbortController;
   listeners: Set<(progress: SongLoadProgress) => void>;
   lastProgress: SongLoadProgress | null;
-  promise: Promise<AudioBuffer>;
+  promise: Promise<PreparedSong>;
 }
 const songLoads = new Map<string, SongLoadEntry>();
 
-function songAudioCtx(): AudioContext | null {
+function getSongElement(): HTMLAudioElement {
+  if (!songElement) {
+    songElement = new Audio();
+    songElement.preload = "auto";
+  }
+  return songElement;
+}
+
+function cachedPreparedSong(songId: string): PreparedSong | null {
+  return preparedSong?.songId === songId ? preparedSong : null;
+}
+
+/**
+ * Release the prepared song unless it is the kept one: pause the
+ * element, drop its source and revoke the Blob URL so the
+ * compressed file is freed before the next song downloads.
+ */
+function releasePreparedSong(keepSongId?: string): void {
+  if (!preparedSong || preparedSong.songId === keepSongId) return;
+  const { audio, objectUrl } = preparedSong;
+  preparedSong = null;
   try {
-    if (!songCtx) {
-      const AC = window.AudioContext
-        ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-      if (!AC) return null;
-      songCtx = new AC();
-    }
-    return songCtx;
+    audio.pause();
+    audio.removeAttribute("src");
+    audio.load();
   } catch {
-    return null;
+    // Element already torn down; revoking below is what matters.
   }
+  if (objectUrl) URL.revokeObjectURL(objectUrl);
 }
 
-function cachedSongBuffer(songId: string): AudioBuffer | null {
-  return songBuffers.get(songId) ?? null;
+function rememberPreparedSong(prepared: PreparedSong): void {
+  releasePreparedSong(prepared.songId);
+  preparedSong = prepared;
 }
 
-function rememberSongBuffer(songId: string, buffer: AudioBuffer): void {
-  songBuffers.delete(songId);
-  songBuffers.set(songId, buffer);
-  while (songBuffers.size > MAX_CACHED_SONGS) {
-    const oldest = songBuffers.keys().next().value;
-    if (oldest === undefined) break;
-    songBuffers.delete(oldest);
-  }
-}
-
-/** Let the button paint 解碼中 before decode work begins. */
+/** Let the button paint 準備中 before preparation begins. */
 function paintTick(): Promise<void> {
   return Promise.race([
     new Promise<void>((resolve) => requestAnimationFrame(() => resolve())),
@@ -304,26 +424,282 @@ function paintTick(): Promise<void> {
   ]);
 }
 
-async function decodeSongBytes(
-  ctx: AudioContext,
+const PREPARE_TIMEOUT_MS = 15_000;
+
+/**
+ * Hand the downloaded bytes to the shared element as a Blob and
+ * wait until it can actually play (canplay). The Blob is fully
+ * local, so canplay is enough — streaming decode from memory
+ * does not stall the way a network stream can, and waiting for
+ * canplaythrough would only delay the start. An error event, a
+ * bogus duration or a timeout rejects, which the caller treats
+ * like the old decode failure (corrupt persistent copy → refetch
+ * once). Nothing here decodes the whole song.
+ */
+async function prepareSongBytes(
+  songId: string,
   result: SongBytesResult,
   report: (progress: SongLoadProgress) => void,
-): Promise<AudioBuffer> {
-  report({ phase: "decoding" });
+  signal: AbortSignal,
+): Promise<PreparedSong> {
+  report({ phase: "preparing" });
   await paintTick();
-  // Decode a copy: decodeAudioData may detach the buffer it is
-  // given, and the original is still needed for the background
-  // persistent-cache write.
-  return ctx.decodeAudioData(result.bytes.slice(0));
+  const audio = getSongElement();
+  const blob = new Blob([result.bytes], {
+    type: result.contentType || "audio/mpeg",
+  });
+  const objectUrl = URL.createObjectURL(blob);
+  try {
+    const durationSec = await new Promise<number>((resolve, reject) => {
+      let settled = false;
+      const cleanup = () => {
+        clearTimeout(timer);
+        audio.removeEventListener("canplay", onCanPlay);
+        audio.removeEventListener("error", onError);
+        signal.removeEventListener("abort", onAbort);
+      };
+      const finish = (fn: () => void) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        fn();
+      };
+      const onCanPlay = () => {
+        const duration = audio.duration;
+        if (Number.isFinite(duration) && duration > 1) {
+          finish(() => resolve(duration));
+        } else if (!Number.isFinite(duration)) {
+          // Some browsers report Infinity until they have scanned
+          // the file; the chart knows the length, and canplay
+          // already proves the bytes play.
+          finish(() => resolve(0));
+        }
+        // A finite duration of ~0 is a corrupt file: keep waiting
+        // for the error event / timeout to reject it.
+      };
+      const onError = () =>
+        finish(() => reject(new Error("song prepare failed")));
+      const onAbort = () =>
+        finish(() =>
+          reject(
+            signal.reason instanceof Error
+              ? signal.reason
+              : new Error("song load aborted"),
+          ),
+        );
+      const timer = setTimeout(
+        () => finish(() => reject(new Error("song prepare timed out"))),
+        PREPARE_TIMEOUT_MS,
+      );
+      audio.addEventListener("canplay", onCanPlay);
+      audio.addEventListener("error", onError);
+      signal.addEventListener("abort", onAbort, { once: true });
+      audio.pause();
+      audio.muted = false;
+      audio.volume = 1;
+      audio.playbackRate = 1;
+      audio.src = objectUrl;
+      audio.load();
+      if (signal.aborted) onAbort();
+    });
+    return {
+      songId,
+      audio,
+      objectUrl,
+      durationSec,
+      source: result.source === "network" ? "download" : "cache",
+    };
+  } catch (err) {
+    try {
+      audio.pause();
+      audio.removeAttribute("src");
+      audio.load();
+    } catch {
+      // See releasePreparedSong.
+    }
+    URL.revokeObjectURL(objectUrl);
+    throw err;
+  }
+}
+
+/**
+ * Direct streaming (2026-12-17 瘦身）: point the shared element at
+ * the song's asset URL and let the browser range-stream it — the
+ * compressed bytes never enter JS memory as an ArrayBuffer or a
+ * Blob. Start once the element can play AND has a few seconds
+ * buffered ahead (or reports canplaythrough), so a mid-song stall
+ * is unlikely; the game clock already holds through a stall if one
+ * happens anyway (syncClockToAudio re-anchors, notes wait for the
+ * audio). A 15s ceiling: if it can play at all by then, start; if
+ * it never became playable, reject so the caller falls back to the
+ * download path. The button shows 載入中… then 準備中 — no percent,
+ * because nothing is being downloaded to measure.
+ */
+const STREAM_BUFFER_AHEAD_SEC = 8;
+
+async function prepareStreamSong(
+  songId: string,
+  url: string,
+  report: (progress: SongLoadProgress) => void,
+  signal: AbortSignal,
+): Promise<PreparedSong> {
+  report({ phase: "loading", percent: null });
+  await paintTick();
+  const audio = getSongElement();
+  try {
+    const durationSec = await new Promise<number>((resolve, reject) => {
+      let settled = false;
+      let canPlay = false;
+      const cleanup = () => {
+        clearTimeout(timer);
+        clearInterval(poll);
+        audio.removeEventListener("canplay", onCanPlay);
+        audio.removeEventListener("canplaythrough", onReady);
+        audio.removeEventListener("progress", checkBuffered);
+        audio.removeEventListener("error", onError);
+        signal.removeEventListener("abort", onAbort);
+      };
+      const finish = (fn: () => void) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        fn();
+      };
+      const bufferedAhead = (): number => {
+        try {
+          const ranges = audio.buffered;
+          return ranges.length > 0 ? ranges.end(ranges.length - 1) : 0;
+        } catch {
+          return 0;
+        }
+      };
+      const onReady = () => {
+        const duration = audio.duration;
+        if (Number.isFinite(duration) && duration > 1) {
+          finish(() => resolve(duration));
+        } else if (!Number.isFinite(duration)) {
+          // Same Infinity-duration tolerance as the Blob path: the
+          // chart knows the length, canplay proves it plays.
+          finish(() => resolve(0));
+        }
+        // A finite duration of ~0 is a corrupt file: keep waiting
+        // for the error event / timeout to reject it.
+      };
+      const checkBuffered = () => {
+        if (canPlay && bufferedAhead() >= STREAM_BUFFER_AHEAD_SEC) onReady();
+      };
+      const onCanPlay = () => {
+        canPlay = true;
+        report({ phase: "preparing" });
+        checkBuffered();
+      };
+      const onError = () =>
+        finish(() => reject(new Error("song stream failed")));
+      const onAbort = () =>
+        finish(() =>
+          reject(
+            signal.reason instanceof Error
+              ? signal.reason
+              : new Error("song load aborted"),
+          ),
+        );
+      const timer = setTimeout(() => {
+        // Slow network but playable: start rather than fail — the
+        // clock holds through any later stall. Never playable:
+        // reject so the download fallback gets its chance.
+        if (canPlay) onReady();
+        else finish(() => reject(new Error("song stream timed out")));
+      }, PREPARE_TIMEOUT_MS);
+      // "progress" events are coarse on some browsers; poll the
+      // buffered range too so the start is not delayed by them.
+      const poll = setInterval(checkBuffered, 250);
+      audio.addEventListener("canplay", onCanPlay);
+      audio.addEventListener("canplaythrough", onReady);
+      audio.addEventListener("progress", checkBuffered);
+      audio.addEventListener("error", onError);
+      signal.addEventListener("abort", onAbort, { once: true });
+      audio.pause();
+      audio.muted = false;
+      audio.volume = 1;
+      audio.playbackRate = 1;
+      audio.preload = "auto";
+      audio.src = url;
+      audio.load();
+      if (signal.aborted) onAbort();
+    });
+    return { songId, audio, objectUrl: null, durationSec, source: "stream" };
+  } catch (err) {
+    try {
+      audio.pause();
+      audio.removeAttribute("src");
+      audio.load();
+    } catch {
+      // See releasePreparedSong.
+    }
+    throw err;
+  }
+}
+
+/**
+ * The pre-瘦身 path, kept as the fallback: download the bytes
+ * (percent on the button), prepare them as a Blob, persist after
+ * the run. Also the path taken when a previous attempt failed to
+ * prepare at all (prepareFailedSongs), refetching past every cache.
+ */
+async function loadSongViaDownload(
+  songId: string,
+  url: string,
+  currentUrls: string[],
+  report: (progress: SongLoadProgress) => void,
+  signal: AbortSignal,
+  forceReload: boolean,
+): Promise<PreparedSong> {
+  let result = await fetchSongBytes(url, {
+    currentUrls,
+    onProgress: report,
+    signal,
+    forceReload,
+  });
+  let prepared: PreparedSong;
+  try {
+    prepared = await prepareSongBytes(songId, result, report, signal);
+  } catch (prepareError) {
+    if (signal.aborted) throw prepareError;
+    if (result.source === "network" || forceReload) {
+      prepareFailedSongs.add(songId);
+      throw prepareError;
+    }
+    // A persistent copy that no longer plays is corrupt: delete
+    // it and refetch once past every cache, then prepare that.
+    await result.invalidate().catch(() => undefined);
+    result = await fetchSongBytes(url, {
+      currentUrls,
+      onProgress: report,
+      signal,
+      forceReload: true,
+    });
+    try {
+      prepared = await prepareSongBytes(songId, result, report, signal);
+    } catch (retryError) {
+      if (!signal.aborted) prepareFailedSongs.add(songId);
+      throw retryError;
+    }
+  }
+  // Persist later, not now (2026-12-17 lag fix): the run starts
+  // the moment this resolves, and a multi-MB Cache Storage /
+  // IndexedDB write under gameplay competed for the main thread
+  // and storage I/O. The write is queued and flushed when the
+  // run ends (game unmount / dialog close).
+  if (result.persist) pendingPersists.push(result.persist);
+  return prepared;
 }
 
 async function loadSongInternal(
   songId: string,
   entry: SongLoadEntry,
-): Promise<AudioBuffer> {
-  const ctx = songAudioCtx();
+): Promise<PreparedSong> {
   const url = SONG_AUDIO[songId];
-  if (!ctx || !url) throw new Error("song unavailable");
+  if (!url) throw new Error("song unavailable");
   const report = (progress: SongLoadProgress) => {
     entry.lastProgress = progress;
     for (const listener of entry.listeners) {
@@ -335,63 +711,79 @@ async function loadSongInternal(
     }
   };
   const currentUrls = Object.values(SONG_AUDIO);
-  const forceReload = decodeFailedSongs.has(songId);
-  let result = await fetchSongBytes(url, {
-    currentUrls,
-    onProgress: report,
-    signal: entry.controller.signal,
-    forceReload,
-  });
-  let buffer: AudioBuffer;
+  const signal = entry.controller.signal;
+  let prepared: PreparedSong;
+  if (prepareFailedSongs.has(songId)) {
+    // A previous attempt could not prepare this song at all:
+    // refetch past every cache through the download path.
+    prepared = await loadSongViaDownload(
+      songId, url, currentUrls, report, signal, true,
+    );
+  } else {
+    report({ phase: "loading", percent: null });
+    const cached = await loadCachedSongBytes(url, currentUrls, signal);
+    if (cached) {
+      try {
+        prepared = await prepareSongBytes(songId, cached, report, signal);
+      } catch (prepareError) {
+        if (signal.aborted) throw prepareError;
+        // Corrupt persistent copy: delete it and stream fresh from
+        // the asset URL; the background persist after the run
+        // overwrites the bad copy.
+        await cached.invalidate().catch(() => undefined);
+        prepared = await streamWithDownloadFallback(
+          songId, url, currentUrls, report, signal,
+        );
+      }
+    } else {
+      prepared = await streamWithDownloadFallback(
+        songId, url, currentUrls, report, signal,
+      );
+    }
+  }
+  prepareFailedSongs.delete(songId);
+  rememberPreparedSong(prepared);
+  setRhythmRunSongSource(prepared.source);
+  if (prepared.source === "stream") {
+    // Fill the persistent cache after the run (same deferral rule
+    // as the download path) so the next play of this song is a
+    // local cache hit. Best-effort; failure just streams again.
+    pendingPersists.push(() => persistSongFromNetwork(url, currentUrls));
+  }
+  return prepared;
+}
+
+/** Stream directly; if that cannot prepare, download once instead. */
+async function streamWithDownloadFallback(
+  songId: string,
+  url: string,
+  currentUrls: string[],
+  report: (progress: SongLoadProgress) => void,
+  signal: AbortSignal,
+): Promise<PreparedSong> {
   try {
-    buffer = await decodeSongBytes(ctx, result, report);
-  } catch (decodeError) {
-    if (result.source === "network" || forceReload) {
-      decodeFailedSongs.add(songId);
-      throw decodeError;
-    }
-    // A persistent copy that no longer decodes is corrupt: delete
-    // it and refetch once past every cache, then decode that.
-    await result.invalidate().catch(() => undefined);
-    result = await fetchSongBytes(url, {
-      currentUrls,
-      onProgress: report,
-      signal: entry.controller.signal,
-      forceReload: true,
-    });
-    try {
-      buffer = await decodeSongBytes(ctx, result, report);
-    } catch (retryError) {
-      decodeFailedSongs.add(songId);
-      throw retryError;
-    }
+    return await prepareStreamSong(songId, url, report, signal);
+  } catch (streamError) {
+    if (signal.aborted) throw streamError;
+    return loadSongViaDownload(songId, url, currentUrls, report, signal, false);
   }
-  decodeFailedSongs.delete(songId);
-  rememberSongBuffer(songId, buffer);
-  // Persist in the background: the run starts now, the cache
-  // write (best-effort) finishes whenever it finishes.
-  if (result.persist) {
-    void result.persist().catch(() => undefined);
-  }
-  return buffer;
 }
 
 /**
- * Load + decode one song (deduped, memory-LRU-cached), reporting
- * download percent / decoding to the caller. The caller's signal
- * aborts the download (dialog closed mid-load).
+ * Load + prepare one song (deduped, only the current song kept),
+ * reporting download percent / preparing to the caller. The
+ * caller's signal aborts the download (dialog closed mid-load).
  */
 function loadSong(
   songId: string,
   onProgress?: (progress: SongLoadProgress) => void,
   signal?: AbortSignal,
-): Promise<AudioBuffer> {
-  const cached = songBuffers.get(songId);
-  if (cached) {
-    // Refresh LRU position.
-    rememberSongBuffer(songId, cached);
-    return Promise.resolve(cached);
-  }
+): Promise<PreparedSong> {
+  const cached = cachedPreparedSong(songId);
+  if (cached) return Promise.resolve(cached);
+  // Only the current song stays prepared: release the previous
+  // song now, before this one's bytes arrive.
+  releasePreparedSong();
   let entry = songLoads.get(songId);
   if (!entry) {
     entry = {
@@ -399,7 +791,7 @@ function loadSong(
       listeners: new Set(),
       lastProgress: null,
       // Replaced immediately below, before any caller can await it.
-      promise: Promise.resolve(undefined as unknown as AudioBuffer),
+      promise: Promise.resolve(undefined as unknown as PreparedSong),
     };
     songLoads.set(songId, entry);
     const created = entry;
@@ -429,10 +821,40 @@ function loadSong(
   return entry.promise;
 }
 
-/** Call from the 演奏 tap so the song context is unlocked by the gesture. */
+// A few ms of silence, played at volume 0 from the 演奏 tap to
+// unlock this exact element for the real play() that follows the
+// download (which can outlast the tap's transient activation on
+// a slow first download). Guarded so a late prime completion can
+// never pause or clear a song that has since been loaded.
+const SILENT_PRIME_SRC =
+  "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
+
+/** Call from the 演奏 tap so the song element is unlocked by the gesture. */
 function primeSongAudio(): void {
-  const ctx = songAudioCtx();
-  if (ctx && ctx.state === "suspended") void ctx.resume().catch(() => undefined);
+  const audio = getSongElement();
+  // A prepared song is already unlocked / about to play for real.
+  if (preparedSong) return;
+  if (audio.src && !audio.src.startsWith("data:")) return;
+  try {
+    audio.volume = 0;
+    if (!audio.src) audio.src = SILENT_PRIME_SRC;
+    void audio
+      .play()
+      .then(() => {
+        if (audio.src.startsWith("data:")) {
+          audio.pause();
+          audio.removeAttribute("src");
+          audio.load();
+          audio.volume = 1;
+        }
+      })
+      .catch(() => {
+        if (audio.src.startsWith("data:")) audio.volume = 1;
+      });
+  } catch {
+    // Priming is best-effort; the need-tap overlay covers a
+    // refused play() at run start.
+  }
 }
 
 function playHitSound(j: Judge, lane: number): void {
@@ -519,9 +941,17 @@ function playHitSound(j: Judge, lane: number): void {
 export function RhythmDialog({
   data,
   onClose,
+  onTrimChange,
 }: {
   data: Room;
   onClose: () => void;
+  /**
+   * Memory trim (2026-12-17): true while a song is loading or
+   * playing, so App can unmount the room underneath and hand its
+   * decoded images back before the song loads. Called
+   * synchronously from the 演奏 tap, then kept in sync by effect.
+   */
+  onTrimChange: (active: boolean) => void;
 }) {
   const queryClient = useQueryClient();
   const [phase, setPhase] = useState<"list" | "playing" | "result">("list");
@@ -531,12 +961,12 @@ export function RhythmDialog({
   const [saveError, setSaveError] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   // The one song currently loading (percent null = 載入中…,
-  // decoding = 解碼中）; while set, every 演奏 button is disabled
+  // preparing = 準備中）; while set, every 演奏 button is disabled
   // so downloads never compete for bandwidth.
   const [loadState, setLoadState] = useState<{
     id: string;
     percent: number | null;
-    decoding: boolean;
+    preparing: boolean;
   } | null>(null);
   const loadingId = loadState?.id ?? null;
   const [loadErrorId, setLoadErrorId] = useState<string | null>(null);
@@ -545,10 +975,33 @@ export function RhythmDialog({
   const loadTokenRef = useRef(0);
   const mountedRef = useRef(true);
   const activeLoadRef = useRef<AbortController | null>(null);
+  const loadStateRef = useRef(loadState);
+  loadStateRef.current = loadState;
   const song: Song | undefined =
     data.rhythm.songs.find((s) => s.id === selectedId) ?? data.rhythm.songs[0];
-  const chart: RhythmChart | undefined = song ? RHYTHM_CHARTS[song.id] : undefined;
-  const buffer = song ? cachedSongBuffer(song.id) : null;
+  // The selected song's chart, fetched as its own small data file
+  // when 演奏 is tapped (2026-12-17 瘦身 — see rhythmChart.ts);
+  // only the current song's chart is ever built.
+  const [loadedChart, setLoadedChart] = useState<{
+    songId: string;
+    chart: RhythmChart;
+  } | null>(null);
+  const chart: RhythmChart | undefined =
+    song && loadedChart?.songId === song.id
+      ? loadedChart.chart
+      : song
+        ? (cachedRhythmChart(song.id) ?? undefined)
+        : undefined;
+  const prepared = song ? cachedPreparedSong(song.id) : null;
+  const memoryTrimActive = phase === "playing" || loadState !== null;
+
+  // Keep App's room-unmount in sync with loading/playing. The
+  // 演奏 tap also calls onTrimChange(true) synchronously so the
+  // room is gone before the download/decode starts, not a render
+  // later; this effect covers the exits (list / result / error).
+  useEffect(() => {
+    onTrimChange(memoryTrimActive);
+  }, [memoryTrimActive, onTrimChange]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -559,7 +1012,13 @@ export function RhythmDialog({
       loadTokenRef.current += 1;
       activeLoadRef.current?.abort();
       activeLoadRef.current = null;
+      // Closed mid-load: that run ended by choice, not by reclaim.
+      if (loadStateRef.current) updateRhythmRun("quit");
+      onTrimChange(false);
+      flushPendingPersists();
     };
+    // onTrimChange is stable (App useCallback); mount-only cleanup.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const finish = useMutation({
@@ -583,37 +1042,53 @@ export function RhythmDialog({
     if (loadingId !== null) return;
     primeHitAudio();
     primeSongAudio();
+    // Memory trim first, synchronously: App unmounts the room
+    // underneath (scene/outfit/tab images) and the previous song
+    // is released, both before this song's bytes arrive.
+    onTrimChange(true);
+    releasePreparedSong(target.id);
     const token = ++loadTokenRef.current;
     setSelectedId(target.id);
     setResult(null);
     setLocalCounts(null);
     setSaveError("");
     setLoadErrorId(null);
-    if (cachedSongBuffer(target.id)) {
+    const keptChart = cachedRhythmChart(target.id);
+    if (cachedPreparedSong(target.id) && keptChart) {
+      setLoadedChart({ songId: target.id, chart: keptChart });
       setRunId((v) => v + 1);
       setPhase("playing");
       return;
     }
-    // Not decoded yet: load just this song (percent / 解碼中 on
-    // its button), then start the run as soon as it is ready.
+    // Not prepared yet: load just this song (載入中… / 準備中 on
+    // its button; percent only on the download fallback) and its
+    // chart file in parallel, then start the run as soon as both
+    // are ready.
+    beginRhythmRun(target, "loading");
     const controller = new AbortController();
     activeLoadRef.current = controller;
-    setLoadState({ id: target.id, percent: null, decoding: false });
-    loadSong(
-      target.id,
-      (progress) => {
-        if (!mountedRef.current || loadTokenRef.current !== token) return;
-        setLoadState({
-          id: target.id,
-          percent: progress.phase === "loading" ? progress.percent : null,
-          decoding: progress.phase === "decoding",
-        });
-      },
-      controller.signal,
-    )
-      .then(() => {
+    setLoadState({ id: target.id, percent: null, preparing: false });
+    Promise.all([
+      cachedPreparedSong(target.id)
+        ? Promise.resolve()
+        : loadSong(
+            target.id,
+            (progress) => {
+              if (!mountedRef.current || loadTokenRef.current !== token) return;
+              setLoadState({
+                id: target.id,
+                percent: progress.phase === "loading" ? progress.percent : null,
+                preparing: progress.phase === "preparing",
+              });
+            },
+            controller.signal,
+          ),
+      loadRhythmChart(target.id),
+    ])
+      .then(([, loaded]) => {
         if (!mountedRef.current || loadTokenRef.current !== token) return;
         if (activeLoadRef.current === controller) activeLoadRef.current = null;
+        setLoadedChart({ songId: target.id, chart: loaded });
         setLoadState(null);
         setRunId((v) => v + 1);
         setPhase("playing");
@@ -621,18 +1096,19 @@ export function RhythmDialog({
       .catch(() => {
         if (!mountedRef.current || loadTokenRef.current !== token) return;
         if (activeLoadRef.current === controller) activeLoadRef.current = null;
+        updateRhythmRun("load-error");
         setLoadState(null);
         setLoadErrorId(target.id);
       });
   };
 
-  if (phase === "playing" && song && chart && buffer) {
+  if (phase === "playing" && song && chart && prepared) {
     return (
       <RhythmGame
         key={runId}
         song={song}
         chart={chart}
-        buffer={buffer}
+        prepared={prepared}
         onQuit={() => setPhase("list")}
         onFinish={(counts) => {
           setLocalCounts(counts);
@@ -734,8 +1210,8 @@ export function RhythmDialog({
             >
               <RotateCcw size={17} aria-hidden />{" "}
               {loadState?.id === song.id
-                ? loadState.decoding
-                  ? "解碼中"
+                ? loadState.preparing
+                  ? "準備中"
                   : loadState.percent !== null
                     ? `${loadState.percent}%`
                     : "載入中…"
@@ -829,12 +1305,15 @@ export function RhythmDialog({
               </div>
               <button
                 type="button"
+                onPointerDown={() => {
+                  void loadRhythmChart(s.id).catch(() => undefined);
+                }}
                 onClick={() => startRun(s)}
                 disabled={loadingId !== null}
                 aria-label={
                   loadState?.id === s.id
-                    ? loadState.decoding
-                      ? `解碼中 ${s.title}`
+                    ? loadState.preparing
+                      ? `準備中 ${s.title}`
                       : loadState.percent !== null
                         ? `載入中 ${s.title} ${loadState.percent}%`
                         : `載入中 ${s.title}`
@@ -847,8 +1326,8 @@ export function RhythmDialog({
                 }`}
               >
                 {loadState?.id === s.id ? (
-                  loadState.decoding ? (
-                    <span>解碼中</span>
+                  loadState.preparing ? (
+                    <span>準備中</span>
                   ) : loadState.percent !== null ? (
                     <span className="text-[22px] tabular-nums">
                       {loadState.percent}%
@@ -874,12 +1353,12 @@ export function RhythmDialog({
                   >
                     <span
                       className={`block h-full bg-white/90 transition-[width] duration-150 ${
-                        loadState.decoding || loadState.percent === null
+                        loadState.preparing || loadState.percent === null
                           ? "animate-pulse"
                           : ""
                       }`}
                       style={{
-                        width: loadState.decoding
+                        width: loadState.preparing
                           ? "100%"
                           : loadState.percent !== null
                             ? `${loadState.percent}%`
@@ -900,13 +1379,13 @@ export function RhythmDialog({
 function RhythmGame({
   song,
   chart,
-  buffer,
+  prepared,
   onQuit,
   onFinish,
 }: {
   song: Song;
   chart: RhythmChart;
-  buffer: AudioBuffer;
+  prepared: PreparedSong;
   onQuit: () => void;
   onFinish: (counts: Counts) => void;
 }) {
@@ -922,12 +1401,38 @@ function RhythmGame({
   );
   const countsRef = useRef<Counts>({ perfect: 0, good: 0, miss: 0, maxCombo: 0 });
   const comboRef = useRef(0);
-  // WebAudio playback: the buffer source and the ctx.currentTime
-  // at which song time 0 sounds. The clock is derived from these
-  // two alone — monotonic, no re-anchoring (see header note).
-  const sourceRef = useRef<AudioBufferSourceNode | null>(null);
-  const startCtxTimeRef = useRef<number | null>(null);
+  // Streamed playback clock (2026-12-17 streaming fix). The song
+  // plays through the prepared <audio> element; the game clock is
+  // a performance.now() anchor (anchorRef: at perfMs the raw song
+  // position was songSec), NOT audio.currentTime read raw — the
+  // first version of this game re-anchored to currentTime every
+  // frame and the notes visibly retreated whenever the pipeline
+  // lagged. Instead, each frame compares the element's position
+  // with the anchor's prediction and slews the anchor toward it
+  // at most 25% of frame time (syncClockToAudio): start latency
+  // and clock drift are absorbed as a brief, imperceptible
+  // slow-down/speed-up, never a jump, and the monotonic guard in
+  // now() means the clock can hold but never run backwards. A
+  // large disagreement (stall, background throttling) re-anchors
+  // outright — holding through a stall is correct, desyncing is
+  // not. While paused / waiting to start, anchorRef is null and
+  // the clock holds at frozenRawRef.
+  const audio = prepared.audio;
+  const anchorRef = useRef<{ perfMs: number; songSec: number } | null>(null);
+  const frozenRawRef = useRef(-LEAD_IN_MS / 1000);
   const lastNowRef = useRef(-Infinity);
+  const lastSyncPerfRef = useRef(0);
+  // True once the element has actually begun playing this run
+  // (the "playing" event); drift sync only trusts currentTime
+  // after that.
+  const audioPlayingRef = useRef(false);
+  const playTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Resume handshake: the clock stays frozen until the element
+  // confirms it is playing again, then anchors to where the
+  // audio actually resumed (pausedAudioPosRef is where it froze).
+  const resumePendingRef = useRef(false);
+  const pausedAudioPosRef = useRef(0);
+  const startedRef = useRef(false);
   const finishedRef = useRef(false);
   const pausedRef = useRef(false);
   const pointersRef = useRef(new Map<number, { lane: number }>());
@@ -942,29 +1447,81 @@ function RhythmGame({
   const ringsRef = useRef<Ring[]>([]);
   const sizeRef = useRef({ w: 0, h: 0 });
 
-  const [combo, setCombo] = useState(0);
-  const [judge, setJudge] = useState<{ judge: Judge; timing: Timing; seq: number } | null>(null);
   const [paused, setPaused] = useState(false);
-  const [progress, setProgress] = useState(0);
+  // Combo / judgement / progress are written straight to their DOM
+  // nodes (2026-12-17 lag fix): setState per hit re-rendered the
+  // whole playfield on every note. The pop animations restart by
+  // toggling their class with a reflow in between.
+  const comboElRef = useRef<HTMLParagraphElement | null>(null);
+  const comboNumRef = useRef<HTMLSpanElement | null>(null);
+  const judgeElRef = useRef<HTMLDivElement | null>(null);
+  const judgeTextRef = useRef<HTMLParagraphElement | null>(null);
+  const judgeTimingRef = useRef<HTMLParagraphElement | null>(null);
+  const progressBarRef = useRef<HTMLDivElement | null>(null);
+  const progressDotRef = useRef<HTMLSpanElement | null>(null);
+  // First note index still worth scanning (judgement / drawing):
+  // everything before it is long resolved, so per-frame and
+  // per-press scans stay O(visible notes) instead of O(chart).
+  const headIndexRef = useRef(0);
+  const canvasCtxRef = useRef<CanvasRenderingContext2D | null>(null);
   const [quitConfirm, setQuitConfirm] = useState(false);
   const [needTap, setNeedTap] = useState(false);
 
+  // Raw song position (file time) before output-latency shift.
+  const rawNow = (): number => {
+    const anchor = anchorRef.current;
+    return anchor
+      ? anchor.songSec + (performance.now() - anchor.perfMs) / 1000
+      : frozenRawRef.current;
+  };
+
   const now = (): number => {
-    const ctx = songCtx;
-    const startCtxTime = startCtxTimeRef.current;
-    // Before the source is scheduled (a frame or two) the clock
-    // holds at the lead-in start; once scheduled it is exactly
-    // ctx.currentTime relative to the scheduled start. Pausing
-    // suspends the context, which freezes currentTime, so the
-    // clock freezes with it. The max() is a belt-and-braces
-    // guard: the clock must never run backwards, whatever the
-    // audio pipeline does.
-    const t =
-      ctx && startCtxTime !== null
-        ? ctx.currentTime - startCtxTime - OUTPUT_LATENCY_SEC
-        : -LEAD_IN_MS / 1000 - OUTPUT_LATENCY_SEC;
+    // The max() is a belt-and-braces guard: the clock must never
+    // run backwards, whatever the audio pipeline does. (Reset
+    // only when a refused start is retried from the lead-in,
+    // before any note could have been judged.)
+    const t = rawNow() - OUTPUT_LATENCY_SEC;
     if (t > lastNowRef.current) lastNowRef.current = t;
     return lastNowRef.current;
+  };
+
+  // Slew the clock anchor toward the element's real position.
+  // See the clock note at anchorRef: capped correction, deadband
+  // for sample jitter, hard re-anchor only on a large gap.
+  const syncClockToAudio = (perfNow: number) => {
+    const anchor = anchorRef.current;
+    if (
+      !anchor ||
+      !audioPlayingRef.current ||
+      pausedRef.current ||
+      finishedRef.current ||
+      audio.paused ||
+      audio.seeking ||
+      audio.readyState < 2
+    ) {
+      lastSyncPerfRef.current = perfNow;
+      return;
+    }
+    const pos = audio.currentTime;
+    if (!Number.isFinite(pos)) return;
+    const predicted = anchor.songSec + (perfNow - anchor.perfMs) / 1000;
+    const err = pos - predicted;
+    const frameSec = Math.min(
+      0.05,
+      Math.max(0, (perfNow - lastSyncPerfRef.current) / 1000),
+    );
+    lastSyncPerfRef.current = perfNow;
+    if (Math.abs(err) <= 0.003) return;
+    if (Math.abs(err) > 0.12) {
+      // Stall (audio far behind: the monotonic guard holds the
+      // notes until it catches up) or the audio ran ahead while
+      // frames were throttled: align outright.
+      anchor.perfMs -= err * 1000;
+      return;
+    }
+    const cap = frameSec * 0.25;
+    const shift = Math.max(-cap, Math.min(cap, err));
+    anchor.perfMs -= shift * 1000;
   };
 
   // Judge an input at the moment it happened, not when React got to
@@ -974,8 +1531,47 @@ function RhythmGame({
     return now() - lagSec;
   };
 
-  const showJudge = (j: Judge, timing: Timing = null) =>
-    setJudge((prev) => ({ judge: j, timing, seq: (prev?.seq ?? 0) + 1 }));
+  const restartPop = (el: HTMLElement, cls: string) => {
+    el.classList.remove(cls);
+    void el.offsetWidth;
+    el.classList.add(cls);
+  };
+
+  const showJudge = (j: Judge, timing: Timing = null) => {
+    const wrap = judgeElRef.current;
+    const text = judgeTextRef.current;
+    const timingEl = judgeTimingRef.current;
+    if (!wrap || !text || !timingEl) return;
+    const style = JUDGE_STYLE[j];
+    text.textContent = style.text;
+    text.style.color = style.color;
+    text.style.textShadow = `0 0 8px ${style.glow}, 0 1px 4px rgba(0,0,0,0.65)`;
+    timingEl.textContent = timing ?? "";
+    timingEl.style.color = timing === "FAST" ? "#7dd3fc" : "#fbbf24";
+    timingEl.style.display = timing ? "" : "none";
+    wrap.style.visibility = "visible";
+    restartPop(wrap, "rhythm-judge-pop");
+  };
+
+  const paintCombo = () => {
+    const el = comboElRef.current;
+    const num = comboNumRef.current;
+    if (!el || !num) return;
+    const combo = comboRef.current;
+    el.style.visibility = combo >= 2 ? "visible" : "hidden";
+    if (combo < 2) return;
+    num.textContent = String(combo);
+    el.className = `rhythm-combo-pop origin-right text-[23px] font-black leading-none tabular-nums drop-shadow-[0_1px_7px_rgba(0,0,0,0.65)] ${
+      combo >= 300
+        ? "bg-gradient-to-r from-[#ff8fa3] via-[#ffd98a] to-[#7ee2b8] bg-clip-text text-transparent"
+        : combo >= 100
+          ? "text-[#ffd98a]"
+          : combo >= 50
+            ? "text-[#ffe9bd]"
+            : "text-white"
+    }`;
+    restartPop(el, "rhythm-combo-pop");
+  };
 
   const addCombo = () => {
     comboRef.current += 1;
@@ -983,12 +1579,12 @@ function RhythmGame({
       countsRef.current.maxCombo,
       comboRef.current,
     );
-    setCombo(comboRef.current);
+    paintCombo();
   };
 
   const breakCombo = () => {
     comboRef.current = 0;
-    setCombo(0);
+    paintCombo();
   };
 
   const burst = (lane: number, j: Judge) => {
@@ -1046,7 +1642,9 @@ function RhythmGame({
     let best: RuntimeNote | null = null;
     let bestDt = Infinity;
     let bestSigned = 0;
-    for (const n of notesRef.current) {
+    for (let i = headIndexRef.current; i < notesRef.current.length; i++) {
+      const n = notesRef.current[i];
+      if (!n) break;
       if (n.t - t > GOOD_SEC) break;
       if (n.lane !== lane || n.status !== "pending") continue;
       const signed = t - n.t;
@@ -1101,42 +1699,158 @@ function RhythmGame({
     if (pointer) releaseLane(pointer.lane);
   };
 
-  const togglePause = () => {
-    const ctx = songCtx;
-    if (!ctx || startCtxTimeRef.current === null) return;
-    if (pausedRef.current) {
-      pausedRef.current = false;
-      setPaused(false);
-      void ctx.resume().catch(() => undefined);
-    } else {
-      pausedRef.current = true;
-      setPaused(true);
-      // Suspending freezes ctx.currentTime, so the song clock
-      // and the notes hold exactly in place.
-      void ctx.suspend().catch(() => undefined);
+  const clearPlayTimer = () => {
+    if (playTimerRef.current !== null) {
+      clearTimeout(playTimerRef.current);
+      playTimerRef.current = null;
     }
   };
 
-  const stopSource = () => {
-    const source = sourceRef.current;
-    sourceRef.current = null;
-    if (source) {
-      try {
-        source.stop();
-      } catch {
-        // Already stopped.
+  // Ask the element to play; a refusal (autoplay policy after a
+  // long first download) freezes the clock at the lead-in start
+  // behind the need-tap overlay instead of desyncing the run.
+  const playAudio = () => {
+    if (finishedRef.current || pausedRef.current) return;
+    void audio.play().catch(() => {
+      if (finishedRef.current || pausedRef.current) return;
+      // Only a refused *start* goes to need-tap; a refused resume
+      // just stays paused (the resume button is right there).
+      if (resumePendingRef.current) {
+        resumePendingRef.current = false;
+        pausedRef.current = true;
+        setPaused(true);
+        updateRhythmRun("paused", now());
+        return;
       }
-      source.disconnect();
+      clearPlayTimer();
+      anchorRef.current = null;
+      frozenRawRef.current = -LEAD_IN_MS / 1000;
+      lastNowRef.current = -Infinity;
+      audioPlayingRef.current = false;
+      updateRhythmRun("paused", now());
+      setNeedTap(true);
+    });
+  };
+
+  const schedulePlay = (delayMs: number) => {
+    clearPlayTimer();
+    if (delayMs <= 0) {
+      playAudio();
+      return;
     }
-    // Never leave the shared song context suspended behind us.
-    if (songCtx && songCtx.state === "suspended") {
-      void songCtx.resume().catch(() => undefined);
+    playTimerRef.current = setTimeout(() => {
+      playTimerRef.current = null;
+      playAudio();
+    }, delayMs);
+  };
+
+  // Begin (or, after a refused start, re-begin) the run: notes
+  // fall through the lead-in, then the element starts. The clock
+  // anchor runs from the lead-in start; syncClockToAudio absorbs
+  // whatever start latency the element actually has.
+  const startPlayback = () => {
+    clearPlayTimer();
+    resumePendingRef.current = false;
+    audioPlayingRef.current = false;
+    try {
+      audio.pause();
+      audio.muted = false;
+      audio.volume = 1;
+      audio.playbackRate = 1;
+      if (audio.currentTime > 0.02) audio.currentTime = 0;
+    } catch {
+      // A seek hiccup here is absorbed by drift sync once playing.
+    }
+    frozenRawRef.current = -LEAD_IN_MS / 1000;
+    lastNowRef.current = -Infinity;
+    anchorRef.current = {
+      perfMs: performance.now(),
+      songSec: -LEAD_IN_MS / 1000,
+    };
+    lastSyncPerfRef.current = performance.now();
+    schedulePlay(LEAD_IN_MS);
+  };
+
+  const pauseRun = () => {
+    if (finishedRef.current || pausedRef.current) return;
+    frozenRawRef.current = rawNow();
+    anchorRef.current = null;
+    resumePendingRef.current = false;
+    clearPlayTimer();
+    pausedRef.current = true;
+    setPaused(true);
+    pausedAudioPosRef.current = audio.currentTime;
+    audio.pause();
+    updateRhythmRun("paused", now());
+  };
+
+  const resumeRun = () => {
+    if (finishedRef.current || !pausedRef.current) return;
+    pausedRef.current = false;
+    setPaused(false);
+    updateRhythmRun("playing", now());
+    if (frozenRawRef.current < 0) {
+      // Paused during the lead-in: run the remaining lead-in,
+      // then start the element.
+      anchorRef.current = {
+        perfMs: performance.now(),
+        songSec: frozenRawRef.current,
+      };
+      lastSyncPerfRef.current = performance.now();
+      schedulePlay(-frozenRawRef.current * 1000);
+      return;
+    }
+    // Mid-song: hold the clock frozen until the element confirms
+    // playback (onAudioPlaying anchors it), so resume latency
+    // never eats into the judgement window.
+    resumePendingRef.current = true;
+    playAudio();
+  };
+
+  const togglePause = () => {
+    if (!startedRef.current || finishedRef.current) return;
+    if (pausedRef.current) resumeRun();
+    else pauseRun();
+  };
+
+  // The element confirmed playback. On a resume, anchor the
+  // clock to where the audio actually is; on the initial start
+  // the lead-in anchor is already running and drift sync takes
+  // it from here.
+  const onAudioPlaying = () => {
+    audioPlayingRef.current = true;
+    if (!resumePendingRef.current) return;
+    resumePendingRef.current = false;
+    const advanced = Math.max(
+      0,
+      audio.currentTime - pausedAudioPosRef.current,
+    );
+    anchorRef.current = {
+      perfMs: performance.now(),
+      songSec: frozenRawRef.current + advanced,
+    };
+    lastSyncPerfRef.current = performance.now();
+  };
+
+  const stopPlayback = () => {
+    clearPlayTimer();
+    resumePendingRef.current = false;
+    audioPlayingRef.current = false;
+    anchorRef.current = null;
+    try {
+      audio.pause();
+      // Rewind so replaying this song starts instantly; the
+      // prepared element/Blob stay cached for that.
+      if (audio.currentTime > 0.02) audio.currentTime = 0;
+    } catch {
+      // See startPlayback.
     }
   };
 
   const quit = () => {
     finishedRef.current = true;
-    stopSource();
+    updateRhythmRun("quit", now());
+    stopPlayback();
     onQuit();
   };
 
@@ -1163,63 +1877,100 @@ function RhythmGame({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Auto-pause when the tab/app is hidden mid-song.
+  // Auto-pause when the tab/app is hidden mid-song, and stamp the
+  // run record on every background transition (2026-12-17 memory
+  // fix): if the page is reclaimed while backgrounded, the record
+  // keeps the raw last event for diagnosis — the toast wording
+  // stays neutral either way (see the record note at the top).
+  // freeze is recorded as freeze, not pagehide, and a bfcache
+  // restore (pageshow) lands paused instead of desynced.
   useEffect(() => {
     const onVis = () => {
-      if (
-        document.hidden &&
-        startCtxTimeRef.current !== null &&
-        !pausedRef.current &&
-        !finishedRef.current
-      ) {
-        pausedRef.current = true;
-        setPaused(true);
-        void songCtx?.suspend().catch(() => undefined);
+      if (finishedRef.current || !startedRef.current) return;
+      if (document.hidden) {
+        if (!pausedRef.current) pauseRun();
+        updateRhythmRun("hidden", now());
+      } else {
+        updateRhythmRun(pausedRef.current ? "paused" : "playing", now());
       }
     };
+    const onPageHide = () => {
+      if (finishedRef.current) return;
+      if (!pausedRef.current) pauseRun();
+      updateRhythmRun("pagehide", now());
+    };
+    const onFreeze = () => {
+      if (finishedRef.current) return;
+      if (!pausedRef.current) pauseRun();
+      updateRhythmRun("freeze", now());
+    };
+    const onPageShow = (e: PageTransitionEvent) => {
+      if (!e.persisted || finishedRef.current || !startedRef.current) return;
+      // Restored from bfcache: whatever the clock was doing, the
+      // element is paused now — land on the paused overlay.
+      if (!pausedRef.current) pauseRun();
+      updateRhythmRun("paused", now());
+    };
     document.addEventListener("visibilitychange", onVis);
-    return () => document.removeEventListener("visibilitychange", onVis);
+    window.addEventListener("pagehide", onPageHide);
+    window.addEventListener("pageshow", onPageShow);
+    document.addEventListener("freeze", onFreeze);
+    return () => {
+      document.removeEventListener("visibilitychange", onVis);
+      window.removeEventListener("pagehide", onPageHide);
+      window.removeEventListener("pageshow", onPageShow);
+      document.removeEventListener("freeze", onFreeze);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Main loop: schedule playback, miss sweep, drawing.
-  // The song buffer was fully decoded before this screen opened,
-  // so scheduling here is instant; the source is set to
-  // start one lead-in from now on the context clock, which also
-  // means a still-suspended context simply delays the start
-  // (currentTime does not advance) instead of desyncing.
+  // Main loop: start playback, drift-sync the clock, miss sweep,
+  // drawing. The song was fully prepared before this screen
+  // opened, so starting here is instant; notes fall through the
+  // lead-in and the element starts as the clock crosses zero.
   useEffect(() => {
     const canvas = canvasRef.current;
-    const ctx = songAudioCtx();
-    if (!canvas || !ctx) return;
-    const source = ctx.createBufferSource();
-    source.buffer = buffer;
-    source.connect(ctx.destination);
-    const startAt = ctx.currentTime + LEAD_IN_MS / 1000;
-    startCtxTimeRef.current = startAt;
-    sourceRef.current = source;
-    source.start(startAt);
-    if (ctx.state === "suspended") {
-      void ctx.resume().catch(() => setNeedTap(true));
-    }
+    if (!canvas) return;
+    beginRhythmRun(song, "playing");
+    startedRef.current = true;
+    audio.addEventListener("playing", onAudioPlaying);
+    startPlayback();
 
     let raf = 0;
     let lastProgressAt = 0;
     const frame = () => {
       raf = requestAnimationFrame(frame);
       const perfNow = performance.now();
+      syncClockToAudio(perfNow);
       const t = now();
 
       if (!pausedRef.current && !finishedRef.current) {
-        for (const n of notesRef.current) {
-          if (n.t - t > APPROACH_SEC) break;
+        // Advance past notes too old to judge or draw (missed
+        // notes stay visible ~0.1s below the line; 0.3s past the
+        // note is safe).
+        while (headIndexRef.current < notesRef.current.length) {
+          const head = notesRef.current[headIndexRef.current];
+          if (!head) break;
+          const resolved = head.status === "hit" || head.status === "miss";
+          if (!resolved || t - head.t <= 0.3) break;
+          headIndexRef.current += 1;
+        }
+        for (let i = headIndexRef.current; i < notesRef.current.length; i++) {
+          const n = notesRef.current[i];
+          if (!n || n.t - t > APPROACH_SEC) break;
           if (n.status === "pending" && t > n.t + GOOD_SEC) {
             resolveMiss(n);
           }
         }
-        if (t >= chart.endAtSec) {
+        // The ended arm is a safety net: every chart ends before
+        // its file does, but if the element ever ends first the
+        // run must settle instead of holding on drift sync.
+        if (t >= chart.endAtSec || (audio.ended && t > chart.endAtSec - 5)) {
           finishedRef.current = true;
-          stopSource();
-          // Any note somehow unjudged counts as a miss.
+          updateRhythmRun("finished", t);
+          stopPlayback();
+          // Any note somehow unjudged counts as a miss, so the
+          // totals still sum to the chart total.
           for (const n of notesRef.current) {
             if (n.status === "pending") {
               n.status = "miss";
@@ -1233,14 +1984,20 @@ function RhythmGame({
 
       if (perfNow - lastProgressAt > 250) {
         lastProgressAt = perfNow;
-        setProgress(Math.min(1, Math.max(0, t / chart.endAtSec)));
+        const pct = `${Math.min(1, Math.max(0, t / chart.endAtSec)) * 100}%`;
+        if (progressBarRef.current) progressBarRef.current.style.width = pct;
+        if (progressDotRef.current) progressDotRef.current.style.left = pct;
       }
       draw(canvas, t);
     };
     raf = requestAnimationFrame(frame);
     return () => {
       cancelAnimationFrame(raf);
-      stopSource();
+      audio.removeEventListener("playing", onAudioPlaying);
+      stopPlayback();
+      // Run over (finished or quit): the deferred persistent-cache
+      // write can go now, off the gameplay frame budget.
+      flushPendingPersists();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -1255,9 +2012,11 @@ function RhythmGame({
     if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
       canvas.width = Math.round(w * dpr);
       canvas.height = Math.round(h * dpr);
+      canvasCtxRef.current = null;
     }
     sizeRef.current = { w, h };
-    const ctx = canvas.getContext("2d");
+    if (!canvasCtxRef.current) canvasCtxRef.current = canvas.getContext("2d");
+    const ctx = canvasCtxRef.current;
     if (!ctx) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const perfNow = performance.now();
@@ -1343,6 +2102,25 @@ function RhythmGame({
         vignette.addColorStop(1, "rgba(0,0,0,0.42)");
         octx.fillStyle = vignette;
         octx.fillRect(0, 0, w, h);
+        // Judgement line baked in too (2026-12-17 lag fix): it
+        // never moves, so its gradient + shadowBlur belong in the
+        // cache, not in every frame. Notes still draw over it.
+        const lineGrad = octx.createLinearGradient(0, 0, w, 0);
+        lineGrad.addColorStop(0, "rgba(255,217,138,0)");
+        lineGrad.addColorStop(0.12, "rgba(255,217,138,0.75)");
+        lineGrad.addColorStop(0.5, "rgba(255,236,190,0.95)");
+        lineGrad.addColorStop(0.88, "rgba(255,217,138,0.75)");
+        lineGrad.addColorStop(1, "rgba(255,217,138,0)");
+        octx.save();
+        octx.shadowColor = "rgba(255,200,100,0.8)";
+        octx.shadowBlur = 10;
+        octx.strokeStyle = lineGrad;
+        octx.lineWidth = 2.5;
+        octx.beginPath();
+        octx.moveTo(0, judgeY);
+        octx.lineTo(w, judgeY);
+        octx.stroke();
+        octx.restore();
       }
       stageCache = { key: bgKey, canvas: off };
     }
@@ -1371,10 +2149,10 @@ function RhythmGame({
       ctx.lineTo(edgeX(lane + 1, judgeY + 44), judgeY + 44);
       ctx.lineTo(edgeX(lane, judgeY + 44), judgeY + 44);
       ctx.closePath();
-      const laneGrad = ctx.createLinearGradient(0, 0, 0, judgeY + 44);
-      laneGrad.addColorStop(0, hexA(color, alpha * 0.35));
-      laneGrad.addColorStop(1, hexA(color, alpha));
-      ctx.fillStyle = laneGrad;
+      // Flat fill at the gradient's mid alpha (2026-12-17 lag
+      // fix): rebuilding four gradients per frame for a 220ms
+      // flash bought nothing visible.
+      ctx.fillStyle = hexA(color, alpha * 0.7);
       ctx.fill();
     }
 
@@ -1422,27 +2200,10 @@ function RhythmGame({
       }
     }
 
-    // Judgement line: gold, glowing, fading out at the edges.
-    const lineGrad = ctx.createLinearGradient(0, 0, w, 0);
-    lineGrad.addColorStop(0, "rgba(255,217,138,0)");
-    lineGrad.addColorStop(0.12, "rgba(255,217,138,0.75)");
-    lineGrad.addColorStop(0.5, "rgba(255,236,190,0.95)");
-    lineGrad.addColorStop(0.88, "rgba(255,217,138,0.75)");
-    lineGrad.addColorStop(1, "rgba(255,217,138,0)");
-    ctx.save();
-    ctx.shadowColor = "rgba(255,200,100,0.8)";
-    ctx.shadowBlur = 10;
-    ctx.strokeStyle = lineGrad;
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.moveTo(0, judgeY);
-    ctx.lineTo(w, judgeY);
-    ctx.stroke();
-    ctx.restore();
-
     // Notes (under the receptors so hits read cleanly).
-    for (const n of notesRef.current) {
-      if (n.t - t > APPROACH_SEC) break;
+    for (let i = headIndexRef.current; i < notesRef.current.length; i++) {
+      const n = notesRef.current[i];
+      if (!n || n.t - t > APPROACH_SEC) break;
       if (n.status === "hit") continue;
       const headY = yAt(n.t);
       if (headY > judgeY + 90) continue;
@@ -1457,10 +2218,13 @@ function RhythmGame({
       ctx.globalAlpha = 1;
     }
 
-    // The four receptors: double-ring glass circles that fill and
-    // pop when pressed or hit.
+    // The four receptors: pre-rendered sprites (2026-12-17 lag
+    // fix) — the radial-gradient glass fill + shadowBlur glow
+    // used to be recomputed for all four circles every frame.
+    // Variants: idle / pressed (bright fill) / flash (idle fill,
+    // glow on, for the 190ms after a hit). Pop just scales the
+    // blit, glow included, exactly as before.
     for (let lane = 0; lane < 4; lane++) {
-      const color = LANE_COLORS[lane] ?? "#fff";
       const cx = laneCenterX(lane, judgeY);
       const baseR = Math.min(40, laneWidthAt(judgeY) * 0.37);
       const flash = flashRef.current[lane];
@@ -1471,45 +2235,10 @@ function RhythmGame({
           : 1;
       const r = baseR * pop;
       const pressed = pressedRef.current[lane];
-
-      ctx.save();
-      if (pressed || flashAge < 190) {
-        ctx.shadowColor = color;
-        ctx.shadowBlur = 18;
-      }
-      // Glass fill.
-      const fill = ctx.createRadialGradient(cx, judgeY - r * 0.35, r * 0.1, cx, judgeY, r);
-      if (pressed) {
-        fill.addColorStop(0, hexA("#ffffff", 0.85));
-        fill.addColorStop(0.45, hexA(color, 0.9));
-        fill.addColorStop(1, hexA(color, 0.65));
-      } else {
-        fill.addColorStop(0, "rgba(255,255,255,0.14)");
-        fill.addColorStop(0.7, "rgba(20,10,40,0.55)");
-        fill.addColorStop(1, "rgba(10,5,24,0.75)");
-      }
-      ctx.beginPath();
-      ctx.arc(cx, judgeY, r, 0, Math.PI * 2);
-      ctx.fillStyle = fill;
-      ctx.fill();
-      ctx.restore();
-
-      // Outer ring in the lane colour, inner hairline in white.
-      ctx.beginPath();
-      ctx.arc(cx, judgeY, r, 0, Math.PI * 2);
-      ctx.strokeStyle = hexA(color, pressed ? 1 : 0.85);
-      ctx.lineWidth = 3;
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(cx, judgeY, r * 0.76, 0, Math.PI * 2);
-      ctx.strokeStyle = "rgba(255,255,255,0.35)";
-      ctx.lineWidth = 1.4;
-      ctx.stroke();
-      // Centre dot.
-      ctx.beginPath();
-      ctx.arc(cx, judgeY, Math.max(3, r * 0.13), 0, Math.PI * 2);
-      ctx.fillStyle = pressed ? "#ffffff" : hexA(color, 0.9);
-      ctx.fill();
+      const variant = pressed ? "pressed" : flashAge < 190 ? "flash" : "idle";
+      const sprite = receptorSprite(lane, variant);
+      const dest = RECEPTOR_SPRITE_SIZE * (r / RECEPTOR_SPRITE_R);
+      ctx.drawImage(sprite, cx - dest / 2, judgeY - dest / 2, dest, dest);
     }
 
     // Expanding hit rings + particles, additive so they glow.
@@ -1558,15 +2287,6 @@ function RhythmGame({
 
   };
 
-  const comboTier =
-    combo >= 300
-      ? "bg-gradient-to-r from-[#ff8fa3] via-[#ffd98a] to-[#7ee2b8] bg-clip-text text-transparent"
-      : combo >= 100
-        ? "text-[#ffd98a]"
-        : combo >= 50
-          ? "text-[#ffe9bd]"
-          : "text-white";
-
   return (
     <div
       className="fixed inset-0 z-50 text-white"
@@ -1589,12 +2309,14 @@ function RhythmGame({
             </p>
             <div className="relative mt-2 h-1.5 overflow-visible rounded-full bg-white/12 shadow-[inset_0_1px_2px_rgba(0,0,0,0.5)]">
               <div
+                ref={progressBarRef}
                 className="h-full rounded-full bg-gradient-to-r from-[#e58bb1] via-[#ffd98a] to-[#e5484d] shadow-[0_0_10px_rgba(255,190,100,0.65)] transition-[width] duration-300"
-                style={{ width: `${progress * 100}%` }}
+                style={{ width: "0%" }}
               />
               <span
+                ref={progressDotRef}
                 className="absolute top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#ffe9bd] shadow-[0_0_8px_rgba(255,217,138,0.9)] transition-[left] duration-300"
-                style={{ left: `${progress * 100}%` }}
+                style={{ left: "0%" }}
               />
             </div>
           </div>
@@ -1609,11 +2331,7 @@ function RhythmGame({
           <button
             type="button"
             onClick={() => {
-              if (startCtxTimeRef.current !== null && !pausedRef.current) {
-                pausedRef.current = true;
-                setPaused(true);
-                void songCtx?.suspend().catch(() => undefined);
-              }
+              if (!pausedRef.current) pauseRun();
               setQuitConfirm(true);
             }}
             aria-label="放棄這次演奏"
@@ -1641,49 +2359,44 @@ function RhythmGame({
               at 8px so they stay readable). The combo line's height
               is reserved so the judgement doesn't jump when a combo
               starts or breaks, and the pop animations grow from the
-              right edge so they never spill off-screen. Keys must
-              stay prefixed: combo and judge.seq both count up per
-              hit, and bare numeric keys collide as siblings,
-              orphaning old combo nodes that stack down the screen
-              (2026-12-15 bug). */}
+              right edge so they never spill off-screen. */}
+          {/* Static nodes painted imperatively by paintCombo /
+              showJudge (2026-12-17 lag fix) — no React re-render
+              per hit. Visibility (not display) keeps the layout
+              reserved exactly as the conditional render did. */}
           <div className="pointer-events-none absolute right-3 top-2 z-20 flex flex-col items-end text-right">
             <div className="flex h-[23px] items-start justify-end">
-              {combo >= 2 && (
-                <p
-                  key={`combo-${combo}`}
-                  className={`rhythm-combo-pop origin-right text-[23px] font-black leading-none tabular-nums drop-shadow-[0_1px_7px_rgba(0,0,0,0.65)] ${comboTier}`}
-                >
-                  {combo}
-                  <span className="ml-1 align-middle text-[8px] font-black tracking-[0.25em] text-white/70">
-                    COMBO
-                  </span>
-                </p>
-              )}
+              <p
+                ref={comboElRef}
+                className="origin-right text-[23px] font-black leading-none tabular-nums text-white drop-shadow-[0_1px_7px_rgba(0,0,0,0.65)]"
+                style={{ visibility: "hidden" }}
+              >
+                <span ref={comboNumRef}>0</span>
+                <span className="ml-1 align-middle text-[8px] font-black tracking-[0.25em] text-white/70">
+                  COMBO
+                </span>
+              </p>
             </div>
-            {judge && (
-              <div key={`judge-${judge.seq}`} className="rhythm-judge-pop mt-0.5 origin-right">
-                <p
-                  className="text-[13.5px] font-black leading-tight tracking-[0.18em]"
-                  style={{
-                    color: JUDGE_STYLE[judge.judge].color,
-                    textShadow: `0 0 8px ${JUDGE_STYLE[judge.judge].glow}, 0 1px 4px rgba(0,0,0,0.65)`,
-                  }}
-                >
-                  {JUDGE_STYLE[judge.judge].text}
-                </p>
-                {judge.timing && (
-                  <p
-                    className="text-[8px] font-black leading-tight tracking-[0.35em]"
-                    style={{
-                      color: judge.timing === "FAST" ? "#7dd3fc" : "#fbbf24",
-                      textShadow: "0 1px 3px rgba(0,0,0,0.7)",
-                    }}
-                  >
-                    {judge.timing}
-                  </p>
-                )}
-              </div>
-            )}
+            <div
+              ref={judgeElRef}
+              className="mt-0.5 origin-right"
+              style={{ visibility: "hidden" }}
+            >
+              <p
+                ref={judgeTextRef}
+                className="text-[13.5px] font-black leading-tight tracking-[0.18em]"
+              >
+                PERFECT
+              </p>
+              <p
+                ref={judgeTimingRef}
+                className="text-[8px] font-black leading-tight tracking-[0.35em]"
+                style={{
+                  display: "none",
+                  textShadow: "0 1px 3px rgba(0,0,0,0.7)",
+                }}
+              />
+            </div>
           </div>
 
           {needTap && (
@@ -1693,7 +2406,10 @@ function RhythmGame({
               className="absolute inset-0 z-30 flex items-center justify-center bg-black/60 text-xl font-black backdrop-blur-[2px]"
               onClick={() => {
                 setNeedTap(false);
-                void songCtx?.resume().catch(() => setNeedTap(true));
+                updateRhythmRun("playing", now());
+                // This tap is the gesture the refused start
+                // needed: re-run the lead-in from the top.
+                startPlayback();
               }}
             >
               點我開始演奏
@@ -1817,6 +2533,71 @@ function drawNotePill(
   const destW = w * (NOTE_SPRITE_W / NOTE_PILL_W);
   const destH = h * (NOTE_SPRITE_H / NOTE_PILL_H);
   ctx.drawImage(noteSprite(color, missed), cx - destW / 2, cy - destH / 2, destW, destH);
+}
+
+// Receptor sprites (2026-12-17 lag fix): double-ring glass
+// circles with the glow baked in, one per lane × variant
+// (idle / pressed / flash). Drawn at 2x around a 40px radius
+// with padding for the shadowBlur, scaled on blit for the pop.
+const RECEPTOR_SPRITE_R = 40;
+const RECEPTOR_SPRITE_PAD = 30;
+const RECEPTOR_SPRITE_SIZE = (RECEPTOR_SPRITE_R + RECEPTOR_SPRITE_PAD) * 2;
+const receptorSpriteCache = new Map<string, HTMLCanvasElement>();
+
+function receptorSprite(
+  lane: number,
+  variant: "idle" | "pressed" | "flash",
+): HTMLCanvasElement {
+  const key = `${lane}|${variant}`;
+  const cached = receptorSpriteCache.get(key);
+  if (cached) return cached;
+  const color = LANE_COLORS[lane] ?? "#fff";
+  const pressed = variant === "pressed";
+  const sprite = document.createElement("canvas");
+  sprite.width = RECEPTOR_SPRITE_SIZE * 2;
+  sprite.height = RECEPTOR_SPRITE_SIZE * 2;
+  const ctx = sprite.getContext("2d");
+  if (ctx) {
+    ctx.scale(2, 2);
+    const c = RECEPTOR_SPRITE_SIZE / 2;
+    const r = RECEPTOR_SPRITE_R;
+    ctx.save();
+    if (variant !== "idle") {
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 18;
+    }
+    const fill = ctx.createRadialGradient(c, c - r * 0.35, r * 0.1, c, c, r);
+    if (pressed) {
+      fill.addColorStop(0, hexA("#ffffff", 0.85));
+      fill.addColorStop(0.45, hexA(color, 0.9));
+      fill.addColorStop(1, hexA(color, 0.65));
+    } else {
+      fill.addColorStop(0, "rgba(255,255,255,0.14)");
+      fill.addColorStop(0.7, "rgba(20,10,40,0.55)");
+      fill.addColorStop(1, "rgba(10,5,24,0.75)");
+    }
+    ctx.beginPath();
+    ctx.arc(c, c, r, 0, Math.PI * 2);
+    ctx.fillStyle = fill;
+    ctx.fill();
+    ctx.restore();
+    ctx.beginPath();
+    ctx.arc(c, c, r, 0, Math.PI * 2);
+    ctx.strokeStyle = hexA(color, pressed ? 1 : 0.85);
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(c, c, r * 0.76, 0, Math.PI * 2);
+    ctx.strokeStyle = "rgba(255,255,255,0.35)";
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(c, c, Math.max(3, r * 0.13), 0, Math.PI * 2);
+    ctx.fillStyle = pressed ? "#ffffff" : hexA(color, 0.9);
+    ctx.fill();
+  }
+  receptorSpriteCache.set(key, sprite);
+  return sprite;
 }
 
 function roundRect(

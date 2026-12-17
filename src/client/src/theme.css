@@ -1962,3 +1962,11 @@
     animation: none !important;
   }
 }
+
+/* While 練團室／日麻館 covers the room, freeze every room animation
+   underneath it (weather, outfit motion, sparkles) so the game
+   gets the whole frame budget (2026-12-17 lag fix). Scoped to
+   <main>; the game dialogs live outside it. */
+.room-paused, .room-paused *, .room-paused *::before, .room-paused *::after {
+  animation-play-state: paused !important;
+}

@@ -1,4 +1,5 @@
-// 抽卡收藏 UI (2026-12-13): diamond card draws + the 卡片 collection
+// 抽卡收藏 UI (2026-12-13; 十連抽 added 2026-12-17): diamond
+// card draws (single 10 / ten 100) + the 卡片 collection
 // tab that replaced 直播. 330 cards, 22 characters （孤獨搖滾 7 +
 // MyGO!!!!! 5 + Ave Mujica 5 + Girls Band Cry 5, added
 // 2026-12-17; filter groups
@@ -457,27 +458,133 @@ function DrawStage({
   );
 }
 
+// 十連抽 reveal (2026-12-17, {name}）: only the NEW cards pop out
+// (staggered, NEW! badge); duplicates never show their card face,
+// just how many fragments they converted into — a total plus a
+// per-rarity breakdown. No new cards at all shows the fragment
+// total big instead of a grid.
+function TenDrawReveal({
+  data,
+  results,
+}: {
+  data: Room;
+  results: Room["cardResults"];
+}) {
+  const { cards } = data;
+  const newOnes = results.filter((r) => r.isNew);
+  const dups = results.filter((r) => !r.isNew);
+  const fragmentsTotal = dups.reduce((sum, r) => sum + r.fragmentsGain, 0);
+  const dupByRarity = (["LR", "UR", "SSR", "SR", "R"] as const)
+    .map((rarity) => {
+      const mine = dups.filter((r) => r.rarity === rarity);
+      return {
+        rarity,
+        count: mine.length,
+        fragments: mine.reduce((sum, r) => sum + r.fragmentsGain, 0),
+      };
+    })
+    .filter((g) => g.count > 0);
+  const cols =
+    newOnes.length >= 7
+      ? "grid-cols-5"
+      : newOnes.length >= 5
+        ? "grid-cols-4"
+        : newOnes.length >= 3
+          ? "grid-cols-3"
+          : "grid-cols-2";
+  return (
+    <div className="relative">
+      {newOnes.length > 0 ? (
+        <div
+          className={`mx-auto grid ${cols} gap-2 ${
+            newOnes.length === 1 ? "max-w-[170px] grid-cols-1" : ""
+          } ${newOnes.length === 2 ? "max-w-[300px]" : ""}`}
+        >
+          {newOnes.map((r, i) => {
+            const card = cards.catalog.find((c) => c.id === r.cardId);
+            if (!card) return null;
+            return (
+              <div
+                key={`${r.cardId}-${i}`}
+                className="draw-card-pop relative"
+                style={{ animationDelay: `${i * 120}ms` }}
+              >
+                <CardArt card={card} ownedCount={r.ownedCount} compact />
+                <span className="absolute -right-1.5 -top-1.5 z-20 rotate-12 rounded-full bg-[#e5484d] px-2 py-0.5 text-[11px] font-black shadow-lg">
+                  NEW!
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="draw-card-pop mx-auto flex aspect-[3/4] w-[min(56vw,218px)] flex-col items-center justify-center gap-2 rounded-[14px] bg-gradient-to-b from-[#2e5f8c] via-[#1d3a5f] to-[#241228] shadow-[0_6px_24px_rgba(46,125,217,.5)] ring-2 ring-[#8ec9ff]/60">
+          <Gem size={54} className="text-[#bfe6ff]" aria-hidden />
+          <p className="text-3xl font-black tabular-nums text-[#ffd98a]">
+            +{fragmentsTotal.toLocaleString("zh-TW")}
+          </p>
+          <p className="text-sm font-black tracking-[0.3em] text-[#bfe6ff]">
+            保底碎片
+          </p>
+        </div>
+      )}
+      {dups.length > 0 && newOnes.length > 0 && (
+        <div className="card-result-in mt-3 rounded-2xl bg-white/[0.07] px-3 py-2.5 text-center">
+          <p className="text-sm font-black">
+            重複卡 ×{dups.length}
+            <span className="ml-2 text-[#ffd98a]">
+              保底碎片 +{fragmentsTotal.toLocaleString("zh-TW")}
+            </span>
+          </p>
+          <p className="mt-1 flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 text-[11px] font-bold tabular-nums text-white/65">
+            {dupByRarity.map((g) => (
+              <span key={g.rarity}>
+                {g.rarity} ×{g.count}（+{g.fragments}）
+              </span>
+            ))}
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 // 抽卡 dialog: balance, pity-fragment progress, rates, ~3s draw
 // animation (orbit → rarity cue → shoot-out flip reveal), skippable.
-// Synthesized BGM + rarity SFX (cardAudio.ts, 2026-12-13 user
-// request) loop while the dialog is open; header toggle persists.
+// 十連抽 (2026-12-17) shares the orbit/cue (tier = best rarity of
+// the ten) and reveals via TenDrawReveal: new cards pop out,
+// duplicates show fragments only. Synthesized BGM + rarity SFX
+// (cardAudio.ts, 2026-12-13 user request) loop while the dialog
+// is open; header toggle persists.
 export function DrawCardDialog({
   data,
-  result,
+  results,
   drawing,
   onDraw,
   onClose,
   onOpenCollection,
 }: {
   data: Room;
-  result: Room["cardResult"];
+  results: Room["cardResults"];
   drawing: boolean;
-  onDraw: () => void;
+  onDraw: (count: 1 | 10) => void;
   onClose: () => void;
   onOpenCollection: () => void;
 }) {
   const { cards } = data;
-  const afford = data.diamonds >= cards.drawCost;
+  const affordOne = data.diamonds >= cards.drawCost;
+  const affordTen = data.diamonds >= cards.drawTenCost;
+  const isTen = results.length === 10;
+  const rarityRank = { R: 0, SR: 1, SSR: 2, UR: 3, LR: 4 } as const;
+  const result =
+    results.length > 0
+      ? results.reduce((a, b) =>
+          rarityRank[b.rarity] > rarityRank[a.rarity] ? b : a,
+        )
+      : null;
+  const newCount = results.filter((r) => r.isNew).length;
+  const fragmentsTotal = results.reduce((sum, r) => sum + r.fragmentsGain, 0);
+  const pityTriggered = results.some((r) => r.pityTriggered);
   const resultCard = result
     ? cards.catalog.find((c) => c.id === result.cardId)
     : undefined;
@@ -493,6 +600,7 @@ export function DrawCardDialog({
 
   const [phase, setPhase] = useState<DrawPhase>("idle");
   const [cast, setCast] = useState<CardCharacterInfo[]>([]);
+  const [pendingCount, setPendingCount] = useState<1 | 10>(1);
   const startedAtRef = useRef(0);
   const seenDrawCountRef = useRef(cards.drawCount);
   const skipRef = useRef(false);
@@ -572,25 +680,27 @@ export function DrawCardDialog({
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (phase === "reveal" || (phase === "idle" && reduced)) {
       fanfareForRef.current = cards.drawCount;
-      audioRef.current?.reveal(tier, result.isNew);
+      audioRef.current?.reveal(tier, newCount > 0);
       audioRef.current?.setIntensity(0);
     }
-  }, [phase, result, cards.drawCount, tier]);
+  }, [phase, result, cards.drawCount, tier, newCount]);
 
-  const handleDraw = () => {
-    if (animating || drawing || !afford) return;
+  const handleDraw = (count: 1 | 10) => {
+    if (animating || drawing) return;
+    if (count === 1 ? !affordOne : !affordTen) return;
     skipRef.current = false;
     setCast([]);
+    setPendingCount(count);
     primeCardAudio();
     audioRef.current?.drawStart();
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      onDraw();
+      onDraw(count);
       return;
     }
     audioRef.current?.setIntensity(1);
     startedAtRef.current = Date.now();
     setPhase("orbit");
-    onDraw();
+    onDraw(count);
   };
 
   const skip = () => {
@@ -665,7 +775,11 @@ export function DrawCardDialog({
         </div>
 
         {/* Reveal stage */}
-        <div className="relative mx-auto mt-4 w-[min(64vw,250px)]">
+        <div
+          className={`relative mx-auto mt-4 ${
+            !animating && isTen ? "w-full" : "w-[min(56vw,218px)]"
+          }`}
+        >
           {animating ? (
             <button
               type="button"
@@ -680,6 +794,13 @@ export function DrawCardDialog({
                 seed={cards.drawCount}
               />
             </button>
+          ) : isTen ? (
+            <>
+              {(tier === "ultra" || tier === "legend") && (
+                <Confetti count={tier === "legend" ? 46 : 30} seed={cards.drawCount + 500} />
+              )}
+              <TenDrawReveal data={data} results={results} />
+            </>
           ) : result && resultCard ? (
             <>
               <span
@@ -741,8 +862,26 @@ export function DrawCardDialog({
                 phase === "cue" && tier !== "normal" ? "text-[#ffd98a]" : "text-white/85"
               }`}
             >
-              {phase === "orbit" ? "卡片旋轉中…命運即將揭曉！" : CUE_TEXT[tier]}
+              {phase === "orbit"
+                ? pendingCount === 10
+                  ? "十張卡旋轉中…命運即將揭曉！"
+                  : "卡片旋轉中…命運即將揭曉！"
+                : CUE_TEXT[tier]}
             </p>
+          ) : isTen && result ? (
+            <div key={`text-${cards.drawCount}`} className="card-result-in">
+              <p className="flex items-center justify-center gap-2 text-base font-black">
+                十連抽
+                {newCount > 0 ? `・新卡 ${newCount} 張入手！` : "・這次都是重複卡"}
+                <RarityStars rarity={result.rarity} />
+              </p>
+              <p className="mt-1 text-sm font-bold leading-relaxed text-white/85">
+                {pityTriggered && "保底觸發！"}
+                {newCount > 0
+                  ? `最稀有 ${result.rarity}「${result.name}」，收藏進度 ${cards.collectedCount}/${cards.total}！`
+                  : `保底碎片 +${fragmentsTotal.toLocaleString("zh-TW")}（共 ${cards.fragments.toLocaleString("zh-TW")} 個）`}
+              </p>
+            </div>
           ) : result && resultCard ? (
             <div key={`text-${cards.drawCount}`} className="card-result-in">
               <p className="flex items-center justify-center gap-2 text-base font-black">
@@ -775,26 +914,46 @@ export function DrawCardDialog({
             <FastForward size={18} aria-hidden /> 跳過動畫
           </button>
         ) : (
-          <button
-            type="button"
-            disabled={drawing || !afford}
-            aria-label={
-              afford
-                ? `抽卡一次，花費 ${cards.drawCost} 顆鑽石`
-                : `鑽石不足，抽卡需要 ${cards.drawCost} 顆，目前 ${data.diamonds} 顆`
-            }
-            onClick={handleDraw}
-            className="mt-4 flex w-full items-center justify-center gap-1.5 rounded-2xl bg-gradient-to-b from-[#38b6d9] to-[#2e7dd9] py-3.5 text-base font-black shadow-lg transition-transform active:scale-[0.98] disabled:opacity-45"
-          >
-            <Gem size={18} aria-hidden />
-            {drawing
-              ? "抽卡中…"
-              : afford
-                ? `${result ? "再抽一次" : "抽卡一次"}（${cards.drawCost} 鑽石）`
-                : `鑽石不足（${data.diamonds}/${cards.drawCost}）`}
-          </button>
+          <>
+            <button
+              type="button"
+              disabled={drawing || !affordOne}
+              aria-label={
+                affordOne
+                  ? `抽卡一次，花費 ${cards.drawCost} 顆鑽石`
+                  : `鑽石不足，抽卡需要 ${cards.drawCost} 顆，目前 ${data.diamonds} 顆`
+              }
+              onClick={() => handleDraw(1)}
+              className="mt-4 flex w-full items-center justify-center gap-1.5 rounded-2xl bg-gradient-to-b from-[#38b6d9] to-[#2e7dd9] py-3.5 text-base font-black shadow-lg transition-transform active:scale-[0.98] disabled:opacity-45"
+            >
+              <Gem size={18} aria-hidden />
+              {drawing
+                ? "抽卡中…"
+                : affordOne
+                  ? `${result ? "再抽一次" : "抽卡一次"}（${cards.drawCost} 鑽石）`
+                  : `鑽石不足（${data.diamonds}/${cards.drawCost}）`}
+            </button>
+            <button
+              type="button"
+              disabled={drawing || !affordTen}
+              aria-label={
+                affordTen
+                  ? `抽卡十次，花費 ${cards.drawTenCost} 顆鑽石，一次抽十張`
+                  : `鑽石不足，抽卡十次需要 ${cards.drawTenCost} 顆，目前 ${data.diamonds} 顆`
+              }
+              onClick={() => handleDraw(10)}
+              className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-2xl bg-gradient-to-b from-[#8c5cff] via-[#6d4bd8] to-[#4c2a9e] py-3.5 text-base font-black shadow-[0_8px_24px_rgba(109,75,216,0.45)] ring-1 ring-[#c9a8ff]/50 transition-transform active:scale-[0.98] disabled:opacity-45"
+            >
+              <Sparkles size={18} aria-hidden />
+              {drawing
+                ? "抽卡中…"
+                : affordTen
+                  ? `${result ? "再抽十次" : "抽卡十次"}（${cards.drawTenCost} 鑽石）`
+                  : `鑽石不足（${data.diamonds}/${cards.drawTenCost}）`}
+            </button>
+          </>
         )}
-        {!afford && !animating && (
+        {!affordOne && !animating && (
           <p className="mt-2 text-center text-xs font-bold text-[#ffd98a]">
             樂團對戰獲勝可以隨機獲得 1~5 顆鑽石喔！
           </p>
