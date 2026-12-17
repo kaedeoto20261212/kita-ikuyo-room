@@ -41,7 +41,12 @@ const timeFmt = new Intl.DateTimeFormat("zh-TW", {
 });
 
 async function boardFetch(path: string, init?: RequestInit) {
-  const res = await fetch(`${BOARD_ORIGIN}${path}`, init);
+  let res: Response;
+  try {
+    res = await fetch(`${BOARD_ORIGIN}${path}`, init);
+  } catch {
+    throw new Error("連不上留言板，檢查網路後再試一次");
+  }
   const data = (await res.json().catch(() => null)) as
     | Record<string, unknown>
     | null;
