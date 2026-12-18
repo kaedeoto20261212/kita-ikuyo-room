@@ -232,6 +232,13 @@ import letMeHearAudio from "./assets/song-let-me-hear.mp3";
 import faintAudio from "./assets/song-faint.mp3";
 import numbAudio from "./assets/song-numb.mp3";
 import newDivideAudio from "./assets/song-new-divide.mp3";
+import ratatataAudio from "./assets/song-ratatata.mp3";
+import paPaYaAudio from "./assets/song-pa-pa-ya.mp3";
+import megitsuneAudio from "./assets/song-megitsune.mp3";
+import roadOfResistanceAudio from "./assets/song-road-of-resistance.mp3";
+import headbangAudio from "./assets/song-headbangeeeeerrrrr.mp3";
+import distortionBmAudio from "./assets/song-distortion-bm.mp3";
+import lightAndDarknessAudio from "./assets/song-light-and-darkness.mp3";
 
 // Audio file per song id (server/src/rhythm.ts catalog order:
 // 青春情結 plus the 13 songs 玩家 supplied 2026-12-15, then
@@ -260,6 +267,13 @@ const SONG_AUDIO: Record<string, string> = {
   faint: faintAudio,
   numb: numbAudio,
   new_divide: newDivideAudio,
+  ratatata: ratatataAudio,
+  pa_pa_ya: paPaYaAudio,
+  megitsune: megitsuneAudio,
+  road_of_resistance: roadOfResistanceAudio,
+  headbangeeeeerrrrr: headbangAudio,
+  distortion_bm: distortionBmAudio,
+  light_and_darkness: lightAndDarknessAudio,
 };
 
 type Room = ApiResponse<typeof api, "getRoom">;

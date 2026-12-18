@@ -1100,6 +1100,16 @@
   "sha256": "6929a57ca676177b410e9fbcb5e7b1e8d1a0cc133f0f52d146618059ecf3bd5c"
  },
  {
+  "name": "distortion_bm-hefadj27.chart",
+  "bytes": 6602,
+  "sha256": "ef1e9104ab1cf4dc6576917f31f41bd8d7a0c3c28ede8a107e0e09113ab886d3"
+ },
+ {
+  "name": "distortion_bm_normal-4506wdxp.chart",
+  "bytes": 2678,
+  "sha256": "e1795ffb98e3e8055a5d78f277f37e2a68e33e0cdb8b0bdc9328dfda0b31ac53"
+ },
+ {
   "name": "distortion_normal-x4rn384y.chart",
   "bytes": 2920,
   "sha256": "ee7701a68d011a8ec37b28af58f495984b23d739c1628fe42639dc504fe163a0"
@@ -1433,6 +1443,16 @@
   "name": "guitar_to_kodoku_normal-4y1pm2ee.chart",
   "bytes": 3333,
   "sha256": "0e1224101aa314e9501dcac0c9a7b4b9b4180e423da40b5a03ed9710afff17e6"
+ },
+ {
+  "name": "headbangeeeeerrrrr-wzsnbnf1.chart",
+  "bytes": 9440,
+  "sha256": "1ba09ae9ca2e471df179dd840d97026b2a87a31c995cabb73653c27dc776e834"
+ },
+ {
+  "name": "headbangeeeeerrrrr_normal-x2yhft79.chart",
+  "bytes": 3971,
+  "sha256": "662f670c20dafd1e29d4e9ec1be4c6448e1999215ba217a7da40334501b03d22"
  },
  {
   "name": "himitsu_kichi-cqzxktvy.chart",
@@ -2405,6 +2425,16 @@
   "sha256": "6d488a6482896bd0437cfc8f9440cd976f4342edb6da181508aecbc7f2b0318f"
  },
  {
+  "name": "light_and_darkness-bhmh8srp.chart",
+  "bytes": 8492,
+  "sha256": "37686da52a21813958a75522a3ff917f8a9253cdfcfd4b80b51ecaff4b762eb9"
+ },
+ {
+  "name": "light_and_darkness_normal-3qp64gec.chart",
+  "bytes": 3437,
+  "sha256": "14fb4964715f9c1a6d1faa301f8e7843fcaeb891b58f9005125188d1eadc5b8d"
+ },
+ {
   "name": "live3_01-5qfghmvc.webp",
   "bytes": 134128,
   "sha256": "bbb0560b653306a2a73e8d9d3142eeb28e701862b0912c8bddfa44a898e99fcb"
@@ -2548,6 +2578,16 @@
   "name": "mall_taipei101-bzv1hsxs.webp",
   "bytes": 90138,
   "sha256": "04c0b7744c6c82172146505181936dcf31a4fa8d8126f6b93202c87ee954bc54"
+ },
+ {
+  "name": "megitsune-e19np012.chart",
+  "bytes": 9137,
+  "sha256": "8920f978796c387ab42e09c70060065e37dc31bf874a68350bafa9d1b0765b19"
+ },
+ {
+  "name": "megitsune_normal-ergsejrz.chart",
+  "bytes": 3942,
+  "sha256": "f1ef4c1f08dd59f5b5c6047b72dc0ff60ff22f4bc59c0f75c996c6028104c298"
  },
  {
   "name": "member-bocchi-t4pbvp0j.webp",
@@ -3955,6 +3995,16 @@
   "sha256": "55d6659edbfda4a1dc197042c17cd2c2efeb4ee23a3ca264382d7cc37c047ff1"
  },
  {
+  "name": "pa_pa_ya-ezq2bwhp.chart",
+  "bytes": 8224,
+  "sha256": "8eeaf7195491e6a5159cb8b51260a27c9a890c9d7c37308a0ef75a04bd727b25"
+ },
+ {
+  "name": "pa_pa_ya_normal-5etn43tv.chart",
+  "bytes": 3322,
+  "sha256": "f4918d4da622085d84bb147937cab1ccddb77490933ba26a24bd5dc7a5178dce"
+ },
+ {
   "name": "rana_lr_1-seqtt016.webp",
   "bytes": 100124,
   "sha256": "8ce17b7864f5c8c198984674b793a1b2ef620ed671d81b70e567d7736b8f8a6a"
@@ -4030,6 +4080,16 @@
   "sha256": "f19033a7349582632f5f5392974dd13ebdbfd8704c6661c7e6f677d3b00ad9d0"
  },
  {
+  "name": "ratatata-r503y103.chart",
+  "bytes": 7600,
+  "sha256": "5c031f515c54d60166b69be9874c26c4aba2a10f90a35a6b896a1f2e77aa9dae"
+ },
+ {
+  "name": "ratatata_normal-pvc96g1r.chart",
+  "bytes": 3078,
+  "sha256": "e1632de55052dd4dd41311ca86e82d0bb37248795c1d5e189374459a72aacf10"
+ },
+ {
   "name": "reminiscence-ye5xe5v4.chart",
   "bytes": 9918,
   "sha256": "2c2d140353f36ea1a2aada1f9fb072ecf12066a0541d3a5719b663ac3de8b703"
@@ -4068,6 +4128,16 @@
   "name": "rest_3-1epj7rat.mp3",
   "bytes": 43677,
   "sha256": "55e304abc02ec28d5267c5e1de5d2f0b5d5ab81b8ec50e05ae300ac0fa96ce19"
+ },
+ {
+  "name": "road_of_resistance-60hh4wr8.chart",
+  "bytes": 19807,
+  "sha256": "a84da1a045fb0c2b3d4ce7e1d812cc43079709949fd9f2fe409a415a7e3f30ea"
+ },
+ {
+  "name": "road_of_resistance_normal-c1h9rbh5.chart",
+  "bytes": 8600,
+  "sha256": "629f780bb4b90f07694339ed4e59e3f6ac06eef48f3d9cf198627f64781ca93a"
  },
  {
   "name": "room-akihabara-3d87yxc1.webp",
@@ -5042,22 +5112,27 @@
  {
   "name": "song-ano-band-tcmmkqjh.mp3",
   "bytes": 5132165,
-  "sha256": "cdbca20413eea59ef251e55439c3253cafc1a1ae9340376d609b7dd175c8da5f"
+  "sha256": "ec0b7b16f8755174052ee0662672f1b97fcffa28015b561c731e5a61ef7ba6a4"
  },
  {
   "name": "song-chiisana-umi-gn93p3pt.mp3",
   "bytes": 5374164,
-  "sha256": "3530da18e15e8e7cdaef4f429ff854108a901d666588ab8de1a6147a61318c97"
+  "sha256": "5503859eb43b05c4a8a0783e76cad43d6299bafaaf591962992860e4c70294c1"
  },
  {
   "name": "song-clamor-a83ccxh3.mp3",
   "bytes": 6364100,
-  "sha256": "b3108f290dcea159030775194985e41248611b2743f15d998af314e88c2fdbd9"
+  "sha256": "1854e8ede8adec8cef751068a3ac9d2119f28cb53d1afbca3e5d955b657d4c3b"
+ },
+ {
+  "name": "song-distortion-bm-eyrfhcq4.mp3",
+  "bytes": 4430620,
+  "sha256": "2b1a28ef1c768f000177bd7cdb33c3abf909034b3f5677b70f418546b3d78b2f"
  },
  {
   "name": "song-distortion-wzyywma5.mp3",
   "bytes": 4885151,
-  "sha256": "1ce7e34a2001e9c822b6b029e93420043361908ff3da77c6460ace22ecf59f6b"
+  "sha256": "31dfb8527a710fa43b5668edac07c14dc637726ad9776d74fc0402b073fee38f"
  },
  {
   "name": "song-faint-38qx5p4x.mp3",
@@ -5067,57 +5142,72 @@
  {
   "name": "song-guitar-to-kodoku-emc9g6qc.mp3",
   "bytes": 5496417,
-  "sha256": "7b364ab416cf11dd967c6e39728b0e72c15b585cb84178cc7a1f334eb23afc15"
+  "sha256": "e0e2d09bb98d1567bd8b70387eb317b55e3a0cbf3ad46f20e7ec03f061a665b8"
+ },
+ {
+  "name": "song-headbangeeeeerrrrr-4zqcvb7y.mp3",
+  "bytes": 6054931,
+  "sha256": "3a2e958988b0ee55b7f7e1a1bca6b2f4b09e94ea572bac039b5df84e6bf2f225"
  },
  {
   "name": "song-himitsu-kichi-j445vgw0.mp3",
   "bytes": 5575411,
-  "sha256": "9fa224ecee9b3c1f7dc7805bd861f5b5d2d3af3a41dd2cf3373cb2b49c85d193"
+  "sha256": "d71d0789cde256f6676ae4ded3baf914a27f6201d5f9fdf5208c8eb6a8874966"
  },
  {
   "name": "song-hitoribocchi-tokyo-a2yjw447.mp3",
   "bytes": 5575411,
-  "sha256": "d000f231b225966650cf9f181d6539dda022dc6020729718b116c2a8e3053228"
+  "sha256": "5968941bff26cc873287eebc60f47a1970814a73f3c99a89610e93db7ef9b86d"
  },
  {
   "name": "song-inmu-king-paf1k589.mp3",
   "bytes": 5931512,
-  "sha256": "102748a14880a6b5b65306285fe157fe04b23a4f7916ae04d3fe31478f0cc34f"
+  "sha256": "6eefd7d9ffefac39ab717b58b51758b623c42406250084d904787787a78482cb"
  },
  {
   "name": "song-jump-around-5mk75wyp.mp3",
   "bytes": 4935306,
-  "sha256": "3fe7173dc756d051eaf398f196eb5ab1bcdc001ec22ec27a3566351722661943"
+  "sha256": "1d4829bcf7427be074900ae67c9b03b7fe1ee87ed162f320752e4e92e658e4de"
  },
  {
   "name": "song-just-awake-cy7aky94.mp3",
   "bytes": 5258806,
-  "sha256": "bd277fbe3149cb9d7a7bdbd8840d5e543f0656344d8e44daa31af0018e77d0b8"
+  "sha256": "ed1996eddfb8a479fbf55b6dd5cd6266dfdbdbe1f6ffc0e09700e1c53734544e"
  },
  {
   "name": "song-korogaru-iwa-tsan12r0.mp3",
   "bytes": 6524596,
-  "sha256": "032edcfa683c406429b44bc3d55da90eadfb2cc7869b070178a1b9d2f41ee903"
+  "sha256": "c60f42880125b5911196224ed49f55e21c3e1a42e9e91f4bcdc7a6f05e203e81"
  },
  {
   "name": "song-let-me-hear-22cjez4d.mp3",
   "bytes": 5454704,
-  "sha256": "b18c85c2e410c88683e78937b4996d6683a7d9f518cb651d48cade9c567a6093"
+  "sha256": "87bd305cdd785b823cd779d794594a53f701dcfef019828c8ab73e6b4a6dfb2c"
+ },
+ {
+  "name": "song-light-and-darkness-v6xd5sbz.mp3",
+  "bytes": 5725875,
+  "sha256": "30e91b6852b6bfa37666d02d025515f2cf2fb798924c9591a710553cd2c448ba"
  },
  {
   "name": "song-love-song-zeymkscy.mp3",
   "bytes": 4537200,
-  "sha256": "a7e62680ca543a5ea9e82e62cdae678846ae89011cbbd3d518708d60c04c4cfd"
+  "sha256": "550b57490ea49a53c49df3eb9b55e5813a445573f248f9ebdbe097fb6ac498a9"
+ },
+ {
+  "name": "song-megitsune-ch56typg.mp3",
+  "bytes": 5910772,
+  "sha256": "6362897f6003491b46d5755d0e2d5a3405b3fa63de909c97a935e386c7fcb16c"
  },
  {
   "name": "song-nani-ga-warui-a9sk4rvz.mp3",
   "bytes": 5458174,
-  "sha256": "d0fcd6cb6cfb9b6196013cf8936756f37df9f712e9f0c350ae70e31f7b7847bf"
+  "sha256": "a2bb34f3502dc95ef8e25ab5a97e6c847fc9ca1aa7e8a5e8ced55979368e5575"
  },
  {
   "name": "song-new-divide-t08103xd.mp3",
   "bytes": 6429302,
-  "sha256": "468055d76609a8d1d7fed7db92ba66e5091d26aeccb19aa001a7a02a70cce2f0"
+  "sha256": "b7c0e2dc063cda4b7ca020c9338f915f3a7f1a64b4b8f6f2fd4eb31aa9b3362b"
  },
  {
   "name": "song-numb-6vt0ghww.mp3",
@@ -5125,29 +5215,44 @@
   "sha256": "723a5d9b43abbd3d7c3fe95f5ed60ece0a54ace789a390d7a99861418b857e75"
  },
  {
+  "name": "song-pa-pa-ya-8pqm259a.mp3",
+  "bytes": 5628954,
+  "sha256": "afb76661acdbafab42aaae199e8e8820bc0aa800bdd869f1fa760ea54007cd3f"
+ },
+ {
+  "name": "song-ratatata-r2vprxnj.mp3",
+  "bytes": 5171857,
+  "sha256": "1419634b071c3b6a5a07bc0a14215bb9037bf66b2c225d9b6f91dcf5afe2bb5d"
+ },
+ {
   "name": "song-reminiscence-6k1vpbea.mp3",
   "bytes": 6612368,
-  "sha256": "111caf376ab8326737a4cb20b0bb9e49637d9c03e7a6e9d436813426f4fc18da"
+  "sha256": "e438ed0bf7c75d98c213b79697103d80d68eeab3c18811843c52341d937994e7"
+ },
+ {
+  "name": "song-road-of-resistance-nx7bge71.mp3",
+  "bytes": 12145729,
+  "sha256": "33bdb28805b0bf4705046fdaaff1b62e2e3eda83200f5473baf18d3fce089bf7"
  },
  {
   "name": "song-seisyun-complex-da4yrptr.mp3",
   "bytes": 4995923,
-  "sha256": "6ae3f0f939519d4d46a1010c53ee42f9df98db19ba7f706205655df39506fa34"
+  "sha256": "c9d128008496dfc21ea2c37ad8a9c900a182fc2789052fe1f0db77c36842cc8e"
  },
  {
   "name": "song-seiza-ni-naretara-sme8xtdv.mp3",
   "bytes": 6197334,
-  "sha256": "3346bf14cb25189f528286525cb9cf5ca4fa19278a7e6aab1e7621fc4003eb20"
+  "sha256": "6c409eac1ee24f70ba3929185ae1855ba0d052afc0efac859bf0022341da4bab"
  },
  {
   "name": "song-stray-in-chaos-w7bmmmav.mp3",
   "bytes": 5436230,
-  "sha256": "2f09c43593de9077acbf3e3b41ecc4bf415050a25701799b536d6b6eb8c632c5"
+  "sha256": "dedad03a68e3a7095085149d0baa09372611282c58bf242e6947745b8cf8cb13"
  },
  {
   "name": "song-wasurete-yaranai-hmsy89hy.mp3",
   "bytes": 5361625,
-  "sha256": "602e4e4bb4d2efaaa8801853a272f032a0b87ba55148c43647ea84db1b04c2ec"
+  "sha256": "caa5c25909a9277ceee2357e0b814788a7cecec2466de0ae7f7ee587543618a4"
  },
  {
   "name": "soyo_lr_1-ycq033nt.webp",

@@ -116,6 +116,27 @@ export const RHYTHM_SONGS: RhythmSong[] = [
   { id: "faint", title: "昏厥", band: "聯合公園", bpm: 135, noteCount: 693, normalNoteCount: 277, durationSec: 167 },
   { id: "numb", title: "麻木感", band: "聯合公園", bpm: 110, noteCount: 775, normalNoteCount: 310, durationSec: 186 },
   { id: "new_divide", title: "新界", band: "聯合公園", bpm: 118, noteCount: 1113, normalNoteCount: 445, durationSec: 268 },
+  // BABYMETAL pair added 2026-12-18 from files 玩家 supplied,
+  // charted at both difficulties in one go per the standing rule
+  // (RATATATA 140 BPM offset 0.011s, tail silence trimmed to
+  // 215s; PA PA YA!! 118.5 BPM offset 0.058s, trimmed to
+  // 234.4s; both re-encoded 192kbps like the rest, offsets
+  // measured on the shipped files).
+  { id: "ratatata", title: "RATATATA", band: "BABYMETAL", bpm: 140, noteCount: 890, normalNoteCount: 356, durationSec: 215 },
+  { id: "pa_pa_ya", title: "PA PA YA!!", band: "BABYMETAL", bpm: 118.5, noteCount: 970, normalNoteCount: 388, durationSec: 234 },
+  // 狐狸假面 142 BPM constant but sections re-anchor by whole
+  // 16ths, and 抗爭之路 is the 205 BPM live take (506s after
+  // trimming outro crowd) whose sections re-anchor too — both
+  // use multi-segment charts like the Las Vegas songs.
+  { id: "megitsune", title: "狐狸假面", band: "BABYMETAL", bpm: 142, noteCount: 1016, normalNoteCount: 406, durationSec: 246 },
+  { id: "road_of_resistance", title: "抗爭之路", band: "BABYMETAL", bpm: 205, noteCount: 2100, normalNoteCount: 840, durationSec: 506 },
+  // 甩頭狂熱者 (185 BPM live take, 9s near-silent intro trimmed,
+  // sections re-anchor) and 失真 (195 BPM, clean single grid),
+  // added the same day; all six BABYMETAL files loudness-
+  // normalised to ~-8.5 LUFS like the rest of the catalog.
+  { id: "headbangeeeeerrrrr", title: "甩頭狂熱者", band: "BABYMETAL", bpm: 185, noteCount: 1044, normalNoteCount: 418, durationSec: 252 },
+  { id: "distortion_bm", title: "失真", band: "BABYMETAL", bpm: 195, noteCount: 764, normalNoteCount: 306, durationSec: 185 },
+  { id: "light_and_darkness", title: "光與黑暗", band: "BABYMETAL", bpm: 128, noteCount: 988, normalNoteCount: 396, durationSec: 239 },
 ];
 
 export const RHYTHM_FIRST_CLEAR_COINS = 100;

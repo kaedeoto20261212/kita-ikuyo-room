@@ -71,6 +71,13 @@
 // <songId>_normal.chart （普通） in the same shape, register both
 // URLs in CHART_URLS below, and add the catalog entry (with
 // matching noteCount + normalNoteCount) in server/src/rhythm.ts.
+// Loudness standard (玩家 2026-12-18): every song file is
+// normalised to about -8.5 LUFS integrated before shipping —
+// measure with ffmpeg loudnorm, then shift the MP3 global_gain
+// fields (mp3gain-style, 1.5dB steps, no re-encode) so the
+// timing/offset and file size are untouched and playback needs
+// no gain code. All songs were brought to -7.8~-9.2 LUFS
+// that day (from a -2.4~-14.4 spread); new songs follow suit.
 //
 // Encoding inside each .chart file: notes are [slot16, lane].
 //   slot16: 16th-note index from the offset (t = offset + slot16 * 60/BPM/4)
@@ -221,6 +228,20 @@ import numbChart from "./assets/charts/numb.chart";
 import numbChartNormal from "./assets/charts/numb_normal.chart";
 import newDivideChart from "./assets/charts/new_divide.chart";
 import newDivideChartNormal from "./assets/charts/new_divide_normal.chart";
+import ratatataChart from "./assets/charts/ratatata.chart";
+import ratatataChartNormal from "./assets/charts/ratatata_normal.chart";
+import paPaYaChart from "./assets/charts/pa_pa_ya.chart";
+import paPaYaChartNormal from "./assets/charts/pa_pa_ya_normal.chart";
+import megitsuneChart from "./assets/charts/megitsune.chart";
+import megitsuneChartNormal from "./assets/charts/megitsune_normal.chart";
+import roadOfResistanceChart from "./assets/charts/road_of_resistance.chart";
+import roadOfResistanceChartNormal from "./assets/charts/road_of_resistance_normal.chart";
+import headbangChart from "./assets/charts/headbangeeeeerrrrr.chart";
+import headbangChartNormal from "./assets/charts/headbangeeeeerrrrr_normal.chart";
+import distortionBmChart from "./assets/charts/distortion_bm.chart";
+import distortionBmChartNormal from "./assets/charts/distortion_bm_normal.chart";
+import lightAndDarknessChart from "./assets/charts/light_and_darkness.chart";
+import lightAndDarknessChartNormal from "./assets/charts/light_and_darkness_normal.chart";
 
 /** Chart data file per song id + difficulty (server/src/rhythm.ts
  * catalog order). 困難 = <songId>.chart, 普通 = <songId>_normal.chart. */
@@ -248,6 +269,13 @@ const CHART_URLS: Record<RhythmDifficulty, Record<string, string>> = {
     faint: faintChart,
     numb: numbChart,
     new_divide: newDivideChart,
+    ratatata: ratatataChart,
+    pa_pa_ya: paPaYaChart,
+    megitsune: megitsuneChart,
+    road_of_resistance: roadOfResistanceChart,
+    headbangeeeeerrrrr: headbangChart,
+    distortion_bm: distortionBmChart,
+    light_and_darkness: lightAndDarknessChart,
   },
   normal: {
     seisyun_complex: seisyunChartNormal,
@@ -272,6 +300,13 @@ const CHART_URLS: Record<RhythmDifficulty, Record<string, string>> = {
     faint: faintChartNormal,
     numb: numbChartNormal,
     new_divide: newDivideChartNormal,
+    ratatata: ratatataChartNormal,
+    pa_pa_ya: paPaYaChartNormal,
+    megitsune: megitsuneChartNormal,
+    road_of_resistance: roadOfResistanceChartNormal,
+    headbangeeeeerrrrr: headbangChartNormal,
+    distortion_bm: distortionBmChartNormal,
+    light_and_darkness: lightAndDarknessChartNormal,
   },
 };
 
