@@ -24,6 +24,9 @@ export interface SaveMeta {
   playerName: string | null;
   weatherPlace: WeatherPlace;
   createdAt: string;
+  // Set once the 2026-12-18 rank-curve grandfathering below has run
+  // for this save, so it never re-snapshots under the new curve.
+  rankCurve20261218?: boolean;
 }
 
 export const TAICHUNG: WeatherPlace = {
@@ -182,7 +185,33 @@ async function decryptToStore(text: string): Promise<Store> {
         ? meta.weatherPlace
         : { ...TAICHUNG },
     createdAt: meta.createdAt ?? new Date().toISOString(),
+    rankCurve20261218: meta.rankCurve20261218 === true,
   };
+  // 2026-12-18 rank curve redo: snapshot the rank held under the OLD
+  // thresholds into rankFloor (max with any earlier floor) the first
+  // time an existing save loads, so the new curve never demotes an
+  // existing player — mirrors the main room's migration 0033.
+  if (!s.meta.rankCurve20261218) {
+    s.meta.rankCurve20261218 = true;
+    if (s.petState) {
+      const exp = typeof s.petState.battleExp === "number" ? s.petState.battleExp : 0;
+      const rep = typeof s.petState.reputation === "number" ? s.petState.reputation : 0;
+      const OLD_RANKS: Array<[number, number]> = [
+        [0, 0], [67, 30], [224, 95], [565, 232], [1247, 500],
+        [2799, 1089], [6074, 2292], [13293, 4864], [29336, 10394],
+        [64772, 22218], [144838, 48087], [325858, 104714],
+        [739429, 229969], [1693879, 509828], [3910516, 1139070],
+        [9357427, 2635557], [23075380, 6283013], [57879780, 15239879],
+        [151990201, 38674094], [409576598, 100744062],
+        [1129729355, 268681244], [3388850672, 778225670],
+        [11161781490, 2473681252], [321418504500, 67651905700],
+      ];
+      let idx = 0;
+      OLD_RANKS.forEach(([e, r], i) => { if (exp >= e && rep >= r) idx = i; });
+      const floor = typeof s.petState.rankFloor === "number" ? s.petState.rankFloor : 0;
+      s.petState.rankFloor = Math.max(floor, idx);
+    }
+  }
   return s;
 }
 

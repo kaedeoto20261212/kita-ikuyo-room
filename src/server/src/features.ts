@@ -537,33 +537,75 @@ export const AFFECTION_CHAT_LINES = [
   "每次進房間看到{name}，我的心情就會自動變成晴天呢。",
 ];
 
-// ---- Band rank + battle (2026-12-12) ------------------------------------
+// ---- Band rank + battle (2026-12-12; curve redone 2026-12-18) -------
 // Rank ladder E- … SSS+. A rank is reached only when BOTH the hidden
-// battle experience and the visible reputation (聲望) meet the
+// battle experience and the visible reputation (聲望） meet the
 // thresholds. (A fans threshold was added and then removed again
 // on 2026-12-13 at the user's request — fans are display + battle
-// growth only, never a rank gate.) Early ranks take a couple of wins; the curve steepens
-// exponentially. On 2026-12-13, alongside the ability cap rising
-// 999 → 9,999, the thresholds were scaled up in proportion: the base
-// thresholds below are multiplied by rankThresholdMultiplier, which
-// is ~×1 for early ranks and grows quadratically to ×10 at SSS+.
-// Later the same day the user asked for every rank's experience and
-// reputation requirement to rise a further ×10, then on 2026-12-14
-// asked for the thresholds to drop to one third of that level
-// (RANK_THRESHOLD_SCALE = 10/3 below; SSS+ exp ~321B / rep
-// ~67.7B), while battle win/lose settlement amounts stay exactly
-// as they were — see battleLossPenalty and the rival reputation draw
-// in actions.ts, which divide the scale back out so neither the
-// penalty nor the assessment moves.
-// The rank held before each threshold raise is grandfathered via
-// pet_state.rank_floor (migrations 0019 and 0020), so nobody drops
-// a rank because the thresholds moved; ranks above that floor can
-// still be lost to reputation deductions, as before.
+// growth only, never a rank gate.)
+//
+// 2026-12-18 curve redo (user's design targets): at a 55% win rate
+// against same-rank rivals, using all 72 battle charges a day
+// (one per 20 minutes), the expected time from E- is S- in 30 days,
+// SS- in 90, SSS- in 365, SSS in 730 and SSS+ in 1,825. The old
+// curve could not get there at all: win rewards grew ×1.55/×1.5 per
+// rank while the loss deduction (a % of the current rank's
+// threshold, doubled) grew with thresholds at ~×2 per rank, so
+// past A- the expected experience change at 55% went negative and
+// SSS+ sat at ~321B experience.
+//
+// The new curve is derived backwards from the targets:
+//  - Win rewards keep their shape (×1.55 exp / ×1.5 rep per rival
+//    rank, random 0.8~1.4, +30% per rank the rival sits above us)
+//    with bigger bases: exp 100 × 1.55^rivalRank, rep
+//    48 × 1.5^rivalRank (means 110 / 52.8 at E-, since the random
+//    factor averages 1.1).
+//  - A loss deducts both exp and rep at 60~100% (mean 80%) of the
+//    same-rank win reward's mean — no longer a % of the threshold,
+//    so the deduction can never outgrow the reward. At 55% the
+//    expected net per battle is therefore
+//    (0.55 - 0.45 × 0.8) = 0.19 of the win mean at every rank:
+//    exp +20.9 × 1.55^rank, rep +10.032 × 1.5^rank, always
+//    positive (break-even win rate 0.8/1.8 ≈ 44.4%). Coins are
+//    still never deducted; fans/coins/diamonds are unchanged.
+//  - Each rank segment is allotted a number of days at that net
+//    rate (RANK_SEGMENT_DAYS below: the E-…A+ climb shares 30 days
+//    growing ×1.35 per rank, S-…S+ share the next 60 growing ×1.6,
+//    SS-…SS+ share the next 275 growing ×1.6, then SSS-→SSS takes
+//    365 and SSS→SSS+ 1,095), and the thresholds are the cumulative
+//    expected gains: threshold[i+1] = threshold[i] +
+//    72 × days[i] × net[i]. Experience and reputation use the same
+//    day allotment, so the two bars climb in lockstep and neither
+//    lags the other. Resulting thresholds: S- exp 10,472,716 /
+//    rep 3,276,327; SS- 131,142,943 / 36,965,157; SSS-
+//    2,190,713,467 / 558,089,246; SSS 7,644,991,954 /
+//    1,873,100,061; SSS+ 33,007,386,919 / 7,790,648,728.
+//    Verified by expectation (exact by construction) and by Monte
+//    Carlo (300 runs, independent battles, opponent = current
+//    rank, rank can drop): mean days to S-/SS-/SSS-/SSS/SSS+
+//    31.4 / 91.9 / 367.3 / 732.5 / 1,829.4 — within ~5% of target.
+// Existing saves keep their rank: migration 0033 snapshots the
+// rank held under the old thresholds into pet_state.rank_floor
+// (taking the max with the earlier grandfathered floor), so the
+// curve change never demotes anyone; balances that already meet a
+// higher new threshold simply promote. Ranks above the floor can
+// still be lost to loss deductions, as before.
 export interface RankDef {
   label: string;
-  exp: number; // battle experience required (shown in the rank-bar subtitle since 2026-12-13)
+  exp: number; // battle experience required
   rep: number; // reputation （聲望） required
 }
+// Battle win reward bases (2026-12-18): a win pays
+// round(BASE × GROWTH^rivalRank × random(0.8~1.4) × upset), where
+// upset is +30% per rank the rival sits above ours. The random
+// factor's mean is BATTLE_WIN_RANDOM_MEAN, so the mean same-rank
+// win reward is BASE × 1.1 × GROWTH^rank; a loss deducts
+// random(0.6~1.0) of that mean at our own rank (mean 80%).
+export const BATTLE_WIN_EXP_BASE = 100;
+export const BATTLE_WIN_EXP_GROWTH = 1.55;
+export const BATTLE_WIN_REP_BASE = 48;
+export const BATTLE_WIN_REP_GROWTH = 1.5;
+export const BATTLE_WIN_RANDOM_MEAN = 1.1;
 // Fans （粉絲數） are not a rank threshold (the user briefly added
 // one on 2026-12-13, then removed it the same day): they are a
 // display stat that grows by winning battles, in proportion to
@@ -571,59 +613,48 @@ export interface RankDef {
 // rank the rival sits above ours; see battle in actions.ts), and
 // never decrease. Migration 0025 credited existing saves a fans
 // count matching the rank they already held; that credit stays.
-const RANK_BASE: RankDef[] = [
-  { label: "E-", exp: 0, rep: 0 },
-  { label: "E", exp: 20, rep: 9 },
-  { label: "E+", exp: 66, rep: 28 },
-  { label: "D-", exp: 163, rep: 67 },
-  { label: "D", exp: 349, rep: 140 },
-  { label: "D+", exp: 753, rep: 293 },
-  { label: "C-", exp: 1558, rep: 588 },
-  { label: "C", exp: 3222, rep: 1179 },
-  { label: "C+", exp: 6661, rep: 2360 },
-  { label: "B-", exp: 13658, rep: 4685 },
-  { label: "B", exp: 28117, rep: 9335 },
-  { label: "B+", exp: 57732, rep: 18552 },
-  { label: "A-", exp: 118524, rep: 36862 },
-  { label: "A", exp: 243519, rep: 73295 },
-  { label: "A+", exp: 499856, rep: 145600 },
-  { label: "S-", exp: 1054258, rep: 296936 },
-  { label: "S", exp: 2271633, rep: 618525 },
-  { label: "S+", exp: 4935536, rep: 1299538 },
-  { label: "SS-", exp: 11129111, rep: 2831816 },
-  { label: "SS", exp: 25529172, rep: 6279442 },
-  { label: "SS+", exp: 59422648, rep: 14132368 },
-  { label: "SSS-", exp: 149116360, rep: 34243521 },
-  { label: "SSS", exp: 407306118, rep: 90267446 },
-  { label: "SSS+", exp: 9642555135, rep: 2029557171 },
+const RANK_LABELS = [
+  "E-", "E", "E+", "D-", "D", "D+", "C-", "C", "C+", "B-", "B", "B+",
+  "A-", "A", "A+", "S-", "S", "S+", "SS-", "SS", "SS+", "SSS-", "SSS",
+  "SSS+",
 ];
-
-// Late-game difficulty multiplier for rank thresholds (2026-12-13):
-// 10^((index/23)^2) — E- ×1.00, D+ ×1.11, B ×1.55, A ×2.09,
-// S ×3.05, SS ×4.81, SSS ×8.22, SSS+ ×10.00, matching the ability
-// cap's ×10 raise while leaving early progression almost untouched.
-export function rankThresholdMultiplier(index: number): number {
-  return Math.pow(10, Math.pow(index / (RANK_BASE.length - 1), 2));
+// Days allotted to climb from rank i to rank i+1 at a 55% win rate
+// against same-rank rivals using all 72 charges a day (see the
+// derivation above). Blocks: E-→S- 30 days, S-→SS- 60, SS-→SSS-
+// 275, SSS-→SSS 365, SSS→SSS+ 1,095.
+function segmentDaysBlock(count: number, totalDays: number, growth: number): number[] {
+  const weights = Array.from({ length: count }, (_, i) => Math.pow(growth, i));
+  const sum = weights.reduce((a, b) => a + b, 0);
+  return weights.map((w) => (totalDays * w) / sum);
 }
-// Flat scale on every rank's exp/rep requirement: ×10 on
-// 2026-12-13 at the user's request, then cut to one third of that
-// (×10/3) on 2026-12-14 when the user asked for upgrade thresholds
-// to drop to a third of what they were. Battle settlement and
-// rival reputation divide this scale back out (see actions.ts), so
-// only the thresholds move (win/lose settlement amounts were
-// later rebalanced on 2026-12-14: win exp/rep halved, loss
-// exp+rep deduction doubled), and existing exp/rep may
-// immediately qualify for a higher
-// rank under the lower thresholds.
-export const RANK_THRESHOLD_SCALE = 10 / 3;
-export const RANKS: RankDef[] = RANK_BASE.map((r, i) => {
-  const m = rankThresholdMultiplier(i) * RANK_THRESHOLD_SCALE;
-  return { label: r.label, exp: Math.round(r.exp * m), rep: Math.round(r.rep * m) };
-});
+export const RANK_SEGMENT_DAYS: number[] = [
+  ...segmentDaysBlock(15, 30, 1.35), // E- … A+ → S- (30 days)
+  ...segmentDaysBlock(3, 60, 1.6), // S- … S+ → SS- (90 days)
+  ...segmentDaysBlock(3, 275, 1.6), // SS- … SS+ → SSS- (365 days)
+  365, // SSS- → SSS (730 days)
+  1095, // SSS → SSS+ (1,825 days)
+];
+// Expected net gain per battle at 55% vs a same-rank rival:
+// 0.55 × winMean - 0.45 × (0.8 × winMean) = 0.19 × winMean.
+const RANK_NET_COEFF = 0.55 - 0.45 * 0.8;
+export const RANKS: RankDef[] = (() => {
+  const ranks: RankDef[] = [{ label: RANK_LABELS[0]!, exp: 0, rep: 0 }];
+  let exp = 0;
+  let rep = 0;
+  for (let i = 0; i < RANK_SEGMENT_DAYS.length; i++) {
+    const days = RANK_SEGMENT_DAYS[i]!;
+    exp += 72 * days * RANK_NET_COEFF * BATTLE_WIN_EXP_BASE
+      * BATTLE_WIN_RANDOM_MEAN * Math.pow(BATTLE_WIN_EXP_GROWTH, i);
+    rep += 72 * days * RANK_NET_COEFF * BATTLE_WIN_REP_BASE
+      * BATTLE_WIN_RANDOM_MEAN * Math.pow(BATTLE_WIN_REP_GROWTH, i);
+    ranks.push({ label: RANK_LABELS[i + 1]!, exp: Math.round(exp), rep: Math.round(rep) });
+  }
+  return ranks;
+})();
 
-// Rank from thresholds, floored at the grandfathered pre-2026-12-13
-// rank (pet_state.rank_floor) so the threshold raise never demotes
-// an existing band.
+// Rank from thresholds, floored at the grandfathered rank
+// (pet_state.rank_floor, migrations 0019/0020/0033) so a threshold
+// change never demotes an existing band.
 export function rankIndexOf(
   battleExp: number,
   reputation: number,

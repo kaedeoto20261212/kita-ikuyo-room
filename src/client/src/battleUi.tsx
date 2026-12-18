@@ -850,7 +850,7 @@ export function BattleOverlay({
                   <span className="text-[#9be3b8]">經驗 +{result.expGain.toLocaleString("zh-TW")}{timesNote(settleBase.exp)}・聲望 +{result.repGain.toLocaleString("zh-TW")}{timesNote(settleBase.rep)}・粉絲 +{result.fansGain.toLocaleString("zh-TW")}{timesNote(settleBase.fans)}</span>
                 ) : result.repLoss > 0 || result.expLoss > 0 ? (
                   <span className="text-[#ffb9cc]">
-                    經驗 -{result.expLoss.toLocaleString("zh-TW")}{chargesUsed > 1 ? `（單場 -${settleBase.expLoss.toLocaleString("zh-TW")} × ${chargesUsed} 次${result.expLoss < settleBase.expLoss * chargesUsed ? "，扣到 0 為止" : ""}）` : ""}・聲望 -{result.repLoss.toLocaleString("zh-TW")}{chargesUsed > 1 ? `（單場 -${settleBase.repLoss.toLocaleString("zh-TW")} × ${chargesUsed} 次${result.repLoss < settleBase.repLoss * chargesUsed ? "，扣到 0 為止" : ""}）` : ""}（依 {result.ours.rank} 經驗門檻 {result.expLossBase.toLocaleString("zh-TW")}／聲望門檻 {result.repLossBase.toLocaleString("zh-TW")} 的 {result.repLossPct}% 隨機扣減並翻倍）・不扣金幣，下次贏回來！
+                    經驗 -{result.expLoss.toLocaleString("zh-TW")}{chargesUsed > 1 ? `（單場 -${settleBase.expLoss.toLocaleString("zh-TW")} × ${chargesUsed} 次${result.expLoss < settleBase.expLoss * chargesUsed ? "，扣到 0 為止" : ""}）` : ""}・聲望 -{result.repLoss.toLocaleString("zh-TW")}{chargesUsed > 1 ? `（單場 -${settleBase.repLoss.toLocaleString("zh-TW")} × ${chargesUsed} 次${result.repLoss < settleBase.repLoss * chargesUsed ? "，扣到 0 為止" : ""}）` : ""}（依 {result.ours.rank} 同階勝利獎勵平均的 {result.repLossPct}% 隨機扣減）・不扣金幣，下次贏回來！
                   </span>
                 ) : (
                   <span className="text-[#ffb9cc]">經驗與聲望不足，這次不扣・不扣金幣</span>

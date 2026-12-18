@@ -45,8 +45,9 @@ import {
 ACHIEVEMENTS, AFFECTION_CHAT_LINES, BATTLE_LOSE_LINES, BATTLE_WIN_LINES,
 CATEGORY_LABEL, CONCERT_EVENT_IDS,
 DREAMS, FESTIVALS, GACHA_COST,
-OUTFITS, OUTFIT_CATEGORY_LABEL, RANKS, RANK_THRESHOLD_SCALE, RECIPES, RIVAL_BANDS, SHOP_ITEMS, TASK_POOL, affectionLevel, affectionPointsForLevel, affectionProgress, categoryOf, festivalOn,
-rankIndexOf, rankThresholdMultiplier, type Category,
+BATTLE_WIN_EXP_BASE, BATTLE_WIN_EXP_GROWTH, BATTLE_WIN_RANDOM_MEAN, BATTLE_WIN_REP_BASE, BATTLE_WIN_REP_GROWTH,
+OUTFITS, OUTFIT_CATEGORY_LABEL, RANKS, RECIPES, RIVAL_BANDS, SHOP_ITEMS, TASK_POOL, affectionLevel, affectionPointsForLevel, affectionProgress, categoryOf, festivalOn,
+rankIndexOf, type Category,
 } from "./features";
 import { drawTarotReading, type TarotReading } from "./tarot";
 import { GROUP_CHATS } from "./groupChats";
@@ -1083,22 +1084,25 @@ function battleLossPenalty(
   const next = RANKS[Math.min(1, RANKS.length - 1)]!;
   const repBase = RANKS[rankIdx]!.rep > 0 ? RANKS[rankIdx]!.rep : next.rep;
   const expBase = RANKS[rankIdx]!.exp > 0 ? RANKS[rankIdx]!.exp : next.exp;
-  const pct = ((3 + Math.random() * 6) * Math.pow(0.82, rankIdx))
-    / (rankThresholdMultiplier(rankIdx) * RANK_THRESHOLD_SCALE);
+  const factor = 0.6 + Math.random() * 0.4; // 60~100%, mean 80%
+  const expMean = BATTLE_WIN_EXP_BASE * BATTLE_WIN_RANDOM_MEAN
+    * Math.pow(BATTLE_WIN_EXP_GROWTH, rankIdx);
+  const repMean = BATTLE_WIN_REP_BASE * BATTLE_WIN_RANDOM_MEAN
+    * Math.pow(BATTLE_WIN_REP_GROWTH, rankIdx);
   // 2026-12-14 (user request): a loss deducts BOTH experience and
   // reputation (experience was not deducted before), and each
   // amount is double what the old reputation-only formula drew —
   // the same drawn % of each threshold, ×2. Each deduction is at
   // least 1 while that balance remains and never goes negative.
-  const deduct = (base: number, balance: number) =>
-    Math.min(balance, Math.max(balance > 0 ? 1 : 0, Math.round(base * pct / 100) * 2));
+  const deduct = (mean: number, balance: number) =>
+    Math.min(balance, Math.max(balance > 0 ? 1 : 0, Math.round(mean * factor)));
   // Five decimals: at top ranks the drawn % is ~0.001~0.003 even
   // after the 2026-12-14 threshold cut, which fewer decimals
   // would round away.
   return {
-    repLoss: deduct(repBase, reputation),
-    expLoss: deduct(expBase, battleExp),
-    pct: Math.round(pct * 100000) / 100000,
+    repLoss: deduct(repMean, reputation),
+    expLoss: deduct(expMean, battleExp),
+    pct: Math.round(factor * 1000) / 10,
     repBase,
     expBase,
   };
@@ -2703,7 +2707,7 @@ export const Actions = {
       // change battle settlement.
       const oppRep = oppIdx === 0
         ? seed % 9
-        : Math.round((RANKS[oppIdx]!.rep / RANK_THRESHOLD_SCALE) * (0.85 + (seed % 31) / 100));
+        : Math.round(RANKS[oppIdx]!.rep * (0.85 + (seed % 31) / 100));
       const oppFans = Math.round(110 * Math.pow(1.5, oppIdx) * (0.8 + (seed % 41) / 100));
       const oppCond = {
         energy: 58 + (daySeed % 38),
@@ -2956,8 +2960,8 @@ export const Actions = {
         const upset = oppIdx > rankIdx ? 1 + 0.3 * (oppIdx - rankIdx) : 1;
         // 2026-12-14 (user request): win experience and reputation
         // are halved (fans/coins/diamonds unchanged).
-        expGainBase = Math.max(1, Math.round(10 * Math.pow(1.55, oppIdx) * (0.8 + Math.random() * 0.6) * upset / 2));
-        repGainBase = Math.max(1, Math.round(6 * Math.pow(1.5, oppIdx) * (0.8 + Math.random() * 0.6) * upset / 2));
+        expGainBase = Math.max(1, Math.round(BATTLE_WIN_EXP_BASE * Math.pow(BATTLE_WIN_EXP_GROWTH, oppIdx) * (0.8 + Math.random() * 0.6) * upset));
+        repGainBase = Math.max(1, Math.round(BATTLE_WIN_REP_BASE * Math.pow(BATTLE_WIN_REP_GROWTH, oppIdx) * (0.8 + Math.random() * 0.6) * upset));
         // Fans (2026-12-13): winning also grows the fanbase in
         // proportion to the rival's rank — each rank up is worth
         // ~33% more fans, plus the same upset bonus as exp/rep
@@ -3072,7 +3076,7 @@ export const Actions = {
       [state, newAchievements] = checkAchievements(state);
       state = await save(ctx, state);
       await addLog(ctx, "battle",
-        `對戰${rival.name}（${RANKS[oppIdx]!.label}）：${win ? `勝利（一次消耗 ${chargesUsed} 次，結算 ×${chargesUsed}），經驗 +${expGain}，聲望 +${repGain}，粉絲 +${fansGain}，金幣 +${coinGain}（單場 ${coinGainBase} × ${chargesUsed} 次，${winStreak} 連勝${streakBonusPct > 0 ? `，連勝加成 +${streakBonusPct}%` : ""}），鑽石 +${diamondGain}` : repLoss > 0 || expLoss > 0 ? `落敗（一次消耗 ${chargesUsed} 次，結算 ×${chargesUsed}），經驗 -${expLoss}（單場 -${expLossBaseAmt} × ${chargesUsed} 次${expLoss < expLossBaseAmt * chargesUsed ? "，扣到 0 為止" : ""}）、聲望 -${repLoss}（單場 -${repLossBaseAmt} × ${chargesUsed} 次${repLoss < repLossBaseAmt * chargesUsed ? "，扣到 0 為止" : ""}；依${RANKS[rankIdx]!.label}經驗門檻 ${expLossBase}／聲望門檻 ${repLossBase} 的 ${repLossPct}% 隨機扣減並翻倍）` : `落敗（一次消耗 ${chargesUsed} 次，結算 ×${chargesUsed}），經驗與聲望不足未扣`}${levelUp ? `，等級提升至 ${levelUp.to}` : ""}${levelDown ? `，等級下降至 ${levelDown.to}` : ""}`);
+        `對戰${rival.name}（${RANKS[oppIdx]!.label}）：${win ? `勝利（一次消耗 ${chargesUsed} 次，結算 ×${chargesUsed}），經驗 +${expGain}，聲望 +${repGain}，粉絲 +${fansGain}，金幣 +${coinGain}（單場 ${coinGainBase} × ${chargesUsed} 次，${winStreak} 連勝${streakBonusPct > 0 ? `，連勝加成 +${streakBonusPct}%` : ""}），鑽石 +${diamondGain}` : repLoss > 0 || expLoss > 0 ? `落敗（一次消耗 ${chargesUsed} 次，結算 ×${chargesUsed}），經驗 -${expLoss}（單場 -${expLossBaseAmt} × ${chargesUsed} 次${expLoss < expLossBaseAmt * chargesUsed ? "，扣到 0 為止" : ""}）、聲望 -${repLoss}（單場 -${repLossBaseAmt} × ${chargesUsed} 次${repLoss < repLossBaseAmt * chargesUsed ? "，扣到 0 為止" : ""}；依${RANKS[rankIdx]!.label}同階勝利獎勵平均的 ${repLossPct}% 隨機扣減）` : `落敗（一次消耗 ${chargesUsed} 次，結算 ×${chargesUsed}），經驗與聲望不足未扣`}${levelUp ? `，等級提升至 ${levelUp.to}` : ""}${levelDown ? `，等級下降至 ${levelDown.to}` : ""}`);
       ctx.invalidateQueries();
       return toRoom(ctx, state, {
         newAchievements, coinGain,
