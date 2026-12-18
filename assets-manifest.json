@@ -4070,9 +4070,64 @@
   "sha256": "55e304abc02ec28d5267c5e1de5d2f0b5d5ab81b8ec50e05ae300ac0fa96ce19"
  },
  {
+  "name": "room-akihabara-3d87yxc1.webp",
+  "bytes": 529184,
+  "sha256": "2e08d612264be56dfe4acc4233508d12d84f1a558d3d62356fab7a3843f1fa32"
+ },
+ {
+  "name": "room-alishan-2zk9kctq.webp",
+  "bytes": 579384,
+  "sha256": "c69963d5a2595c1ecf153062b6c57bfb16615723dfb1985fcbfb885519cb22c6"
+ },
+ {
+  "name": "room-camping-b783fhq4.webp",
+  "bytes": 719748,
+  "sha256": "ae48778550bb79184d480fdbe465c099c6a865966f96cbc01dfb2b934a6e5f98"
+ },
+ {
+  "name": "room-hokkaido-sce980rv.webp",
+  "bytes": 489862,
+  "sha256": "d92a720d07acce47557f8812b28036dd83affb8a33864bbdc570b113c942b0e3"
+ },
+ {
+  "name": "room-hualien-g7fgmqkc.webp",
+  "bytes": 607306,
+  "sha256": "5ef61f8a04012261d9ed541bebdd6e65cb47b5ba9c24d0d7f1d19f9eab198aca"
+ },
+ {
+  "name": "room-kaohsiung-ydv3f2fx.webp",
+  "bytes": 496994,
+  "sha256": "ba1c4843b32d693f0973a624a1eaf586b369c1803d343b2eb6adb59b229d5baf"
+ },
+ {
+  "name": "room-rainstorm-q050e9xw.webp",
+  "bytes": 502128,
+  "sha256": "5fd8ade709678d2c082d6abca94177f15ed452e87a6baa59a70f833fff57078c"
+ },
+ {
   "name": "room-realistic-kdqvbrmb.webp",
   "bytes": 589900,
   "sha256": "ababb9b52d08f33562c5137bf4c4f491daecbab2133cd113f17038f60e203ef0"
+ },
+ {
+  "name": "room-snow-58yc1eh2.webp",
+  "bytes": 583310,
+  "sha256": "f87bbf6f351db0bdd9dac0f1e3bf325837c83d7ec8db447fe48c1fc5cdf70108"
+ },
+ {
+  "name": "room-taipei-xv42w3bv.webp",
+  "bytes": 519354,
+  "sha256": "f9c15f385963f5754ece548c2ba7133943d432410a6e72e7920dddc47e965391"
+ },
+ {
+  "name": "room-tokyo-b04jk6yv.webp",
+  "bytes": 367272,
+  "sha256": "2ab25f12750ab6334fde933001a967d88d31847750ae70df7d71f3328e47ad91"
+ },
+ {
+  "name": "room-typhoon-md9vfdcq.webp",
+  "bytes": 467876,
+  "sha256": "7fdecbabfab7f9ac40b7281f4ea23d610a1a182914a9c2bcd8fb1c0a9679904d"
  },
  {
   "name": "rupa_lr_1-ymv5e7kd.webp",
@@ -4918,6 +4973,11 @@
   "name": "seiza_ni_naretara_normal-0xm2ttjt.chart",
   "bytes": 3671,
   "sha256": "a96638f72dddc627a67ef7f226fc6025b588345d0cdc02ae3d56379967903aed"
+ },
+ {
+  "name": "shop-street-bzqk6b8b.webp",
+  "bytes": 138040,
+  "sha256": "bc1badef1c9ed7acc4b611fde7da8fd1b75d5d618814bb280415e723dba30e91"
  },
  {
   "name": "shop_generic-m3z2cg41.mp3",

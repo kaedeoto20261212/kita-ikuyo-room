@@ -111,6 +111,18 @@ import {
 initialVoiceEnabled, persistVoiceEnabled, playVoice, stopVoice,
 } from "./voice";
 import roomImg from "./assets/room-realistic.webp";
+import roomTaipeiImg from "./assets/room-taipei.webp";
+import roomAlishanImg from "./assets/room-alishan.webp";
+import roomHokkaidoImg from "./assets/room-hokkaido.webp";
+import roomTokyoImg from "./assets/room-tokyo.webp";
+import roomAkihabaraImg from "./assets/room-akihabara.webp";
+import roomKaohsiungImg from "./assets/room-kaohsiung.webp";
+import roomHualienImg from "./assets/room-hualien.webp";
+import roomRainstormImg from "./assets/room-rainstorm.webp";
+import roomTyphoonImg from "./assets/room-typhoon.webp";
+import roomSnowImg from "./assets/room-snow.webp";
+import roomCampingImg from "./assets/room-camping.webp";
+import shopStreetImg from "./assets/shop-street.webp";
 import kitaImg from "./assets/kita.webp";
 import eventKitaImg from "./assets/event2-kita.webp";
 import eventGuitarImg from "./assets/event2-guitar.webp";
@@ -156,6 +168,27 @@ import memberBocchiImg from "./assets/member-bocchi.webp";
 import memberNijikaImg from "./assets/member-nijika.webp";
 import memberRyoImg from "./assets/member-ryo.webp";
 import { OUTFIT_IMAGES } from "./outfitImages";
+
+// Room deco （佈置） background art by deco id (catalog in
+// server/src/features.ts ROOM_DECOS). Static imports only register
+// URLs — the browser fetches a deco image only when it is actually
+// rendered (equipped room background or the shop 佈置 shelf), so
+// unowned decos never preload and the rhythm game is unaffected.
+const DEFAULT_DECO_IMAGE = { src: roomImg, alt: "寫實風少女樂手房間：高樓層落地窗俯瞰臺中市景，電吉他、唱片架與粉色床鋪" };
+const DECO_IMAGES: Record<string, { src: string; alt: string }> = {
+  default: DEFAULT_DECO_IMAGE,
+  taipei: { src: roomTaipeiImg, alt: "寫實風深色樂團房間：落地窗外台北市景與台北101，深藍牆海報牆、霓虹吉他燈、音箱疊牆與效果器板" },
+  alishan: { src: roomAlishanImg, alt: "寫實風山間小屋：窗外阿里山雲海日出與神木，暖爐、木桌椅與格紋床鋪" },
+  hokkaido: { src: roomHokkaidoImg, alt: "寫實風薰衣草色少女房間：窗外北海道雪原、白樺林與雪山，蕾絲窗簾、白色梳妝台與兔子玩偶" },
+  tokyo: { src: roomTokyoImg, alt: "寫實風黑白金時尚更衣室：落地窗外東京市景與東京鐵塔，洋裝衣架、包包鞋架與大理石梳妝台" },
+  akihabara: { src: roomAkihabaraImg, alt: "寫實風宅女電競房間：窗外秋葉原電器街與電車，三螢幕電競桌、粉色電競椅與公仔展示櫃" },
+  kaohsiung: { src: roomKaohsiungImg, alt: "寫實風深藍海洋房間：落地窗外高雄港、貨櫃船與85大樓，船舵、衝浪板與藤編椅" },
+  hualien: { src: roomHualienImg, alt: "寫實風山海房間：窗外太平洋與清水斷崖海岸公路，石紋牆、漂流木層架與藤編吊椅" },
+  rainstorm: { src: roomRainstormImg, alt: "寫實風溫暖避雨房間：窗外狂風暴雨雨痕滿玻璃，墨綠沙發、暖黃燈光與熱可可" },
+  typhoon: { src: roomTyphoonImg, alt: "寫實風颱風天備糧小窩：窗外颱風吹彎棕櫚樹、玻璃貼膠帶，泡麵罐頭手電筒與棉被堡壘" },
+  snow: { src: roomSnowImg, alt: "寫實風冬日暖爐小屋：窗外雪花紛飛、松林與雪村，白磚壁爐、搖椅與厚毛毯" },
+  camping: { src: roomCampingImg, alt: "寫實風豪華露營帳篷小屋：窗外山林營地、帳篷與湖畔營火，帆布天花板、油燈與格紋床鋪" },
+};
 
 type Room = ApiResponse<typeof api, "getRoom">;
 type Kind = "feed" | "guitar" | "rest" | "chat" | "walk" | "visit";
@@ -271,25 +304,23 @@ function moodLabel(room: Room): string {
 }
 
 // Numeric stat chip (the old 精神/心情/肚子 bars are gone; every stat
-// is shown as a number, abilities with their 9,999 cap on its own
-// line so four-digit values fit the phone-width chip).
+// is shown as a plain number; the 9,999 ability cap is not shown
+// (2026-12-18).
 function StatChip({
   icon,
   label,
   value,
-  cap,
   color,
 }: {
   icon: React.ReactNode;
   label: string;
   value: number;
-  cap?: number;
   color: string;
 }) {
   return (
     <div
       className="flex items-center gap-1.5 rounded-2xl bg-black/[0.04] px-2.5 py-2 dark:bg-white/[0.07]"
-      aria-label={cap ? `${label} ${value.toLocaleString("zh-TW")}，上限 ${cap.toLocaleString("zh-TW")}` : `${label} ${value}`}
+      aria-label={`${label} ${value}`}
     >
       <span
         className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-white"
@@ -305,11 +336,6 @@ function StatChip({
         <span className="block text-base font-black leading-tight tabular-nums">
           {value.toLocaleString("zh-TW")}
         </span>
-        {cap ? (
-          <span className="block text-[10px] font-bold leading-tight text-[var(--dim)] tabular-nums">
-            / {cap.toLocaleString("zh-TW")}
-          </span>
-        ) : null}
       </span>
     </div>
   );
@@ -526,6 +552,7 @@ export function App() {
   const [outfitOnlyUnlocked, setOutfitOnlyUnlocked] = useState(false);
   const [cookOpen, setCookOpen] = useState(false);
   const [shopOpen, setShopOpen] = useState(false);
+  const [shopTab, setShopTab] = useState<"items" | "decos">("items");
   // 禮物箱 (2026-12-14): code entry dialog opened from the button
   // right of the 語音 switch. The input/error/success are local
   // in-flight state; the claim history itself comes from the room.
@@ -1108,9 +1135,9 @@ export function App() {
                 <StatChip icon={<BatteryCharging size={15} />} label="精神" value={data.energy} color="#f59e0b" />
                 <StatChip icon={<Heart size={15} />} label="心情" value={data.mood} color="#ec4899" />
                 <StatChip icon={<CakeSlice size={15} />} label="肚子" value={data.hunger} color="#22a06b" />
-                <StatChip icon={<Users size={15} />} label="樂團" value={data.stats.band} cap={data.stats.cap} color="#7c6bb0" />
-                <StatChip icon={<Mic size={15} />} label="唱功" value={data.stats.vocal} cap={data.stats.cap} color="#e5484d" />
-                <StatChip icon={<Guitar size={15} />} label="吉他" value={data.stats.guitar} cap={data.stats.cap} color="#2e7d8c" />
+                <StatChip icon={<Users size={15} />} label="樂團" value={data.stats.band} color="#7c6bb0" />
+                <StatChip icon={<Mic size={15} />} label="唱功" value={data.stats.vocal} color="#e5484d" />
+                <StatChip icon={<Guitar size={15} />} label="吉他" value={data.stats.guitar} color="#2e7d8c" />
               </div>
 
               <div className="mt-3 grid grid-cols-[1.2fr_0.95fr_1fr_0.8fr] items-center gap-1.5">
@@ -1277,8 +1304,8 @@ export function App() {
           }}
         >
           <img
-            src={roomImg}
-            alt="寫實風少女樂手房間：高樓層落地窗俯瞰臺中市景，電吉他、唱片架與粉色床鋪"
+            src={(DECO_IMAGES[data?.roomDeco ?? "default"] ?? DEFAULT_DECO_IMAGE).src}
+            alt={(DECO_IMAGES[data?.roomDeco ?? "default"] ?? DEFAULT_DECO_IMAGE).alt}
             className="absolute inset-0 h-full w-full object-cover object-[50%_54%] sm:object-[50%_84%]"
           />
           {/* Speech bubble + friend chips (2026-12-13): the bubble
@@ -2162,16 +2189,23 @@ export function App() {
         <div className="fixed inset-0 z-50 flex items-end justify-center p-3 pb-safe-offset-4 sm:items-center">
           <button type="button" aria-label="關閉商店" onClick={() => setShopOpen(false)} className="absolute inset-0 bg-black/45 backdrop-blur-[2px]" />
           <div role="dialog" aria-label="商店" className="bubble-in relative max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-[28px] bg-[var(--surface)] p-4 shadow-2xl">
-            <img src={eventImage("live3_15", "結束樂團在Live House門口迎接客人").src} alt="結束樂團在Live House門口迎接客人" className="mb-3 aspect-[16/7] w-full rounded-3xl object-cover" />
+            <img src={shopStreetImg} alt="日本商店街白天街景，兩側店鋪有遮雨棚、招牌與暖簾" className="mb-3 aspect-[16/7] w-full rounded-3xl object-cover" />
             <h2 className="flex items-center gap-2 text-lg font-black">
               <ShoppingBag size={20} aria-hidden /> 商店
+              <span role="tablist" aria-label="商店分頁" className="ml-1 flex rounded-full bg-black/[0.06] p-0.5 dark:bg-white/10">
+                {([["items", "道具"], ["decos", "佈置"]] as const).map(([tab, label]) => (
+                  <button key={tab} type="button" role="tab" aria-selected={shopTab === tab}
+                    aria-label={`商店${label}分頁`}
+                    onClick={() => setShopTab(tab)}
+                    className={`rounded-full px-3.5 py-1 text-sm font-black transition-colors ${shopTab === tab ? "bg-[#e8a33d] text-white shadow" : "text-[var(--dim)]"}`}>
+                    {label}
+                  </button>
+                ))}
+              </span>
               <span className="ml-auto flex items-center gap-1 text-sm font-black text-[#9a6a12] dark:text-[#ffd98a]">
                 <Coins size={16} aria-hidden /> {data.coins} 金幣
               </span>
             </h2>
-            <p className="mt-1 text-xs font-bold text-[var(--dim)]">
-              本時段貨架（共50種道具，每300分鐘隨機上架8種，其中20種是吉他道具），買了立刻使用。價格每日浮動：今日（{data.shop.priceDay}）每種道具相對原價漲跌，現價不設金額上下限，同日不變、明天重新浮動。能力每天首次進房各隨機削弱1%～5%，道具可以幫忙維持喔！道具的能力增幅會隨目前數值比例放大（上限9,999），上面顯示的是實際增加量。
-            </p>
             <p className="mt-2 flex items-center gap-1.5 rounded-full bg-[#fff3d6] px-3 py-1.5 text-xs font-black text-[#9a6a12] dark:bg-[#4a3a1a] dark:text-[#ffd98a]" aria-live="off">
               <RefreshCw size={13} aria-hidden />
               {(() => {
@@ -2182,6 +2216,7 @@ export function App() {
                   : `下次更新：剩 ${formatCountdown(remainMs)}（${at} 換新貨架）`;
               })()}
             </p>
+            {shopTab === "items" ? (
             <div className="mt-3 space-y-2">
               {data.shop.items.map((item) => (
                 <div key={item.id} className="flex items-center gap-2 rounded-2xl bg-black/[0.04] px-3 py-2.5 dark:bg-white/[0.07]">
@@ -2215,6 +2250,54 @@ export function App() {
                 </div>
               ))}
             </div>
+            ) : (
+            <div>
+              {([
+                ["本時段上架", data.shop.decos.filter((d) => d.onShelf)],
+                ["我的佈置", data.shop.decos.filter((d) => d.owned && !d.onShelf)],
+              ] as const).map(([label, decos]) => decos.length > 0 && (
+                <div key={label}>
+                  <h3 className="mt-3 text-sm font-black text-[var(--dim)]">{label}</h3>
+                  <div className="mt-2 space-y-2">
+                    {decos.map((deco) => {
+                      const img = DECO_IMAGES[deco.id] ?? DEFAULT_DECO_IMAGE;
+                      return (
+                        <div key={deco.id} className="flex items-center gap-3 rounded-2xl bg-black/[0.04] p-2.5 dark:bg-white/[0.07]">
+                          <img src={img.src} alt={img.alt} loading="lazy" className="aspect-[3/4] w-16 shrink-0 rounded-xl object-cover" />
+                          <div className="min-w-0 flex-1">
+                            <p className="text-sm font-black leading-tight">{deco.name}</p>
+                            <p className="mt-0.5 text-xs font-bold leading-snug text-[var(--dim)]">{deco.desc}</p>
+                            <p className="mt-1 text-xs font-black tabular-nums text-[#9a6a12] dark:text-[#ffd98a]">
+                              {deco.price > 0 ? `${deco.price.toLocaleString("zh-TW")} 金幣` : "免費"}
+                            </p>
+                          </div>
+                          {deco.equipped ? (
+                            <span className="flex shrink-0 items-center gap-1 rounded-full bg-[#2e7d8c] px-3 py-2 text-xs font-black text-white">
+                              <Check size={14} aria-hidden /> 使用中
+                            </span>
+                          ) : deco.owned ? (
+                            <button type="button" disabled={busy}
+                              aria-label={`套用佈置「${deco.name}」，房間背景立刻更換`}
+                              onClick={() => feature.mutate(() => api.setDeco({ decoId: deco.id }))}
+                              className="shrink-0 rounded-full bg-[#c2436b] px-3.5 py-2 text-xs font-black text-white transition-transform active:scale-95 disabled:opacity-40">
+                              套用
+                            </button>
+                          ) : (
+                            <button type="button" disabled={busy || data.coins < deco.price}
+                              aria-label={`購買佈置「${deco.name}」，${deco.price}金幣，買下永久擁有並立刻套用`}
+                              onClick={() => feature.mutate(() => api.buyDeco({ decoId: deco.id }))}
+                              className="flex shrink-0 items-center gap-1 rounded-full bg-[#e8a33d] px-3 py-2 text-xs font-black text-white transition-transform active:scale-95 disabled:opacity-40">
+                              <Coins size={14} aria-hidden /> {deco.price.toLocaleString("zh-TW")}
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+            )}
             <button type="button" onClick={() => setShopOpen(false)}
               className="mt-3 w-full rounded-2xl bg-black/[0.06] py-3 text-sm font-black dark:bg-white/10">
               關閉商店

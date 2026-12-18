@@ -875,3 +875,38 @@ export const SHOP_ITEMS: ShopItemDef[] = [
   { id: "shred_camp", name: "速彈訓練營", desc: "一整天的速彈特訓，手指速度與準度大躍進。", price: 152, effects: { guitar: 8, mood: 4 }, line: "速彈訓練好刺激！手指快到要冒煙了，但超有成就感！" },
   { id: "guitar_masterclass", name: "名師吉他大師班", desc: "知名吉他手親自指導，技巧與樂理一次打通。", price: 180, effects: { guitar: 8, rep: 4 }, line: "大師的指導太震撼了！感覺吉他又往前跨了一大步！" },
 ];
+
+// Room decos （佈置， 2026-12-18): purchasable room background art —
+// left side a window view, right side the interior, same composition
+// as the default room. Fixed price 1,000 coins each; like shop items
+// a random subset (1~4, seeded by the 300-minute shop slot) is on the
+// shelf each slot (3~5 of the 11-deco catalog since 2026-12-18).
+// Bought decos are owned forever and can be equipped
+// any time; the original room stays free as the default deco. Add new
+// decos to ROOM_DECOS (plus the client image map) to extend the pool.
+export const ROOM_DECO_PRICE = 1000;
+export interface RoomDecoDef {
+  id: string;
+  name: string;
+  desc: string;
+  line: string;
+}
+export const DEFAULT_ROOM_DECO: RoomDecoDef = {
+  id: "default",
+  name: "臺中窗景・少女樂手房",
+  desc: "高樓層落地窗俯瞰臺中市景，電吉他、唱片架與粉色床鋪。",
+  line: "回到原本的房間了！臺中的窗景看著最安心，{name}，歡迎回家！",
+};
+export const ROOM_DECOS: RoomDecoDef[] = [
+  { id: "taipei", name: "台北窗景・樂團房", desc: "落地窗外是台北市景與台北101，房裡是深藍牆海報牆、霓虹吉他燈與音箱疊牆的樂團風。", line: "哇，窗外看得到台北101！房間變成樂團風了，{name}，我們在台北也要閃閃發亮！" },
+  { id: "alishan", name: "阿里山雲海・山間小屋", desc: "窗外是阿里山雲海日出與神木，房裡是暖爐、木桌椅與格紋床鋪的山間小屋。", line: "阿里山的雲海日出好美！小木屋暖暖的，{name}，我們一起在山頂看日出吧！" },
+  { id: "hokkaido", name: "北海道雪原・少女房", desc: "窗外是北海道雪原、白樺林與雪山，房裡是薰衣草色少女風：蕾絲窗簾、白色梳妝台與兔子玩偶。", line: "北海道的雪原好夢幻！房間變成薰衣草色少女風了，{name}，我們一起窩在這裡看雪吧！" },
+  { id: "tokyo", name: "東京窗景・時尚女孩房", desc: "落地窗外是東京市景與東京鐵塔，房裡是黑白金時尚更衣室：洋裝衣架、包包鞋架與大理石梳妝台。", line: "窗外是東京鐵塔！房間變成時尚女孩的更衣室了，{name}，今天也要打扮得閃閃發亮喔！" },
+  { id: "akihabara", name: "秋葉原窗景・宅女房", desc: "窗外是秋葉原電器街與電車，房裡是三螢幕電競桌、粉色電競椅與滿牆公仔展示櫃。", line: "秋葉原到了！三螢幕加滿牆公仔，{name}，這裡是宅女的天堂，今晚一起打遊戲吧！" },
+  { id: "kaohsiung", name: "高雄港都・海洋房", desc: "落地窗外是高雄港、貨櫃船與85大樓，房裡是深藍海洋風：船舵、衝浪板與藤編椅。", line: "高雄港的海景好開闊！房間變成海洋風了，{name}，我們看著貨櫃船一起吹海風吧！" },
+  { id: "hualien", name: "花蓮窗景・山海房", desc: "窗外是太平洋與清水斷崖的海岸公路，房裡是石紋牆、漂流木層架與藤編吊椅的山海風。", line: "花蓮的山海好壯觀！太平洋就在窗外，{name}，坐在吊椅上看海最療癒了！" },
+  { id: "rainstorm", name: "暴雨窗景・溫暖避雨房", desc: "窗外狂風暴雨、雨痕爬滿玻璃，房裡是墨綠沙發、暖黃燈光與熱可可的溫暖避雨角落。", line: "外面下著大暴雨，房裡暖暖的！{name}，我們窩在沙發上喝熱可可，等雨停吧！" },
+  { id: "typhoon", name: "颱風天・備糧小窩", desc: "窗外颱風狂吹、棕櫚樹被吹彎，玻璃貼了膠帶，房裡備好泡麵、罐頭、手電筒與棉被堡壘。", line: "颱風天要乖乖待在家！泡麵和手電筒都備好了，{name}，我們在棉被堡壘裡躲颱風吧！" },
+  { id: "snow", name: "下雪天・暖爐小屋", desc: "窗外雪花紛飛、松林與雪村，房裡是白磚壁爐、搖椅與厚毛毯的冬日小屋。", line: "下雪了！壁爐燒得暖暖的，{name}，我們裹著毛毯一起看窗外的雪吧！" },
+  { id: "camping", name: "山林露營・帳篷小屋", desc: "窗外是山林營地、帳篷與湖畔營火，房裡是帆布帳篷天花板、油燈與格紋床鋪的豪華露營風。", line: "山林露營開始囉！窗外有帳篷和營火，{name}，我們在帳篷小屋裡彈吉他唱歌吧！" },
+];

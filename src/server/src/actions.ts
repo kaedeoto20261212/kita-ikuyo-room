@@ -46,7 +46,7 @@ ACHIEVEMENTS, AFFECTION_CHAT_LINES, BATTLE_LOSE_LINES, BATTLE_WIN_LINES,
 CATEGORY_LABEL, CONCERT_EVENT_IDS,
 DREAMS, FESTIVALS, GACHA_COST,
 BATTLE_WIN_EXP_BASE, BATTLE_WIN_EXP_GROWTH, BATTLE_WIN_RANDOM_MEAN, BATTLE_WIN_REP_BASE, BATTLE_WIN_REP_GROWTH,
-OUTFITS, OUTFIT_CATEGORY_LABEL, RANKS, RECIPES, RIVAL_BANDS, SHOP_ITEMS, TASK_POOL, affectionLevel, affectionPointsForLevel, affectionProgress, categoryOf, festivalOn,
+DEFAULT_ROOM_DECO, OUTFITS, OUTFIT_CATEGORY_LABEL, RANKS, RECIPES, RIVAL_BANDS, ROOM_DECOS, ROOM_DECO_PRICE, SHOP_ITEMS, TASK_POOL, affectionLevel, affectionPointsForLevel, affectionProgress, categoryOf, festivalOn,
 rankIndexOf, type Category,
 } from "./features";
 import { drawTarotReading, type TarotReading } from "./tarot";
@@ -245,6 +245,14 @@ const roomResponse = z.object({
     })),
     priceDay: z.string(),
     nextRefreshAt: z.string(),
+    // 佈置 shelf (2026-12-18): every deco (default first, price 0)
+    // with owned/equipped flags; onShelf marks the random subset
+    // buyable this 300-minute slot (fixed 1,000 coins).
+    decos: z.array(z.object({
+      id: z.string(), name: z.string(), desc: z.string(),
+      price: z.number(), owned: z.boolean(), equipped: z.boolean(),
+      onShelf: z.boolean(),
+    })),
   }),
   shopResult: z.object({ name: z.string(), text: z.string() }).nullable(),
   // Daily tarot (2026-12-12): today's three-card reading （過去/現在/未來，
@@ -465,6 +473,9 @@ const roomResponse = z.object({
     ryo: z.object({ level: z.number(), points: z.number(), into: z.number(), need: z.number() }),
   }),
   outfit: z.string(),
+  // Equipped room deco id ("default" = original room); the client
+  // maps it to the background art. See shop.decos for the catalog.
+  roomDeco: z.string(),
   outfits: z.array(z.object({ id: z.string(), name: z.string(), desc: z.string(), unlock: z.string(), category: z.string(), unlocked: z.boolean(), price: z.number().nullable(), claimable: z.boolean() })),
   collection: z.object({
     total: z.number(), collectedCount: z.number(),
@@ -1787,6 +1798,45 @@ function shopShelf(
   });
 }
 
+// ---- room decos （佈置） -------------------------------------------------
+// Same 300-minute slot cycle as the item shelf: a slot-seeded shuffle
+// picks which decos are buyable this slot (3~5 of the 11-deco
+// catalog). Owned decos stay
+// equippable forever regardless of the shelf; the default deco is
+// always owned and never on the shelf.
+function decoShelfIds(slotKey: string): string[] {
+  let seed = 0;
+  for (const ch of `deco:${slotKey}`) seed = (seed * 31 + ch.charCodeAt(0)) % 100003;
+  const pool = ROOM_DECOS.map((deco, i) => ({ deco, key: (seed * (i + 11) + i * i * 17) % 997 }));
+  pool.sort((a, b) => a.key - b.key);
+  const maxShow = Math.min(ROOM_DECOS.length, 5);
+  const minShow = Math.min(ROOM_DECOS.length, 3);
+  const count = maxShow === 0 ? 0 : minShow + (seed % (maxShow - minShow + 1));
+  return pool.slice(0, count).map(({ deco }) => deco.id);
+}
+function ownedDecoIds(state: State): string[] {
+  return parseList(state.ownedDecos).filter((id) => ROOM_DECOS.some((d) => d.id === id));
+}
+function equippedDecoId(state: State): string {
+  return state.roomDeco !== DEFAULT_ROOM_DECO.id && ownedDecoIds(state).includes(state.roomDeco)
+    ? state.roomDeco
+    : DEFAULT_ROOM_DECO.id;
+}
+function decoCatalog(state: State, slotKey: string): Room["shop"]["decos"] {
+  const owned = ownedDecoIds(state);
+  const equipped = equippedDecoId(state);
+  const shelf = decoShelfIds(slotKey);
+  return [
+    { id: DEFAULT_ROOM_DECO.id, name: DEFAULT_ROOM_DECO.name, desc: DEFAULT_ROOM_DECO.desc,
+      price: 0, owned: true, equipped: equipped === DEFAULT_ROOM_DECO.id, onShelf: false },
+    ...ROOM_DECOS.map((deco) => ({
+      id: deco.id, name: deco.name, desc: deco.desc, price: ROOM_DECO_PRICE,
+      owned: owned.includes(deco.id), equipped: equipped === deco.id,
+      onShelf: shelf.includes(deco.id),
+    })),
+  ];
+}
+
 // Rank info for the purple rank bar: current label, reputation and
 // battle experience, plus the next rank's exp/rep requirements so
 // the subtitle can show current progress against them (2026-12-13).
@@ -1916,6 +1966,7 @@ async function toRoom(
         items: shopShelf(slot.key, slot.day, state),
         priceDay: slot.day,
         nextRefreshAt: slot.nextRefreshAt.toISOString(),
+        decos: decoCatalog(state, slot.key),
       };
     })(),
     shopResult: extra?.shopResult ?? null,
@@ -1966,6 +2017,7 @@ async function toRoom(
     cardResults: extra?.cardResults ?? [],
     affection: { kita: affectionProgress(state.affKita), bocchi: affectionProgress(state.affBocchi), nijika: affectionProgress(state.affNijika), ryo: affectionProgress(state.affRyo) },
     outfit: state.outfit,
+    roomDeco: equippedDecoId(state),
     outfits: OUTFITS.map((o) => ({ id: o.id, name: o.name, desc: o.desc, unlock: o.unlock, category: o.category, unlocked: outfitUnlocked(state, o.id), price: o.price ?? null, claimable: outfitClaimable(state, o.id) })),
     collection: {
       total: ALL_EVENTS.length, collectedCount: ids.length, categories: cats,
@@ -3253,6 +3305,56 @@ export const Actions = {
         growth,
         shopResult: { name: item.name, text: effectText },
       });
+    },
+  }),
+
+  buyDeco: defineAction({
+    description:
+      "商店「佈置」：用固定1000金幣購買本時段上架的房間佈置（更換房間背景圖，左邊窗景、右邊室內；目前11款：台北窗景・樂團房、阿里山雲海・山間小屋、北海道雪原・少女房、東京窗景・時尚女孩房、秋葉原窗景・宅女房、高雄港都・海洋房、花蓮窗景・山海房、暴雨窗景・溫暖避雨房、颱風天・備糧小窩、下雪天・暖爐小屋、山林露營・帳篷小屋），和道具一樣每300分鐘隨機上架其中幾種。買下永久擁有並立刻套用，之後可隨時在商店「佈置」的「我的佈置」切換；原本的臺中窗景房間是免費的預設佈置、隨時可切回。金幣不足或本時段未上架會提示。",
+    request: z.object({ decoId: z.string() }),
+    response: roomResponse,
+    async handler(ctx, args): Promise<Room> {
+      let state = decayed(await ensureState(ctx), new Date());
+      state = withTodaysVisitor(state);
+      [state] = ensureDaily(state);
+      const deco = ROOM_DECOS.find((d) => d.id === args.decoId);
+      if (!deco) throw new Error("找不到這款佈置喔！");
+      if (ownedDecoIds(state).includes(deco.id)) throw new Error(`「${deco.name}」已經買過了，在「我的佈置」就能套用喔！`);
+      if (!decoShelfIds(shopSlot().key).includes(deco.id))
+        throw new Error(`「${deco.name}」這個時段沒有上架喔，佈置和道具一樣每300分鐘會刷新一次！`);
+      if (state.coins < ROOM_DECO_PRICE)
+        throw new Error(`金幣不夠喔！「${deco.name}」要 ${ROOM_DECO_PRICE} 金幣，你現在有 ${state.coins} 枚。和喜多互動、做每日任務就能賺金幣，每天想賺多少都可以。`);
+      state = say({
+        ...state,
+        coins: state.coins - ROOM_DECO_PRICE,
+        ownedDecos: JSON.stringify([...ownedDecoIds(state), deco.id]),
+        roomDeco: deco.id,
+      }, { key: `deco_buy_${deco.id}`, speaker: "喜多郁代", zh: deco.line, ja: "" });
+      state = await save(ctx, state);
+      await addLog(ctx, "shop", `商店購買佈置「${deco.name}」（${ROOM_DECO_PRICE} 金幣），房間背景已更換`);
+      ctx.invalidateQueries();
+      return toRoom(ctx, state);
+    },
+  }),
+
+  setDeco: defineAction({
+    description:
+      "商店「佈置」：套用已擁有的房間佈置（或切回免費的預設佈置「臺中窗景・少女樂手房」），房間背景圖立刻更換。未購買的佈置不能套用，要先在本時段上架時用1000金幣購買。",
+    request: z.object({ decoId: z.string() }),
+    response: roomResponse,
+    async handler(ctx, args): Promise<Room> {
+      let state = decayed(await ensureState(ctx), new Date());
+      const deco = args.decoId === DEFAULT_ROOM_DECO.id
+        ? DEFAULT_ROOM_DECO
+        : ROOM_DECOS.find((d) => d.id === args.decoId);
+      if (!deco) throw new Error("找不到這款佈置喔！");
+      if (deco.id !== DEFAULT_ROOM_DECO.id && !ownedDecoIds(state).includes(deco.id))
+        throw new Error(`「${deco.name}」還沒買喔，本時段有上架的話用 ${ROOM_DECO_PRICE} 金幣就能買下！`);
+      state = say({ ...state, roomDeco: deco.id },
+        { key: `deco_${deco.id}`, speaker: "喜多郁代", zh: deco.id === DEFAULT_ROOM_DECO.id ? deco.line : `房間換成「${deco.name}」了！{name}，怎麼樣，有沒有閃閃發亮？`, ja: "" });
+      state = await save(ctx, state);
+      ctx.invalidateQueries();
+      return toRoom(ctx, state);
     },
   }),
 
