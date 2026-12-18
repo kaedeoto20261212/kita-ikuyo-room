@@ -880,7 +880,8 @@ export const SHOP_ITEMS: ShopItemDef[] = [
 // left side a window view, right side the interior, same composition
 // as the default room. Fixed price 1,000 coins each; like shop items
 // a random subset (1~4, seeded by the 300-minute shop slot) is on the
-// shelf each slot (3~5 of the 11-deco catalog since 2026-12-18).
+// shelf each slot (3~5 of the 11-deco catalog, then 5~7 of 21
+// after 10 more decos were added later on 2026-12-18).
 // Bought decos are owned forever and can be equipped
 // any time; the original room stays free as the default deco. Add new
 // decos to ROOM_DECOS (plus the client image map) to extend the pool.
@@ -909,4 +910,14 @@ export const ROOM_DECOS: RoomDecoDef[] = [
   { id: "typhoon", name: "颱風天・備糧小窩", desc: "窗外颱風狂吹、棕櫚樹被吹彎，玻璃貼了膠帶，房裡備好泡麵、罐頭、手電筒與棉被堡壘。", line: "颱風天要乖乖待在家！泡麵和手電筒都備好了，{name}，我們在棉被堡壘裡躲颱風吧！" },
   { id: "snow", name: "下雪天・暖爐小屋", desc: "窗外雪花紛飛、松林與雪村，房裡是白磚壁爐、搖椅與厚毛毯的冬日小屋。", line: "下雪了！壁爐燒得暖暖的，{name}，我們裹著毛毯一起看窗外的雪吧！" },
   { id: "camping", name: "山林露營・帳篷小屋", desc: "窗外是山林營地、帳篷與湖畔營火，房裡是帆布帳篷天花板、油燈與格紋床鋪的豪華露營風。", line: "山林露營開始囉！窗外有帳篷和營火，{name}，我們在帳篷小屋裡彈吉他唱歌吧！" },
+  { id: "kyoto", name: "京都窗景・和風房", desc: "窗外是京都五重塔、紅楓與町家屋頂，房裡是榻榻米、矮桌茶具與藍染被褥的和風房。", line: "京都的五重塔和紅楓好美！榻榻米上喝茶最療癒，{name}，我們一起慢慢品茶吧！" },
+  { id: "seoul", name: "首爾窗景・韓系房", desc: "落地窗外是首爾塔、漢江與首爾市景，房裡是奶油色韓系咖啡廳風：粉色床鋪、拱形鏡與梳妝台。", line: "窗外看得到首爾塔和漢江！房間變成韓系咖啡廳風了，{name}，今天也要拍美美的照片喔！" },
+  { id: "paris", name: "巴黎窗景・法式房", desc: "落地窗外是巴黎艾菲爾鐵塔與鋅頂建築，房裡是法式公寓：粉色貴妃椅、金框鏡、大理石壁爐與人字拼木地板。", line: "巴黎！窗外就是艾菲爾鐵塔，{name}，我們在法式房間裡吃可頌配咖啡吧！" },
+  { id: "newyork", name: "紐約窗景・Loft房", desc: "工業風大窗外是曼哈頓摩天樓與帝國大廈，房裡是紅磚牆 Loft：皮沙發、黑鐵層架與唱片機。", line: "紐約曼哈頓就在窗外！紅磚 Loft 好帥，{name}，我們在這裡放唱片開派對吧！" },
+  { id: "venice", name: "威尼斯運河・義式房", desc: "拱形窗外是威尼斯運河、貢多拉與彩色宮殿，房裡是陶土色義式公寓：亞麻沙發、木書櫃與穆拉諾玻璃花瓶。", line: "威尼斯運河耶！貢多拉從窗外划過去了，{name}，我們一起看著運河吃檸檬塔吧！" },
+  { id: "okinawa", name: "沖繩海景・海島房", desc: "窗外是沖繩翡翠色大海、白沙灘、紅瓦屋頂與石獅子，房裡是白與水藍的海島房：三線琴與琉球玻璃。", line: "沖繩的海是翡翠色的！石獅子在窗外守護我們，{name}，彈三線琴唱歌吧！" },
+  { id: "kenting", name: "墾丁海景・南島房", desc: "窗外是墾丁白沙灘、太平洋、棕櫚樹與遠處燈塔，房裡是波希米亞衝浪旅店風：衝浪板與編織壁飾。", line: "墾丁的海好藍，燈塔在遠方！{name}，衝浪板都準備好了，我們去海邊玩吧！" },
+  { id: "yushan", name: "玉山窗景・登山小屋", desc: "窗外是玉山主峰稜線、殘雪與雲海，房裡是登山小屋：上下舖、攀登繩索、背包牆與小火爐。", line: "玉山主峰就在窗外，雲海在腳下！{name}，裝備都備好了，我們一起攻頂吧！" },
+  { id: "jiufen", name: "九份窗景・老街茶屋", desc: "木格窗外是九份山城、紅燈籠老街與遠方太平洋，房裡是懷舊茶屋：木茶桌、陶壺、紅燈籠與綠玻璃檯燈。", line: "九份的紅燈籠亮起來了，山城好美！{name}，我們在茶屋裡喝茶看海吧！" },
+  { id: "sunmoonlake", name: "日月潭窗景・湖畔木屋", desc: "落地窗外是日月潭翡翠湖面、拉魯島小塔與層層青山，房裡是湖畔木屋：木牆、鼠尾草綠床鋪與書桌茶壺。", line: "日月潭的湖面好平靜，青山圍繞！{name}，我們在湖畔木屋裡慢慢喝茶吧！" },
 ];

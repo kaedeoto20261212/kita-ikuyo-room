@@ -4071,8 +4071,8 @@
  },
  {
   "name": "room-akihabara-3d87yxc1.webp",
-  "bytes": 529184,
-  "sha256": "2e08d612264be56dfe4acc4233508d12d84f1a558d3d62356fab7a3843f1fa32"
+  "bytes": 432830,
+  "sha256": "2e6004fbcfa151ecab9c04c34973946e2f94fe8ffb3d9084761b2884e4253401"
  },
  {
   "name": "room-alishan-2zk9kctq.webp",
@@ -4095,9 +4095,39 @@
   "sha256": "5ef61f8a04012261d9ed541bebdd6e65cb47b5ba9c24d0d7f1d19f9eab198aca"
  },
  {
+  "name": "room-jiufen-gqdq3ax5.webp",
+  "bytes": 486426,
+  "sha256": "c9d996c2e05b642e3eae8d6de5bd2b75e109d3777717ce9c9bbdb76b47b752b4"
+ },
+ {
   "name": "room-kaohsiung-ydv3f2fx.webp",
   "bytes": 496994,
   "sha256": "ba1c4843b32d693f0973a624a1eaf586b369c1803d343b2eb6adb59b229d5baf"
+ },
+ {
+  "name": "room-kenting-v00vtztp.webp",
+  "bytes": 454050,
+  "sha256": "c7c6c00b412b104135ceb7f940d254a851cce39443b184db49f1f536ce821db8"
+ },
+ {
+  "name": "room-kyoto-26ftv05b.webp",
+  "bytes": 501388,
+  "sha256": "d317c33fdb53886da396eb30059027eb07dc8387dbfac668957673dd29cf30ed"
+ },
+ {
+  "name": "room-newyork-yxprjf7s.webp",
+  "bytes": 519608,
+  "sha256": "47fb11452250d6996446c8b9f101fcfcc02be896330a90991852e6077790e6a8"
+ },
+ {
+  "name": "room-okinawa-d6r35n46.webp",
+  "bytes": 443272,
+  "sha256": "7ca9806de1cb7432c5bf0f9d4d630be1dd39a53ddc5c970edd8afca4153f457f"
+ },
+ {
+  "name": "room-paris-ch5mc70x.webp",
+  "bytes": 422980,
+  "sha256": "db5b6b15550363883e7d08dc89b64c61a8365cc91e7754194c183106073cb234"
  },
  {
   "name": "room-rainstorm-q050e9xw.webp",
@@ -4110,9 +4140,19 @@
   "sha256": "ababb9b52d08f33562c5137bf4c4f491daecbab2133cd113f17038f60e203ef0"
  },
  {
+  "name": "room-seoul-dpys4d4q.webp",
+  "bytes": 425178,
+  "sha256": "c710d3f750a3cc4534d82235b0dd497618a455e6485a371f27531ab44328fb75"
+ },
+ {
   "name": "room-snow-58yc1eh2.webp",
   "bytes": 583310,
   "sha256": "f87bbf6f351db0bdd9dac0f1e3bf325837c83d7ec8db447fe48c1fc5cdf70108"
+ },
+ {
+  "name": "room-sunmoonlake-cq5qeyj5.webp",
+  "bytes": 452770,
+  "sha256": "dfaa027324049a56b13318f7c3f486a69dad6a949ce0d991131d1949a46fba5d"
  },
  {
   "name": "room-taipei-xv42w3bv.webp",
@@ -4128,6 +4168,16 @@
   "name": "room-typhoon-md9vfdcq.webp",
   "bytes": 467876,
   "sha256": "7fdecbabfab7f9ac40b7281f4ea23d610a1a182914a9c2bcd8fb1c0a9679904d"
+ },
+ {
+  "name": "room-venice-zxwrrgsc.webp",
+  "bytes": 497716,
+  "sha256": "70564cd8d92571bf1f1e99e8a3cfe6f7342b29bcc37f6eed07df1c767a8cfee2"
+ },
+ {
+  "name": "room-yushan-86f4zqyr.webp",
+  "bytes": 561022,
+  "sha256": "18701331e7d705d644907a4d52bd9889f5b7fea45eacc86521225a2291e05e3a"
  },
  {
   "name": "rupa_lr_1-ymv5e7kd.webp",

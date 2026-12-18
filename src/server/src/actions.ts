@@ -1800,7 +1800,7 @@ function shopShelf(
 
 // ---- room decos （佈置） -------------------------------------------------
 // Same 300-minute slot cycle as the item shelf: a slot-seeded shuffle
-// picks which decos are buyable this slot (3~5 of the 11-deco
+// picks which decos are buyable this slot (5~7 of the 21-deco
 // catalog). Owned decos stay
 // equippable forever regardless of the shelf; the default deco is
 // always owned and never on the shelf.
@@ -1809,8 +1809,8 @@ function decoShelfIds(slotKey: string): string[] {
   for (const ch of `deco:${slotKey}`) seed = (seed * 31 + ch.charCodeAt(0)) % 100003;
   const pool = ROOM_DECOS.map((deco, i) => ({ deco, key: (seed * (i + 11) + i * i * 17) % 997 }));
   pool.sort((a, b) => a.key - b.key);
-  const maxShow = Math.min(ROOM_DECOS.length, 5);
-  const minShow = Math.min(ROOM_DECOS.length, 3);
+  const maxShow = Math.min(ROOM_DECOS.length, 7);
+  const minShow = Math.min(ROOM_DECOS.length, 5);
   const count = maxShow === 0 ? 0 : minShow + (seed % (maxShow - minShow + 1));
   return pool.slice(0, count).map(({ deco }) => deco.id);
 }
@@ -3310,7 +3310,7 @@ export const Actions = {
 
   buyDeco: defineAction({
     description:
-      "商店「佈置」：用固定1000金幣購買本時段上架的房間佈置（更換房間背景圖，左邊窗景、右邊室內；目前11款：台北窗景・樂團房、阿里山雲海・山間小屋、北海道雪原・少女房、東京窗景・時尚女孩房、秋葉原窗景・宅女房、高雄港都・海洋房、花蓮窗景・山海房、暴雨窗景・溫暖避雨房、颱風天・備糧小窩、下雪天・暖爐小屋、山林露營・帳篷小屋），和道具一樣每300分鐘隨機上架其中幾種。買下永久擁有並立刻套用，之後可隨時在商店「佈置」的「我的佈置」切換；原本的臺中窗景房間是免費的預設佈置、隨時可切回。金幣不足或本時段未上架會提示。",
+      "商店「佈置」：用固定1000金幣購買本時段上架的房間佈置（更換房間背景圖，左邊窗景、右邊室內；目前21款：台北窗景・樂團房、阿里山雲海・山間小屋、北海道雪原・少女房、東京窗景・時尚女孩房、秋葉原窗景・宅女房、高雄港都・海洋房、花蓮窗景・山海房、暴雨窗景・溫暖避雨房、颱風天・備糧小窩、下雪天・暖爐小屋、山林露營・帳篷小屋、京都窗景・和風房、首爾窗景・韓系房、巴黎窗景・法式房、紐約窗景・Loft房、威尼斯運河・義式房、沖繩海景・海島房、墾丁海景・南島房、玉山窗景・登山小屋、九份窗景・老街茶屋、日月潭窗景・湖畔木屋），和道具一樣每300分鐘隨機上架5~7種。買下永久擁有並立刻套用，之後可隨時在商店「佈置」的「我的佈置」切換；原本的臺中窗景房間是免費的預設佈置、隨時可切回。金幣不足或本時段未上架會提示。",
     request: z.object({ decoId: z.string() }),
     response: roomResponse,
     async handler(ctx, args): Promise<Room> {

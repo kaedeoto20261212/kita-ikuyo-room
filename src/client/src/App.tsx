@@ -122,6 +122,16 @@ import roomRainstormImg from "./assets/room-rainstorm.webp";
 import roomTyphoonImg from "./assets/room-typhoon.webp";
 import roomSnowImg from "./assets/room-snow.webp";
 import roomCampingImg from "./assets/room-camping.webp";
+import roomKyotoImg from "./assets/room-kyoto.webp";
+import roomSeoulImg from "./assets/room-seoul.webp";
+import roomParisImg from "./assets/room-paris.webp";
+import roomNewYorkImg from "./assets/room-newyork.webp";
+import roomVeniceImg from "./assets/room-venice.webp";
+import roomOkinawaImg from "./assets/room-okinawa.webp";
+import roomKentingImg from "./assets/room-kenting.webp";
+import roomYushanImg from "./assets/room-yushan.webp";
+import roomJiufenImg from "./assets/room-jiufen.webp";
+import roomSunMoonLakeImg from "./assets/room-sunmoonlake.webp";
 import shopStreetImg from "./assets/shop-street.webp";
 import kitaImg from "./assets/kita.webp";
 import eventKitaImg from "./assets/event2-kita.webp";
@@ -188,6 +198,16 @@ const DECO_IMAGES: Record<string, { src: string; alt: string }> = {
   typhoon: { src: roomTyphoonImg, alt: "寫實風颱風天備糧小窩：窗外颱風吹彎棕櫚樹、玻璃貼膠帶，泡麵罐頭手電筒與棉被堡壘" },
   snow: { src: roomSnowImg, alt: "寫實風冬日暖爐小屋：窗外雪花紛飛、松林與雪村，白磚壁爐、搖椅與厚毛毯" },
   camping: { src: roomCampingImg, alt: "寫實風豪華露營帳篷小屋：窗外山林營地、帳篷與湖畔營火，帆布天花板、油燈與格紋床鋪" },
+  kyoto: { src: roomKyotoImg, alt: "寫實風和風房間：窗外京都五重塔、紅楓與町家屋頂，榻榻米、矮桌茶具與藍染被褥" },
+  seoul: { src: roomSeoulImg, alt: "寫實風韓系咖啡廳風房間：落地窗外首爾塔、漢江與首爾市景，粉色床鋪、拱形鏡與梳妝台" },
+  paris: { src: roomParisImg, alt: "寫實風法式公寓房間：落地窗外巴黎艾菲爾鐵塔，粉色貴妃椅、金框鏡與大理石壁爐" },
+  newyork: { src: roomNewYorkImg, alt: "寫實風紅磚 Loft 房間：工業大窗外曼哈頓摩天樓與帝國大廈，皮沙發與黑鐵層架" },
+  venice: { src: roomVeniceImg, alt: "寫實風義式公寓房間：拱形窗外威尼斯運河與貢多拉，陶土牆、亞麻沙發與木書櫃" },
+  okinawa: { src: roomOkinawaImg, alt: "寫實風海島房間：窗外沖繩翡翠色大海、紅瓦屋頂與石獅子，白與水藍床鋪、三線琴與琉球玻璃" },
+  kenting: { src: roomKentingImg, alt: "寫實風南島衝浪旅店房間：窗外墾丁白沙灘、太平洋與燈塔，衝浪板與編織壁飾" },
+  yushan: { src: roomYushanImg, alt: "寫實風登山小屋：窗外玉山主峰稜線與雲海，上下舖、攀登繩索與背包牆" },
+  jiufen: { src: roomJiufenImg, alt: "寫實風懷舊茶屋房間：木格窗外九份山城、紅燈籠老街與太平洋，木茶桌與陶壺" },
+  sunmoonlake: { src: roomSunMoonLakeImg, alt: "寫實風湖畔木屋房間：落地窗外日月潭湖面、拉魯島小塔與青山，木牆與鼠尾草綠床鋪" },
 };
 
 type Room = ApiResponse<typeof api, "getRoom">;
