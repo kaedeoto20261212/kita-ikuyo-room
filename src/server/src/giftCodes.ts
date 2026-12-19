@@ -74,16 +74,24 @@ export const GIFT_CODES: GiftCodeDef[] = [
     // Renamed from 第一組序號禮包 to 演唱會收入DAY1 the same day.
     code: "20261212",
     title: "演唱會收入DAY1",
-    message: "哇，是禮物箱的第一組序號！{name}準備的禮物，閃閃發亮，謝謝你！",
+    message: "哇，是禮物箱的第一組序號！玩家準備的禮物，閃閃發亮，謝謝你！",
     reward: { coins: 100, diamonds: 100 },
   },
   {
-    // Designated by 玩家 on 2026-12-18: 1,000 diamonds only,
-    // claimable once (repeatable omitted = once).
+    // Second code, designated by 玩家 on 2026-12-18: 1,000 diamonds
+    // only (no coins), claimable once (repeatable omitted = once).
     code: "20261218",
     title: "直播收入DAY1",
-    message: "哇，是直播收入！{name}準備的禮物，閃閃發亮，謝謝你！",
+    message: "哇，直播收入入帳了！好多鑽石閃閃發亮，謝謝玩家、謝謝大家的支持！",
     reward: { diamonds: 1000 },
+  },
+  {
+    // Third code, designated by 玩家 on 2026-12-19: 2,000 coins +
+    // 1,000 diamonds, claimable once (repeatable omitted = once).
+    code: "Xmas26",
+    title: "26年聖誕禮物包",
+    message: "聖誕快樂，玩家！禮物包拆開啦，金幣和鑽石都閃閃發亮，今年也謝謝你陪著我！",
+    reward: { coins: 2000, diamonds: 1000 },
   },
 ];
 
