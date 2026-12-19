@@ -24,6 +24,10 @@
 // The page sends one silent beacon per browser session to
 // POST /__stats/visit. We count, per Asia/Taipei day:
 //   visits  — beacons received that day (≈ sessions)
+//   played  — distinct visitors who actually played that day
+//             (2026-12-19: session stayed 60s or made 5 pointer/key
+//             interactions; one POST /__stats/played per session,
+//             same daily-salted hash, counted once per day)
 //   uniques — distinct SHA-256(secret | date | IP | user-agent)
 //             hashes seen that day (≈ visitors; the daily salt in
 //             the hash means the same person hashes differently
@@ -68,6 +72,9 @@ function ensureTables(db) {
         "CREATE TABLE IF NOT EXISTS markers (day TEXT NOT NULL, hash TEXT NOT NULL, PRIMARY KEY (day, hash))",
       ),
       db.prepare(
+        "CREATE TABLE IF NOT EXISTS played_markers (day TEXT NOT NULL, hash TEXT NOT NULL, PRIMARY KEY (day, hash))",
+      ),
+      db.prepare(
         "CREATE TABLE IF NOT EXISTS board_messages (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, body TEXT NOT NULL, created_at INTEGER NOT NULL, hash TEXT NOT NULL, is_author INTEGER NOT NULL DEFAULT 0)",
       ),
       db.prepare(
@@ -87,6 +94,17 @@ function ensureTables(db) {
         await db
           .prepare(
             "ALTER TABLE board_messages ADD COLUMN is_author INTEGER NOT NULL DEFAULT 0",
+          )
+          .run();
+      } catch {
+        // Column already present.
+      }
+      // days.played added 2026-12-19 for the "actually played"
+      // counter; same add-if-missing pattern as is_author above.
+      try {
+        await db
+          .prepare(
+            "ALTER TABLE days ADD COLUMN played INTEGER NOT NULL DEFAULT 0",
           )
           .run();
       } catch {
@@ -131,6 +149,40 @@ async function countVisit(request, env) {
   return new Response(null, { status: 204 });
 }
 
+async function countPlayed(request, env) {
+  const db = env.STATS_DB;
+  await ensureTables(db);
+  const date = taipeiDate();
+  const ip = request.headers.get("cf-connecting-ip") || "";
+  const ua = request.headers.get("user-agent") || "";
+  const hash = (
+    await sha256Hex(`${env.STATS_SECRET || ""}|${date}|${ip}|${ua}`)
+  ).slice(0, 32);
+  const inserted = await db
+    .prepare("INSERT OR IGNORE INTO played_markers (day, hash) VALUES (?1, ?2)")
+    .bind(date, hash)
+    .run();
+  const isNew = inserted.meta.changes > 0 ? 1 : 0;
+  await db.batch([
+    db
+      .prepare(
+        "INSERT INTO days (day, visits, uniques, played) VALUES (?1, 0, 0, ?2) " +
+          "ON CONFLICT(day) DO UPDATE SET played = played + ?2",
+      )
+      .bind(date, isNew),
+    db
+      .prepare(
+        "INSERT INTO days (day, visits, uniques, played) VALUES ('__total__', 0, 0, ?1) " +
+          "ON CONFLICT(day) DO UPDATE SET played = played + ?1",
+      )
+      .bind(isNew),
+    db
+      .prepare("DELETE FROM played_markers WHERE day < date(?1, '-2 days')")
+      .bind(date),
+  ]);
+  return new Response(null, { status: 204 });
+}
+
 async function readStats(request, env) {
   const url = new URL(request.url);
   const auth = request.headers.get("authorization") || "";
@@ -144,7 +196,7 @@ async function readStats(request, env) {
   }
   await ensureTables(env.STATS_DB);
   const rows = await env.STATS_DB.prepare(
-    "SELECT day, visits, uniques FROM days WHERE day IN (?1, '__total__')",
+    "SELECT day, visits, uniques, played FROM days WHERE day IN (?1, '__total__')",
   )
     .bind(date)
     .all();
@@ -155,6 +207,8 @@ async function readStats(request, env) {
     uniques: byDay[date]?.uniques ?? 0,
     totalVisits: byDay["__total__"]?.visits ?? 0,
     totalUniquesApprox: byDay["__total__"]?.uniques ?? 0,
+    played: byDay[date]?.played ?? 0,
+    totalPlayedApprox: byDay["__total__"]?.played ?? 0,
   });
 }
 
@@ -413,6 +467,13 @@ export default {
     if (url.pathname === "/__stats/visit" && request.method === "POST") {
       try {
         return await countVisit(request, env);
+      } catch {
+        return new Response(null, { status: 204 });
+      }
+    }
+    if (url.pathname === "/__stats/played" && request.method === "POST") {
+      try {
+        return await countPlayed(request, env);
       } catch {
         return new Response(null, { status: 204 });
       }
