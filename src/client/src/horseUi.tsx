@@ -1,6 +1,6 @@
-// 賽馬場 (2026-12-20, 玩家's spec): adopt one of three foals
+// 賽馬場 (2026-12-20, 主人's spec): adopt one of three foals
 // （弱/中/強）, train 10 rounds (2 points a round into 耐力/速度/
-// 場地 plus a random good/bad event), race 10 career races for
+// 場地/後追 plus a random good/bad event), race 10 career races for
 // prize money, bet 獨贏/複勝 on any runner in the own-horse race
 // or the NPC-only race, then 榮譽退休 with the record kept.
 // Server is authoritative (server/src/horse.ts): foal candidates
@@ -72,7 +72,7 @@ const reducedMotion = () =>
   typeof window !== "undefined" &&
   window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-// Static Japanese Q版 horse circular badge (2026-12-20, 玩家):
+// Static Japanese Q版 horse circular badge (2026-12-20, 主人):
 // big head, tiny body, clean dark outlines, soft cel shading
 // (flat colour + one shadow tone + highlights) — the same
 // drawing in adoption, stable, runner list, retired record and
@@ -240,6 +240,42 @@ function StatBars({
   );
 }
 
+// 後追 bar (2026-12-20, 主人澄清「只顯示數值、只有%符號
+// 不顯示」): bar plus the plain number (e.g. 後追 45, never
+// 45%); faint extension + "/potential" show the training cap.
+function ChaseBar({
+  chase,
+  chasePotential,
+  compact = false,
+}: {
+  chase: number;
+  chasePotential?: number;
+  compact?: boolean;
+}) {
+  const color = "#9333ea";
+  return (
+    <div className={`flex items-center gap-2 ${compact ? "" : ""}`}>
+      <span className="w-8 shrink-0 text-[13px] font-black text-[#5b3a2e]">
+        後追
+      </span>
+      <div className="relative h-3 flex-1 overflow-hidden rounded-full bg-black/10">
+        {chasePotential !== undefined && (
+          <div className="absolute inset-y-0 left-0 rounded-full opacity-30"
+            style={{ width: `${Math.min(100, chasePotential)}%`, background: color }} />
+        )}
+        <div className="absolute inset-y-0 left-0 rounded-full"
+          style={{ width: `${Math.min(100, chase)}%`, background: color }} />
+      </div>
+      <span className="w-14 shrink-0 text-right text-[13px] font-black tabular-nums text-[#5b3a2e]">
+        {chase}
+        {chasePotential !== undefined && (
+          <span className="font-bold text-[#a07a68]">/{chasePotential}</span>
+        )}
+      </span>
+    </div>
+  );
+}
+
 function GradeBadge({ grade }: { grade: string }) {
   const cls =
     grade === "S"
@@ -276,7 +312,7 @@ function AptChips({
   );
 }
 
-// Weather reveal (2026-12-20, 玩家): rolled at race start,
+// Weather reveal (2026-12-20, 主人): rolled at race start,
 // shown only on the race/result screen — the betting card
 // never carries weather or per-horse percentages.
 const WEATHER_ICON: Record<string, typeof Sun> = {
@@ -294,7 +330,7 @@ const PANEL = "rounded-[26px] bg-white/92 p-4 shadow-[0_10px_28px_rgba(70,90,40,
 const PRIMARY_BTN =
   "flex min-h-[52px] items-center justify-center gap-2 rounded-3xl px-5 text-[16px] font-black text-white shadow-md transition-transform active:scale-[0.97] disabled:opacity-45";
 
-// Racecourse scenery (2026-12-20, 玩家「馬場畫得明顯一點」+
+// Racecourse scenery (2026-12-20, 主人「馬場畫得明顯一點」+
 // 「有質感一點：光影、材質、層次，不要扁平色塊」): a static
 // layered SVG grandstand (sky, sun, hills, floodlights, roofed
 // stand with glass boxes, tiered crowd seating, flags, ad
@@ -526,7 +562,7 @@ export function HorseDialog({
   const [betIndex, setBetIndex] = useState<number | null>(null);
   const [betType, setBetType] = useState<"win" | "place">("win");
   const [stake, setStake] = useState(25);
-  const [alloc, setAlloc] = useState<Stats>({ stamina: 0, speed: 0, track: 0 });
+  const [alloc, setAlloc] = useState<Stats & { chase: number }>({ stamina: 0, speed: 0, track: 0, chase: 0 });
   const [trainResult, setTrainResult] = useState<TrainResult | null>(null);
   const [raceResult, setRaceResult] = useState<RaceResult | null>(null);
   const [racePhase, setRacePhase] = useState<"idle" | "running" | "done">("idle");
@@ -542,7 +578,7 @@ export function HorseDialog({
   // Every round starts with its full 2 points unspent （剩 2 點）:
   // the player allocates them with the + buttons. (2026-12-20:
   // this used to pre-fill an even 1+1 split, so the badge read
-  // 剩 0 點 at round start and 玩家 read it as no points granted.
+  // 剩 0 點 at round start and 主人 read it as no points granted.
   // Points aren't stored server-side — each trainHorse call
   // requires exactly that round's 2 — so an in-progress horse
   // picks up its current round's 2 points on open, no refill
@@ -552,7 +588,7 @@ export function HorseDialog({
   useEffect(() => {
     if (lastAllocKey.current === allocKey) return;
     lastAllocKey.current = allocKey;
-    setAlloc({ stamina: 0, speed: 0, track: 0 });
+    setAlloc({ stamina: 0, speed: 0, track: 0, chase: 0 });
   }, [allocKey]);
 
   useEffect(() => () => {
@@ -643,11 +679,15 @@ export function HorseDialog({
         track: Math.max(0, horse.potential.track - horse.stats.track),
       }
     : { stamina: 0, speed: 0, track: 0 };
+  // 後追 training: 1 point = +1% (2026-12-20 主人，與其他素質一致）.
+  const chaseHeadroomPoints = horse
+    ? Math.max(0, horse.chasePotential - horse.chase)
+    : 0;
   const requiredPoints = Math.min(
     hd.trainPoints,
-    headroom.stamina + headroom.speed + headroom.track,
+    headroom.stamina + headroom.speed + headroom.track + chaseHeadroomPoints,
   );
-  const spentPoints = alloc.stamina + alloc.speed + alloc.track;
+  const spentPoints = alloc.stamina + alloc.speed + alloc.track + alloc.chase;
 
   const raceCost =
     (raceKind === "own" ? hd.entryFee : 0) + (betIndex === null ? 0 : stake);
@@ -675,8 +715,9 @@ export function HorseDialog({
               <GradeBadge grade={foal.grade} />
               <AptChips distAptLabel={foal.distAptLabel} surfaceAptLabel={foal.surfaceAptLabel} />
             </div>
-            <div className="mt-2">
+            <div className="mt-2 space-y-1">
               <StatBars stats={foal.stats} potential={foal.potential} compact />
+              <ChaseBar chase={foal.chase} chasePotential={foal.chasePotential} compact />
             </div>
           </div>
         </div>
@@ -734,6 +775,7 @@ export function HorseDialog({
               <span>耐 {runner.stats.stamina}</span>
               <span>速 {runner.stats.speed}</span>
               <span>場 {runner.stats.track}</span>
+              <span className="text-[#9333ea]">後追 {runner.chase}</span>
               <span className={runner.aptFactor > 1 ? "text-[#1d7a4c]" : runner.aptFactor < 1 ? "text-[#c22f35]" : undefined}>
                 {runner.distAptLabel}・{runner.surfaceAptLabel}
                 {runner.aptFactor !== 1 &&
@@ -872,8 +914,9 @@ export function HorseDialog({
                       : `養成 ${horse.trainRound}/${hd.trainRounds} 回合`}
                   </span>
                 </div>
-                <div className="mt-2.5">
+                <div className="mt-2.5 space-y-1.5">
                   <StatBars stats={horse.stats} potential={horse.potential} />
+                  <ChaseBar chase={horse.chase} chasePotential={horse.chasePotential} />
                 </div>
                 {horse.rankHistory.length > 0 && (
                   <div className="mt-2.5 flex flex-wrap items-center gap-1.5" aria-label="生涯名次">
@@ -962,6 +1005,33 @@ export function HorseDialog({
                         </div>
                       </div>
                     ))}
+                    <div className="flex items-center gap-2">
+                      <span className="w-10 text-[15px] font-black">後追</span>
+                      <span className="w-16 text-[13px] font-bold tabular-nums text-[#7a5a48]">
+                        {horse.chase}
+                        {alloc.chase > 0 && (
+                          <span className="text-[#9333ea]"> +{alloc.chase}</span>
+                        )}
+                        <span className="text-[#b09a8a]">/{horse.chasePotential}</span>
+                      </span>
+                      <div className="ml-auto flex items-center gap-2">
+                        <button type="button" aria-label="後追少一點"
+                          disabled={alloc.chase <= 0}
+                          onClick={() => setAlloc({ ...alloc, chase: alloc.chase - 1 })}
+                          className="flex h-10 w-10 items-center justify-center rounded-full bg-black/[0.06] transition-transform active:scale-90 disabled:opacity-35">
+                          <Minus size={18} aria-hidden />
+                        </button>
+                        <span className="w-7 text-center text-[17px] font-black tabular-nums">
+                          {alloc.chase}
+                        </span>
+                        <button type="button" aria-label="後追多一點"
+                          disabled={alloc.chase >= chaseHeadroomPoints || spentPoints >= requiredPoints}
+                          onClick={() => setAlloc({ ...alloc, chase: alloc.chase + 1 })}
+                          className="flex h-10 w-10 items-center justify-center rounded-full bg-[#9333ea] text-white shadow transition-transform active:scale-90 disabled:opacity-35">
+                          <Plus size={18} aria-hidden />
+                        </button>
+                      </div>
+                    </div>
                   </div>
                   <button type="button"
                     disabled={spentPoints !== requiredPoints || train.isPending}
@@ -1162,6 +1232,7 @@ export function HorseDialog({
                       </div>
                       <p className="mt-1 text-[13.5px] font-bold tabular-nums text-[#7a5a48]">
                         出賽 {r.races} 場・{r.wins} 勝・入賞 {r.top3}・獎金 {r.prizeTotal.toLocaleString()}
+                        {r.chase !== null && <>・後追 {r.chase}</>}
                       </p>
                       {r.rankHistory.length > 0 && (
                         <div className="mt-1.5 flex flex-wrap gap-1" aria-label="生涯名次">
@@ -1211,15 +1282,19 @@ export function HorseDialog({
               </p>
               <p>
                 <span className="font-black text-[#c22f35]">注額與派彩</span>
-                ：每注 {hd.betStakes.join("／")} 金幣，中了拿回「注額 × 賠率」（賠率寫在每匹馬的按鈕上）。賠率依各馬的耐力／速度／場地和本場距離、馬場狀態計算，越被看好的馬賠率越低。賠率對距離／場地合拍加成的反映比實際影響保守一點——看準合拍的馬下注，長期有機會小賺；亂買的話長期約虧 5% 上下。賠率有算進天氣的不確定性，但不含本場實際的天氣增減（見下方「天氣」）。
+                ：每注 {hd.betStakes.join("／")} 金幣，中了拿回「注額 × 賠率」（賠率寫在每匹馬的按鈕上）。賠率依各馬的耐力／速度／場地、後追和本場距離、馬場狀態計算，越被看好的馬賠率越低。賠率對距離／場地合拍加成與後追觸發機率的反映比實際影響保守一點——看準合拍的馬下注，長期投報率可到 +15% 左右（最佳策略也不超過約 +15%）；亂買的話長期約虧 5% 上下。賠率有算進天氣的不確定性，但不含本場實際的天氣增減（見下方「天氣」）。
               </p>
               <p>
                 <span className="font-black text-[#c22f35]">勝負</span>
-                ：三項素質加權決定——短距離速度重要、長距離耐力重要，馬場稍重／重時場地適應更重要，再加上當日狀態與天氣影響。對手與自己的馬接近同級，勝率接近公平，養成專精仍有優勢。
+                ：三項素質加權決定——短距離速度重要、長距離耐力重要，馬場稍重／重時場地適應更重要，再加上當日狀態、天氣影響與後追觸發。對手與自己的馬接近同級，勝率接近公平，養成專精仍有優勢。
               </p>
               <p>
                 <span className="font-black text-[#c22f35]">距離與場地是否合拍</span>
                 ：每匹馬擅長的距離（短／中／長距離）和場地（草地／泥地）都標在馬身上。合拍時加成（強馬最大：距離 +9%、場地 +6%）；不合時扣減——距離差一級扣 10~12%、差兩級扣 16~20%、場地不合扣 10~15%，兩項都扣時總扣減最多 20%（強馬扣得最重）。真的影響勝負與賠率，NPC 馬也一樣。每打完一場就換場地，下一場的距離與場地會提前顯示，配點和下注前先看合不合拍。
+              </p>
+              <p>
+                <span className="font-black text-[#9333ea]">後追</span>
+                ：每匹馬都有後追（NPC 馬也有，數值寫在下注名單上）。比賽路程過半時，依機率觸發「後追」——後半程速度翻倍，數值越高越容易觸發，真的影響勝負，動畫裡過半後會明顯加速並標示「後追！」。越強的馬後追越容易觸發；訓練可加點後追，上限是該馬的後追潛力（弱馬成長空間最大）。賠率已計入後追觸發的期望值。
               </p>
               <p>
                 <span className="font-black text-[#c22f35]">天氣</span>
@@ -1227,7 +1302,7 @@ export function HorseDialog({
               </p>
               <p>
                 <span className="font-black text-[#c22f35]">養成</span>
-                ：領養弱 20／中 30／強 40 金幣（越強越貴、起始素質越高）。共 {hd.trainRounds} 回合，每回合 {hd.trainPoints} 點分配到耐力／速度／場地（不超過潛力上限），每回合還有隨機事件，好壞各半：好事件 +2~5、壞事件 -2~4（共 77 則）。
+                ：領養弱 100／中 200／強 300 金幣（越強越貴、起始素質越高）。共 {hd.trainRounds} 回合，每回合 {hd.trainPoints} 點分配到耐力／速度／場地／後追（不超過潛力上限），每回合還有隨機事件，好壞各半：好事件 +2~5、壞事件 -2~4（共 97 則，含後追事件）。
               </p>
               <p>
                 <span className="font-black text-[#c22f35]">出賽與退休</span>
@@ -1258,14 +1333,16 @@ export function HorseDialog({
               {trainResult.event.text}
             </p>
             {/* One event, one stat change, no source label
-                （玩家定案）: the allocation the player just made
+                （主人定案）: the allocation the player just made
                 is not repeated here. */}
             <div className="mt-3 flex flex-wrap gap-1.5">
               {trainResult.event.delta !== 0 && (
                 <span className={`rounded-full px-2.5 py-1 text-[13px] font-black tabular-nums text-white ${
                   trainResult.event.delta > 0 ? "bg-[#22a06b]" : "bg-[#c2436b]"
                 }`}>
-                  {STAT_ROWS.find((r) => r.key === trainResult.event.stat)?.label}
+                  {trainResult.event.stat === "chase"
+                    ? "後追"
+                    : STAT_ROWS.find((r) => r.key === trainResult.event.stat)?.label}
                   {trainResult.event.delta > 0 ? " +" : " "}
                   {trainResult.event.delta}
                 </span>
@@ -1289,7 +1366,7 @@ export function HorseDialog({
       )}
 
       {/* Race animation + result */}
-      {raceResult && racePhase !== "idle" && (
+      {raceResult && racePhase === "running" && (
         <div className="fixed inset-0 z-[60] bg-gradient-to-b from-[#8fd0ee] via-[#cdeffd] to-[#9fd98f]">
           <div className="mx-auto flex h-full w-full max-w-[600px] flex-col px-3 pb-safe pt-3">
             <div className="flex items-center gap-2">
@@ -1350,11 +1427,17 @@ export function HorseDialog({
                 {/* sunlight + ground shade over the track */}
                 <div className="pointer-events-none absolute inset-0 z-[5] bg-[radial-gradient(ellipse_75%_55%_at_16%_0%,rgba(255,255,220,0.20),transparent_62%),linear-gradient(180deg,transparent_72%,rgba(30,50,20,0.22))]" aria-hidden />
                 {raceLanes.map((lane, laneIdx) => {
-                  const t = racePhase === "done" ? lane.finishMs : raceT;
-                  const progress = Math.pow(
-                    Math.min(1, t / lane.finishMs),
-                    lane.exponent,
-                  );
+                  const t = raceT;
+                  // 後追 triggered: first half at base speed
+                  // (reaches halfway at 2/3 of its finish time),
+                  // second half at double speed — a visible
+                  // surge past halfway, matching the settlement.
+                  const frac = Math.min(1, t / lane.finishMs);
+                  const progress = lane.chaseTriggered
+                    ? frac <= 2 / 3
+                      ? 0.75 * frac
+                      : 0.5 + 1.5 * (frac - 2 / 3)
+                    : Math.pow(frac, lane.exponent);
                   return (
                     <div key={lane.cardIndex}
                       className={`relative h-[46px] border-b-2 border-white/75 shadow-[inset_0_-1px_0_rgba(0,0,0,0.18)] last:border-b-0 ${
@@ -1372,25 +1455,18 @@ export function HorseDialog({
                         }>
                           {weatherPctText(lane.weatherPct)}
                         </span>
+                        {lane.chaseTriggered && progress >= 0.5 && (
+                          <span className="ml-1 rounded-full bg-[#9333ea] px-1.5 py-px text-[10.5px] font-black text-white">
+                            後追！
+                          </span>
+                        )}
                       </span>
                       <div className="absolute top-[3px] z-[6] w-[40px] will-change-transform"
-                        style={{
-                          left: `calc(2% + ${progress * 76}%)`,
-                          transition: racePhase === "done" ? "left .3s ease-out" : undefined,
-                        }}>
+                        style={{ left: `calc(2% + ${progress * 76}%)` }}>
                         <span className="absolute -bottom-0.5 left-1/2 h-2 w-9 -translate-x-1/2 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(0,0,0,0.32),transparent_70%)]" aria-hidden />
                         <HorseFigure coat={lane.coat} gate={lane.cardIndex + 1}
                           className="relative h-auto w-full drop-shadow" />
                       </div>
-                      {racePhase === "done" && lane.rank <= 3 && (
-                        <span className={`absolute right-1 top-1 z-10 flex h-7 w-7 items-center justify-center rounded-full text-[14px] font-black shadow ${
-                          lane.rank === 1
-                            ? "bg-gradient-to-b from-[#ffd94d] to-[#f0a81c] text-[#6b4a00]"
-                            : "bg-white text-[#c22f35]"
-                        }`} aria-label={`第${lane.rank}名`}>
-                          {lane.rank}
-                        </span>
-                      )}
                     </div>
                   );
                 })}
@@ -1403,101 +1479,146 @@ export function HorseDialog({
               </div>
             </div>
 
-            {racePhase === "done" && (
-              <div className="mt-3 min-h-0 flex-1 overflow-y-auto pb-2">
-                {raceResult.retiredNow && (
-                  <div className="bubble-in rounded-[26px] bg-gradient-to-b from-[#fff6d8] to-[#ffe9a8] p-4 text-center shadow-[0_10px_28px_rgba(150,110,20,0.35)]">
-                    <Crown size={34} className="mx-auto text-[#f0a81c]" aria-hidden />
-                    <p className="mt-1 text-[20px] font-black text-[#6b4a00]">
-                      榮譽退休
-                    </p>
-                    <p className="mt-1 text-[15px] font-bold leading-relaxed text-[#7a5a20]">
-                      {raceResult.line}
-                    </p>
-                  </div>
-                )}
-                <div className={`${PANEL} mt-2.5`}>
-                  <div className="space-y-1.5">
-                    {raceResult.order.map((f) => (
-                      <div key={f.cardIndex}
-                        className={`flex items-center gap-2 rounded-2xl px-2.5 py-1.5 ${
-                          f.own ? "bg-[#ffeef2]" : "bg-black/[0.04]"
-                        }`}>
-                        <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[14px] font-black tabular-nums ${
-                          f.rank === 1
-                            ? "bg-gradient-to-b from-[#ffd94d] to-[#f0a81c] text-[#6b4a00]"
-                            : f.rank <= 3
-                              ? "bg-[#fde8e8] text-[#c22f35]"
-                              : "bg-white text-[#7a6a5f]"
-                        }`}>
-                          {f.rank}
-                        </span>
-                        <span className="min-w-0 flex-1 truncate text-[15px] font-black">
-                          {f.name}
-                          {f.own && (
-                            <span className="ml-1.5 rounded-full bg-[#e5484d] px-2 py-0.5 text-[11px] font-black text-white">
-                              自己的馬
-                            </span>
-                          )}
-                        </span>
-                        <span className={`shrink-0 rounded-full px-2 py-0.5 text-[12px] font-black tabular-nums ${
-                          f.weatherPct > 0
-                            ? "bg-[#e6f4ea] text-[#1d7a4c]"
-                            : f.weatherPct < 0
-                              ? "bg-[#fde8e8] text-[#c22f35]"
-                              : "bg-black/[0.06] text-[#7a6a5f]"
-                        }`} aria-label={`天氣影響${weatherPctText(f.weatherPct)}`}>
-                          天氣{weatherPctText(f.weatherPct)}
-                        </span>
-                        {raceResult.kind === "own" && f.own && raceResult.prize > 0 && (
-                          <span className="shrink-0 text-[14px] font-black tabular-nums text-[#9a6a12]">
-                            獎金 +{raceResult.prize}
+          </div>
+        </div>
+      )}
+      {/* Settlement (2026-12-20, 主人「結算改滿版」): its own
+          full-screen overlay instead of a panel squeezed under
+          the track (which the shell's bottom bar cut off).
+          Header and action buttons stay fixed, the 8-runner
+          list scrolls between them, and the footer sits above
+          the safe area. Numbers/badges unchanged: 後追 shows
+          no % sign, weather keeps its %. */}
+      {raceResult && racePhase === "done" && (
+        <div role="dialog" aria-label="比賽結算"
+          className="fixed inset-0 z-[70] bg-gradient-to-b from-[#8fd0ee] via-[#cdeffd] to-[#9fd98f] text-[#4a2e20]">
+          <div className="mx-auto flex h-full w-full max-w-[600px] flex-col px-3 pb-safe-offset-4 pt-3">
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
+              <h3 className="flex items-center gap-2 rounded-full bg-white/85 py-1.5 pl-3 pr-4 text-[17px] font-black shadow">
+                <Trophy size={17} className="text-[#f0a81c]" aria-hidden />
+                比賽結算
+              </h3>
+              <span className="rounded-full bg-[#5b3a2e] px-3 py-1.5 text-[13.5px] font-black tabular-nums text-white shadow">
+                {raceResult.distance}m {raceResult.surface}・{raceResult.condition}
+              </span>
+              {(() => {
+                const WeatherIcon =
+                  WEATHER_ICON[raceResult.weatherId] ?? Sun;
+                return (
+                  <span className="flex items-center gap-1.5 rounded-full bg-white/85 px-3 py-1.5 text-[13.5px] font-black shadow-sm"
+                    aria-label={`本場天氣${raceResult.weather}`}>
+                    <WeatherIcon size={16} className="text-[#2563a8]" aria-hidden />
+                    {raceResult.weather}
+                  </span>
+                );
+              })()}
+            </div>
+
+            <div className="mt-3 min-h-0 flex-1 overflow-y-auto pb-1">
+              {raceResult.retiredNow && (
+                <div className="bubble-in mb-2.5 rounded-[26px] bg-gradient-to-b from-[#fff6d8] to-[#ffe9a8] p-4 text-center shadow-[0_10px_28px_rgba(150,110,20,0.35)]">
+                  <Crown size={34} className="mx-auto text-[#f0a81c]" aria-hidden />
+                  <p className="mt-1 text-[20px] font-black text-[#6b4a00]">
+                    榮譽退休
+                  </p>
+                  <p className="mt-1 text-[15px] font-bold leading-relaxed text-[#7a5a20]">
+                    {raceResult.line}
+                  </p>
+                </div>
+              )}
+              <div className={PANEL}>
+                <div className="space-y-1.5">
+                  {raceResult.order.map((f) => (
+                    <div key={f.cardIndex}
+                      className={`flex min-h-[52px] items-center gap-2 rounded-2xl px-3 py-2 ${
+                        f.own ? "bg-[#ffeef2]" : "bg-black/[0.04]"
+                      }`}>
+                      <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[16px] font-black tabular-nums ${
+                        f.rank === 1
+                          ? "bg-gradient-to-b from-[#ffd94d] to-[#f0a81c] text-[#6b4a00]"
+                          : f.rank <= 3
+                            ? "bg-[#fde8e8] text-[#c22f35]"
+                            : "bg-white text-[#7a6a5f]"
+                      }`}>
+                        {f.rank}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate text-[16px] font-black">
+                        {f.name}
+                        {f.own && (
+                          <span className="ml-1 text-[#e5484d]" aria-label="自己的馬">
+                            ★
                           </span>
                         )}
-                      </div>
-                    ))}
-                  </div>
-                  <div className="mt-3 space-y-1 text-[14.5px] font-bold tabular-nums text-[#5b3a2e]">
-                    {raceResult.kind === "own" && (
-                      <p>入場 -{raceResult.entryFee} 金幣{raceResult.prize > 0 ? `・獎金 +${raceResult.prize} 金幣` : ""}</p>
-                    )}
-                    {raceResult.bet && (
-                      <p>
-                        賭「{raceResult.bet.name}」
-                        {raceResult.bet.type === "win" ? "獨贏" : "複勝"}
-                        {raceResult.bet.odds.toFixed(1)}倍・下注 {raceResult.bet.stake}
-                        {raceResult.bet.hit
-                          ? `・中獎 +${raceResult.bet.payout} 金幣🎉`
-                          : "・未中"}
-                      </p>
-                    )}
-                    {!raceResult.retiredNow && (
-                      <p className="text-[#7a5a48]">{raceResult.line}</p>
-                    )}
-                  </div>
-                  <div className="mt-3.5 flex gap-2">
-                    {raceResult.retiredNow ? (
-                      <button type="button" aria-label="去領養新馬"
-                        onClick={() => { closeRaceResult(); setTab("stable"); }}
-                        className={`${PRIMARY_BTN} flex-1 bg-gradient-to-b from-[#f2708f] to-[#e5484d]`}>
-                        領養新馬
-                      </button>
-                    ) : (
-                      <button type="button" aria-label="下一場"
-                        onClick={closeRaceResult}
-                        className={`${PRIMARY_BTN} flex-1 bg-gradient-to-b from-[#3fae6a] to-[#1d7a4c]`}>
-                        下一場
-                      </button>
-                    )}
-                    <button type="button" aria-label="回馬廄"
-                      onClick={() => { closeRaceResult(); setTab("stable"); }}
-                      className="min-h-[52px] flex-1 rounded-3xl bg-black/[0.06] text-[16px] font-black text-[#5b3a2e] transition-transform active:scale-[0.97]">
-                      回馬廄
-                    </button>
-                  </div>
+                      </span>
+                      {f.chaseTriggered ? (
+                        <span className="shrink-0 rounded-full bg-[#9333ea] px-2.5 py-1 text-[12.5px] font-black tabular-nums text-white"
+                          aria-label="後追觸發，後半程速度翻倍">
+                          後追！
+                        </span>
+                      ) : (
+                        <span className="shrink-0 rounded-full bg-[#f3e8fd] px-2.5 py-1 text-[12.5px] font-black tabular-nums text-[#9333ea]"
+                          aria-label="後追未觸發">
+                          後追
+                        </span>
+                      )}
+                      <span className={`shrink-0 rounded-full px-2.5 py-1 text-[12.5px] font-black tabular-nums ${
+                        f.weatherPct > 0
+                          ? "bg-[#e6f4ea] text-[#1d7a4c]"
+                          : f.weatherPct < 0
+                            ? "bg-[#fde8e8] text-[#c22f35]"
+                            : "bg-black/[0.06] text-[#7a6a5f]"
+                      }`} aria-label={`天氣影響${weatherPctText(f.weatherPct)}`}>
+                        天氣{weatherPctText(f.weatherPct)}
+                      </span>
+                      {raceResult.kind === "own" && f.own && raceResult.prize > 0 && (
+                        <span className="shrink-0 text-[14px] font-black tabular-nums text-[#9a6a12]">
+                          獎金 +{raceResult.prize}
+                        </span>
+                      )}
+                    </div>
+                  ))}
+                </div>
+                <div className="mt-3.5 space-y-1.5 text-[15px] font-bold leading-relaxed tabular-nums text-[#5b3a2e]">
+                  {raceResult.kind === "own" && (
+                    <p>入場 -{raceResult.entryFee} 金幣{raceResult.prize > 0 ? `・獎金 +${raceResult.prize} 金幣` : ""}</p>
+                  )}
+                  {raceResult.bet && (
+                    <p>
+                      賭「{raceResult.bet.name}」
+                      {raceResult.bet.type === "win" ? "獨贏" : "複勝"}
+                      {raceResult.bet.odds.toFixed(1)}倍・下注 {raceResult.bet.stake}
+                      {raceResult.bet.hit
+                        ? `・中獎 +${raceResult.bet.payout} 金幣🎉`
+                        : "・未中"}
+                    </p>
+                  )}
+                  {!raceResult.retiredNow && (
+                    <p className="text-[#7a5a48]">{raceResult.line}</p>
+                  )}
                 </div>
               </div>
-            )}
+            </div>
+
+            <div className="flex shrink-0 gap-2 pt-3">
+              {raceResult.retiredNow ? (
+                <button type="button" aria-label="去領養新馬"
+                  onClick={() => { closeRaceResult(); setTab("stable"); }}
+                  className={`${PRIMARY_BTN} min-h-[56px] flex-1 bg-gradient-to-b from-[#f2708f] to-[#e5484d]`}>
+                  領養新馬
+                </button>
+              ) : (
+                <button type="button" aria-label="下一場"
+                  onClick={closeRaceResult}
+                  className={`${PRIMARY_BTN} min-h-[56px] flex-1 bg-gradient-to-b from-[#3fae6a] to-[#1d7a4c]`}>
+                  下一場
+                </button>
+              )}
+              <button type="button" aria-label="回馬廄"
+                onClick={() => { closeRaceResult(); setTab("stable"); }}
+                className="min-h-[56px] flex-1 rounded-3xl bg-white/85 text-[16px] font-black text-[#5b3a2e] shadow-md transition-transform active:scale-[0.97]">
+                回馬廄
+              </button>
+            </div>
           </div>
         </div>
       )}

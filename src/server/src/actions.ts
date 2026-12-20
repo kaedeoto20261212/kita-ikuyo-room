@@ -78,7 +78,7 @@ type CasinoState,
 } from "./casino";
 
 import {
-BET_STAKES, CONDITION_LABEL, MAX_RACES, RACE_ENTRY_FEE, RACE_PRIZES,
+BET_STAKES, CHASE_TRAIN_PCT, CONDITION_LABEL, MAX_RACES, RACE_ENTRY_FEE, RACE_PRIZES,
 RETIRED_CAP, STAT_KEYS, STAT_LABEL, TRAIN_POINTS, TRAIN_ROUNDS,
 ensureHorseCards, horseForRoom, parseHorseState, retireRecord,
 rollTrainEvent, settleRace,
@@ -644,16 +644,16 @@ const roomResponse = z.object({
     matchId: z.string(), character: z.number(),
     rank: z.number(), reward: z.number(), alreadySettled: z.boolean(),
   }).nullable(),
-  // 賽馬場 (2026-12-20): adopt one of three foals （弱20/中30/
-  // 強40金幣）, 10 training rounds （每回合2點分配耐力/速度/
+  // 賽馬場 (2026-12-20): adopt one of three foals （弱100/中200/
+  // 強300金幣）, 10 training rounds （每回合2點分配耐力/速度/
   // 場地＋隨機好/壞事件）, then 10 career races against 7 NPC
   // horses (8 runners, entry 15, prizes 67/27/15/7/4, pool 120 self-funded)
   // 榮譽退休 with the record kept. Betting （獨贏/複勝， stakes
   // 10/25/50/100) is open on any runner in the own-horse race
   // and in a separate NPC-only race; odds are Monte-Carlo
   // calibrated to the stat-weighted race model for a
-  // -5%~+10% long-run betting RTP (random ~95%, fit-reading
-  // ~101-104%; see horse.ts). Retired records keep newest 10.
+  // -5%~+15% long-run betting RTP (random ~95.5%, fit-reading
+  // ~102% win, best-後追 ~102% place, oracle ~112-115%; see horse.ts). Retired records keep newest 10.
   // Pending race cards and foal candidates persist server-side
   // until used, so fields cannot be rerolled. See horse.ts.
   horse: z.object({
@@ -670,6 +670,7 @@ const roomResponse = z.object({
       distApt: z.enum(["short", "mid", "long"]), distAptLabel: z.string(),
       surfaceApt: z.enum(["grass", "dirt"]), surfaceAptLabel: z.string(),
       aptDistPct: z.number(), aptSurfacePct: z.number(),
+      chase: z.number(), chasePotential: z.number(),
     })),
     horse: z.object({
       id: z.string(), name: z.string(), coat: z.number(),
@@ -681,6 +682,7 @@ const roomResponse = z.object({
       distApt: z.enum(["short", "mid", "long"]), distAptLabel: z.string(),
       surfaceApt: z.enum(["grass", "dirt"]), surfaceAptLabel: z.string(),
       aptDistPct: z.number(), aptSurfacePct: z.number(),
+      chase: z.number(), chasePotential: z.number(),
       trainRound: z.number(), races: z.number(), wins: z.number(),
       top3: z.number(), prizeTotal: z.number(),
       rankHistory: z.array(z.number()),
@@ -693,7 +695,7 @@ const roomResponse = z.object({
         stats: z.object({ stamina: z.number(), speed: z.number(), track: z.number() }),
         own: z.boolean(),
         distAptLabel: z.string(), surfaceAptLabel: z.string(),
-        aptFactor: z.number(),
+        aptFactor: z.number(), chase: z.number(),
         oddsWin: z.number(), oddsPlace: z.number(),
       })),
     }).nullable(),
@@ -705,7 +707,7 @@ const roomResponse = z.object({
         stats: z.object({ stamina: z.number(), speed: z.number(), track: z.number() }),
         own: z.boolean(),
         distAptLabel: z.string(), surfaceAptLabel: z.string(),
-        aptFactor: z.number(),
+        aptFactor: z.number(), chase: z.number(),
         oddsWin: z.number(), oddsPlace: z.number(),
       })),
     }).nullable(),
@@ -716,6 +718,7 @@ const roomResponse = z.object({
       prizeTotal: z.number(), rankHistory: z.array(z.number()),
       distAptLabel: z.string().nullable(),
       surfaceAptLabel: z.string().nullable(),
+      chase: z.number().nullable(),
       early: z.boolean(), retiredAt: z.string(),
     })),
     totalRaces: z.number(), totalWins: z.number(),
@@ -723,10 +726,10 @@ const roomResponse = z.object({
   }),
   horseTrainResult: z.object({
     round: z.number(),
-    alloc: z.object({ stamina: z.number(), speed: z.number(), track: z.number() }),
+    alloc: z.object({ stamina: z.number(), speed: z.number(), track: z.number(), chase: z.number() }),
     event: z.object({
       kind: z.enum(["good", "bad"]),
-      stat: z.enum(["stamina", "speed", "track"]),
+      stat: z.enum(["stamina", "speed", "track", "chase"]),
       delta: z.number(), text: z.string(),
     }),
     trainingDone: z.boolean(),
@@ -743,6 +746,7 @@ const roomResponse = z.object({
       own: z.boolean(),
       stats: z.object({ stamina: z.number(), speed: z.number(), track: z.number() }),
       score: z.number(), weatherPct: z.number(),
+      chase: z.number(), chaseTriggered: z.boolean(),
       perf: z.number(), rank: z.number(),
     })),
     ownRank: z.number().nullable(),
@@ -3921,7 +3925,7 @@ export const Actions = {
   }),
   adoptHorse: defineAction({
     description:
-      "賽馬場領養小馬（老虎機下一行的「賽馬場」按鈕）：沒有馬時有三隻候選可選一隻領養——弱（成長型）20金幣、起始數值低但成長空間大；中（均衡型）30金幣；強（即戰力）40金幣、起始數值高但成長空間小。每隻名字、毛色、耐力/速度/場地起始值與潛力上限都不同（潛力總和有S/A/B/C/D資質評級），還各有隨機擅長的距離（短距離/中距離/長距離）與場地（草地/泥地）：合拍時能力加成（弱+5%/+4%、中+7%/+5%、強+9%/+6%），不合時扣減10~20%（距離差一級10~12%、差兩級16~20%、場地不合10~15%，總扣減封頂20%，強馬扣得最重）。三隻候選由伺服器產生並保存，重新整理不會重抽；領養後進入十回合養成，下一場賽事的距離與場地領養當下就公布，可照著配點。已有馬（養成中或出賽中）時不能再領養，要等牠跑滿十場榮譽退休或提前退休。",
+      "賽馬場領養小馬（老虎機下一行的「賽馬場」按鈕）：沒有馬時有三隻候選可選一隻領養——弱（成長型）100金幣、起始數值低但成長空間大；中（均衡型）200金幣；強（即戰力）300金幣、起始數值高但成長空間小。每隻名字、毛色、耐力/速度/場地起始值與潛力上限都不同（潛力總和有S/A/B/C/D資質評級），還各有隨機擅長的距離（短距離/中距離/長距離）與場地（草地/泥地）：合拍時能力加成（弱+5%/+4%、中+7%/+5%、強+9%/+6%），不合時扣減10~20%（距離差一級10~12%、差兩級16~20%、場地不合10~15%，總扣減封頂20%，強馬扣得最重）。每隻還有後追（越強越容易觸發，數值有顯示、不帶%符號）：比賽路程過半時，依機率觸發後半程速度翻倍，訓練可加點提升（見trainHorse）。三隻候選由伺服器產生並保存，重新整理不會重抽；領養後進入十回合養成，下一場賽事的距離與場地領養當下就公布，可照著配點。已有馬（養成中或出賽中）時不能再領養，要等牠跑滿十場榮譽退休或提前退休。",
     request: z.object({ foalId: z.string().min(1).max(80) }),
     response: roomResponse,
     async handler(ctx, args): Promise<Room> {
@@ -3953,11 +3957,12 @@ export const Actions = {
   }),
   trainHorse: defineAction({
     description:
-      "賽馬場訓練一回合：養成共十回合，每回合有2點可以分配到耐力/速度/場地（點 + 分配、不能超過該項潛力上限、要用完2點，潛力空間不足時用完能用的就好）。分配完會發生一個隨機事件，好壞各半：50%好事件（吃到好飼料耐力+、換新蹄鐵速度+、適應泥地場地+等，+2~5）、50%壞事件（扭傷速度-、吃壞肚子耐力-、怕水坑場地-等，-2~4），共77則不重複，事件文字與增減的數值一定對得起來。十回合養完就可以出賽；養成進度存檔保存，中途離開回來繼續。",
+      "賽馬場訓練一回合：養成共十回合，每回合有2點可以分配到耐力/速度/場地/後追（點 + 分配、不能超過該項潛力上限、要用完2點，潛力空間不足時用完能用的就好；後追數值有顯示（不帶%符號）、上限為該馬的後追潛力，弱馬後追成長空間最大、強馬最小）。分配完會發生一個隨機事件，好壞各半：50%好事件（吃到好飼料耐力+、換新蹄鐵速度+、適應泥地場地+、後半程衝刺特訓後追+等，+2~5）、50%壞事件（扭傷速度-、吃壞肚子耐力-、怕水坑場地-、後半程提不起勁後追-等，-2~4），共97則不重複（含後追事件20則、好壞各半，後追增減顯示不帶%），事件文字與增減的數值一定對得起來。十回合養完就可以出賽；養成進度存檔保存，中途離開回來繼續。",
     request: z.object({
       stamina: z.number().int().min(0).max(2),
       speed: z.number().int().min(0).max(2),
       track: z.number().int().min(0).max(2),
+      chase: z.number().int().min(0).max(2).default(0),
     }),
     response: roomResponse,
     async handler(ctx, args): Promise<Room> {
@@ -3968,7 +3973,7 @@ export const Actions = {
       const horse = hs.horse;
       if (!horse) throw new Error("還沒有馬喔，先領養一隻小馬再訓練吧！");
       if (horse.trainRound >= TRAIN_ROUNDS) throw new Error(`「${horse.name}」已經養成完成了，去賽馬場出賽吧！`);
-      const alloc = { stamina: args.stamina, speed: args.speed, track: args.track };
+      const alloc = { stamina: args.stamina, speed: args.speed, track: args.track, chase: args.chase };
       const headroom = {
         stamina: Math.max(0, horse.potential.stamina - horse.stats.stamina),
         speed: Math.max(0, horse.potential.speed - horse.stats.speed),
@@ -3979,8 +3984,15 @@ export const Actions = {
           throw new Error(`${STAT_LABEL[k]}已經到潛力上限了（${horse.potential[k]}），點數分給其他項目吧！`);
         }
       }
-      const totalHeadroom = headroom.stamina + headroom.speed + headroom.track;
-      const spent = alloc.stamina + alloc.speed + alloc.track;
+      const chaseHeadroomPoints = Math.floor(
+        Math.max(0, horse.chasePotential - horse.chase) / CHASE_TRAIN_PCT,
+      );
+      if (alloc.chase > chaseHeadroomPoints) {
+        throw new Error("後追已經到潛力上限了，點數分給其他項目吧！");
+      }
+      const totalHeadroom =
+        headroom.stamina + headroom.speed + headroom.track + chaseHeadroomPoints;
+      const spent = alloc.stamina + alloc.speed + alloc.track + alloc.chase;
       const required = Math.min(TRAIN_POINTS, totalHeadroom);
       if (spent !== required) {
         throw new Error(`這一回合要分配 ${required} 點（目前分配了 ${spent} 點），把點數用完再訓練喔！`);
@@ -3992,6 +4004,10 @@ export const Actions = {
           speed: horse.stats.speed + alloc.speed,
           track: horse.stats.track + alloc.track,
         },
+        chase: Math.min(
+          horse.chasePotential,
+          horse.chase + alloc.chase * CHASE_TRAIN_PCT,
+        ),
         trainRound: horse.trainRound + 1,
       };
       const rolled = rollTrainEvent(Math.random, trained);
@@ -4011,7 +4027,7 @@ export const Actions = {
       );
       state = await save(ctx, state);
       await addLog(ctx, "horse",
-        `訓練「${trained.name}」第${trained.trainRound}/${TRAIN_ROUNDS}回合（耐力+${alloc.stamina} 速度+${alloc.speed} 場地+${alloc.track}）：${rolled.event.text}`);
+        `訓練「${trained.name}」第${trained.trainRound}/${TRAIN_ROUNDS}回合（耐力+${alloc.stamina} 速度+${alloc.speed} 場地+${alloc.track} 後追+${alloc.chase}點）：${rolled.event.text}`);
       ctx.invalidateQueries();
       return toRoom(ctx, state, {
         horseTrainResult: {
@@ -4052,7 +4068,7 @@ export const Actions = {
   }),
   runHorseRace: defineAction({
     description:
-      "賽馬場開跑一場。kind=own 是自己的馬出賽（養成完成後，8匹馬（自己1+NPC7）、入場費15金幣，名次獎金第1名67/第2名27/第3名15/第4名7/第5名4金幣（獎金總和120=入場費15×8、獎金池自給自足，隨機名次長期約扣領養費、不穩賺）；對手與自己的馬接近同級（公平版，勝率接近公平1/8約12.5%，養成專精與距離/場地合拍仍有優勢），跑滿十場強制榮譽退休並留下紀錄（退休紀錄只保留最新10筆））；kind=bet 是純賭馬場次（8匹NPC馬）。兩種都可以下注賭馬（不一定只能賭自己的馬）：betIndex 指定馬匹、betType=win 獨贏（猜第1名）/place 複勝（猜前3名）、stake 下注10/25/50/100金幣，賠率依每匹馬的耐力/速度/場地、擅長的距離（短/中/長）與場地（草地/泥地）（合拍加成、不合扣減10~20%且總扣減封頂20%，NPC馬也一樣）與本場距離、場地（草地/泥地）、馬場狀態計算（短距離速度權重高、長距離耐力權重高、重場地場地適應權重高；賠率對合拍加成的反映比實際影響保守一點，長期投報率約-5%~+10%：亂買還原率約95%、看準合拍約101~104%）。勝負由三項數值加權評估乘合拍加減、加當日狀態決定，不是純擲骰。天氣（晴天/多雲/陰天/小雨/大雨/強風）與每匹馬的天氣影響（隨機-10%~+10%，真的進勝負公式）下注、進場前都不顯示，開跑後才揭曉；賠率有算進天氣不確定性、不含本場實際天氣增減（開跑前誰都不知道），熱門馬也可能被天氣拖累。每場的出賽名單與賠率由伺服器產生並保存到開跑為止，重新整理不能重抽弱對手；開跑後自動產生下一場，距離與場地一定與上一場不同並提前顯示。",
+      "賽馬場開跑一場。kind=own 是自己的馬出賽（養成完成後，8匹馬（自己1+NPC7）、入場費15金幣，名次獎金第1名67/第2名27/第3名15/第4名7/第5名4金幣（獎金總和120=入場費15×8、獎金池自給自足，隨機名次長期約扣領養費、不穩賺）；對手與自己的馬接近同級（公平版，勝率接近公平1/8約12.5%，養成專精與距離/場地合拍仍有優勢），跑滿十場強制榮譽退休並留下紀錄（退休紀錄只保留最新10筆））；kind=bet 是純賭馬場次（8匹NPC馬）。兩種都可以下注賭馬（不一定只能賭自己的馬）：betIndex 指定馬匹、betType=win 獨贏（猜第1名）/place 複勝（猜前3名）、stake 下注10/25/50/100金幣，賠率依每匹馬的耐力/速度/場地、擅長的距離（短/中/長）與場地（草地/泥地）（合拍加成、不合扣減10~20%且總扣減封頂20%，NPC馬也一樣）與本場距離、場地（草地/泥地）、馬場狀態計算（短距離速度權重高、長距離耐力權重高、重場地場地適應權重高；賠率對合拍加成的反映比實際影響保守一點，長期投報率約-5%~+15%：亂買還原率約95.5%、看準合拍獨贏約102%、看準高後追複勝約102%、合拍加後追一起挑約105%、最佳策略約112~115%不超過約+15%）。勝負由三項數值加權評估乘合拍加減、加當日狀態決定，不是純擲骰。每匹馬都有後追（NPC馬也有，數值寫在下注名單上、不帶%符號）：路程過半時依機率觸發後半程速度翻倍（真的進勝負公式與動畫，觸發會標示「後追！」），賠率已計入後追觸發的期望值（長期投報率維持-5%~+15%）。天氣（晴天/多雲/陰天/小雨/大雨/強風）與每匹馬的天氣影響（隨機-10%~+10%，真的進勝負公式）下注、進場前都不顯示，開跑後才揭曉；賠率有算進天氣不確定性、不含本場實際天氣增減（開跑前誰都不知道），熱門馬也可能被天氣拖累。每場的出賽名單與賠率由伺服器產生並保存到開跑為止，重新整理不能重抽弱對手；開跑後自動產生下一場，距離與場地一定與上一場不同並提前顯示。",
     request: z.object({
       kind: z.enum(["own", "bet"]),
       betIndex: z.number().int().min(0).max(7).nullable(),
@@ -4129,7 +4145,7 @@ export const Actions = {
           ownCard: null,
         };
         if (raced.races >= MAX_RACES) {
-          // 跑滿十場固定強制榮譽退休 (2026-12-20 玄音確認）.
+          // 跑滿十場固定強制榮譽退休 (2026-12-20 主人確認）.
           retiredNow = true;
           hs = {
             ...hs,
@@ -4193,6 +4209,7 @@ export const Actions = {
           order: order.map((f) => ({
             cardIndex: f.cardIndex, name: f.name, coat: f.coat, own: f.own,
             stats: f.stats, score: f.score, weatherPct: f.weatherPct,
+            chase: f.chase, chaseTriggered: f.chaseTriggered,
             perf: f.perf, rank: f.rank,
           })),
           ownRank, prize, entryFee, bet, retiredNow, moodDelta, line,

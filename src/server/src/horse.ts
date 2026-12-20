@@ -1,10 +1,10 @@
-// 賽馬場 (2026-12-20, 玩家's spec): adopt one of three foals
+// 賽馬場 (2026-12-20, 主人's spec): adopt one of three foals
 // （弱/中/強 — stronger costs more), train it for 10 rounds
 // （每回合 2 點分配到耐力/速度/場地，十回合共 20 點， plus a
 // random good/bad
 // training event that nudges one stat, text always matching the
 // stat it moves), then race it against 7 NPC horses (8 runners; briefly 11 later
-// on 2026-12-20, 玩家 reverted to 8 the same day). Ten career
+// on 2026-12-20, 主人 reverted to 8 the same day). Ten career
 // races and the horse retires for good （榮譽退休， record kept);
 // a new foal can be adopted after that. Betting （獨贏/複勝） is
 // open on both the own-horse race and a separate NPC-only race,
@@ -16,7 +16,7 @@
 // 速度， 2400m favours 耐力）, a heavier track （稍重/重） raises
 // the 場地適應 weight, and each runner's 當日狀態 is a gaussian
 // form factor (sd 10%) around that score. Weather (2026-12-20,
-// 玩家：獨贏太好判斷）: every race rolls a weather （晴天/多雲/
+// 主人：獨贏太好判斷）: every race rolls a weather （晴天/多雲/
 // 陰天/小雨/大雨/強風） at the start, and each runner takes a
 // uniform integer -10%~+10% weather factor into the settlement.
 // The weather and the per-horse percentages are revealed only
@@ -29,35 +29,39 @@
 // distributions, so the posted odds stay calibrated to the
 // real chances (freezing the pre-weather odds would leave
 // the 3rd-5th favourites at 110-128% RTP, simulated
-// 2026-12-20). Payout calibration (2026-12-20, 玩家：長期
-// 投報率 -5%~+10% 左右， replacing the flat 12% takeout):
-// the odds deliberately under-price the 合拍 bonus (only
-// 86% of it counts in the pricing score, while the 不合 cut
-// counts 103%), so reading the distance/surface fit earns a
-// small edge and random picks pay for it. Simulated over
-// 1,500 cards per field type (exact probabilities, weather
-// included): random pick RTP ~95% (win ~93%, place ~97%),
-// best-fit pick ~104% win / ~101% place, and even an oracle
-// that knows every true probability and always takes the
-// single best bet stays at ~107% (~109% stake-weighted) —
-// inside the -5%~+10% band, no steady-profit hole. Only
-// the two hopeless longshots (odds ranks 7-8, capped at
-// 999.9) return less, like a lottery ticket.
+// 2026-12-20). Payout calibration (2026-12-20, 主人：長期
+// 投報率 -5%~+15% 左右（2026-12-20 主人改目標，原 -5%~+10%）， replacing the flat 12% takeout):
+// the odds deliberately under-price the 合拍 bonus and the
+// 後追 trigger (only 48% of the bonus and 72% of the trigger
+// chance count in pricing, while the 不合 cut counts 115%),
+// so reading the fit / 後追 earns a small edge and random
+// picks pay for it. Re-simulated 2026-12-20 with 後追 over
+// 600 bet cards + 300 own cards per tier (exact probabilities,
+// weather and trigger mixture included): random pick RTP
+// ~95.5% (win ~93.9%, place ~97.1%), best-fit pick ~102%
+// win, best-後追 pick ~102% place, combined fit+後追 pick
+// ~105%, and even an oracle that knows every true
+// probability and always takes the single best bet stays
+// at ~112% (own-horse cards ~114%, stake-weighted ~115%)
+// — inside the -5%~+15%
+// band, no steady-profit hole. Only the two hopeless
+// longshots (odds ranks 7-8, capped at 999.9) return less,
+// like a lottery ticket.
 //
 // Economy (simulated 2026-12-20, 3,000 careers per tier):
-// foals 弱20/中30/強40 coins, entry 15/race, prizes
+// foals 弱100/中200/強300 coins (2026-12-20 主人調漲，原20/30/40), entry 15/race, prizes
 // 67/27/15/7/4 for 1st-5th (pool 120 = 8 x 15, self-funded;
 // briefly 11 runners with pool 165 later on 2026-12-20, reverted
 // to 8 the same day; originally
 // 60/120/170, entry 25, prizes totalling 310, which made every
-// career a steady profit — 玩家 chose the self-funded pool). Training was 6 points/round at
-// launch; 玩家 cut it to 2 points/round the same day, so foal
+// career a steady profit — 主人 chose the self-funded pool). Training was 6 points/round at
+// launch; 主人 cut it to 2 points/round the same day, so foal
 // base stats rose ~13/stat and potential headroom shrank to a
 // reachable range — a trained horse ends at the same average
 // strength as before （弱~54/中~62/強~72 per stat), keeping the
 // prices, prizes, field offsets and odds calibration below
 // valid. Events keep their original +2~5 / -2~4 swings; later
-// the same day 玩家 asked for 50 more events at 50% good / 50%
+// the same day 主人 asked for 50 more events at 50% good / 50%
 // bad (no neutral), so base stats rose 1 more per stat to
 // offset the extra bad events and trained strength holds.
 // The NPC field's class rises with
@@ -67,8 +71,21 @@
 // net about -16/-12 coins, strong about +6 (simulated, balanced
 // training) — no steady coin fountain, profit takes a good
 // horse. Random-rank play nets about -price by construction.
-// Betting RTP is calibrated to 玩家's -5%~+10% band (see the
-// odds paragraph above): random ~95%, fit-reading ~101-104%.
+// Betting RTP is calibrated to 主人's -5%~+15% band (see the
+// odds paragraph above): random ~95.5%, fit/後追-reading ~102-105%, oracle ~112-115%.
+//
+// 後追 (2026-12-20, 主人追加): every horse has a 後追 value
+// 1~99% — past halfway, that percentage is the chance its
+// speed doubles for the second half, i.e. a 4/3 performance
+// multiplier when it triggers (half the course at v, half at
+// 2v takes 3/4 the time). Foal ranges rise with tier （弱8~38 /
+// 中18~52 / 強32~72, NPCs roll the mid range), training can
+// raise it +1% per point (2026-12-20 主人改：與其他素質一致，
+// 原 +2%) up to a per-foal potential cap
+// (headroom largest for weak foals), and the odds price the
+// exact trigger mixture with the trigger chance counted at
+// CHASE_PRICING (72%) so reading a high 後追 earns a small
+// edge like reading the 合拍 fit, inside the -5%~+15% band.
 
 export type StatKey = "stamina" | "speed" | "track";
 export const STAT_KEYS: StatKey[] = ["stamina", "speed", "track"];
@@ -86,7 +103,7 @@ export interface HorseStats {
 
 export type HorseTier = "weak" | "mid" | "strong";
 
-// 距離/場地合拍 (2026-12-20, 玩家): every horse has a favoured
+// 距離/場地合拍 (2026-12-20, 主人): every horse has a favoured
 // distance （短/中/長） and surface （草地/泥地）, rolled at
 // adoption (NPC runners roll too). Matching the race's distance
 // category / surface adds a small bonus; a distance one step
@@ -133,24 +150,33 @@ export const FIELD_SIZE = 8; // own horse + 7 NPC (bet card: 8 NPC)
 // still pays top 3.
 export const RACE_PRIZES = [67, 27, 15, 7, 4, 0, 0, 0] as const;
 export const BET_STAKES = [10, 25, 50, 100] as const;
-// Odds payout calibration (2026-12-20, 玩家：長期投報率
-// -5%~+10% 左右；see header): odds = payout / priced
+// Odds payout calibration (2026-12-20, 主人：長期投報率
+// -5%~+15% 左右；see header): odds = payout / priced
 // probability, floored to 0.1 and capped at ODDS_CAP. The
 // pricing score counts only APT_BONUS_PRICING of the 合拍
 // bonus but APT_PENALTY_PRICING of the 不合 cut, so a
 // well-fitted horse is slightly under-priced (fit-reading
 // edge) while the average random pick returns ~95%.
-export const BET_PAYOUT_WIN = 1.05;
-export const BET_PAYOUT_PLACE = 1.0;
-export const APT_BONUS_PRICING = 0.86;
-export const APT_PENALTY_PRICING = 1.03;
+export const BET_PAYOUT_WIN = 1.02;
+export const BET_PAYOUT_PLACE = 0.99;
+export const APT_BONUS_PRICING = 0.48;
+export const APT_PENALTY_PRICING = 1.15;
+// 後追 pricing: the trigger chance counts at 72% in the odds,
+// so a high-後追 horse is priced a little too long (see header).
+export const CHASE_PRICING = 0.72;
+// 後追 trigger: second-half speed x2 = 4/3 performance.
+export const CHASE_TRIGGER_MULT = 4 / 3;
+// Training: one point allocated to 後追 raises it by this many
+// percentage points, up to the foal's chase potential cap.
+export const CHASE_TRAIN_PCT = 1;
 export const ODDS_CAP = 999.9;
 // v2 = 2026-12-20 不合 cut revision (10-20%, capped);
 // v3 = 11-runner field; v4 = back to 8 runners (old cards discarded);
 // v5 = weather factor priced into the odds distribution;
 // v6 = -5%~+10% RTP recalibration (exact quadrature pricing,
-// 合拍 bonus under-priced, cap 199.9 -> 999.9).
-export const ODDS_VERSION = 6;
+// 合拍 bonus under-priced, cap 199.9 -> 999.9);
+// v7 = 後追 trigger mixture priced into the odds.
+export const ODDS_VERSION = 7;
 export const FORM_SD = 0.1;
 // Weather factor per runner: uniform integer percent in
 // [-WEATHER_PCT_RANGE, +WEATHER_PCT_RANGE], rolled at race
@@ -168,7 +194,7 @@ interface TierDef {
   potLo: number;
   potHi: number;
   // Field class offset: field mean stat = own average - offset
-  // (+ a small career rise). Fair version (2026-12-20, 玩家):
+  // (+ a small career rise). Fair version (2026-12-20, 主人):
   // offsets shrank from 4.6/5.6/7.6 to ~2.5 (the remainder
   // offsets NPC stat/合拍 variance, which otherwise pushes
   // the player's balanced horse out of the top spots), so win
@@ -187,6 +213,13 @@ interface TierDef {
   penDistNearPct: number;
   penDistFarPct: number;
   penSurfacePct: number;
+  // 後追 range at adoption (%) and potential headroom above it:
+  // stronger foals start with a higher 後追 but less room to
+  // train it up, mirroring the stat growth pattern.
+  chaseLo: number;
+  chaseHi: number;
+  chasePotLo: number;
+  chasePotHi: number;
 }
 // Base averages 弱46/中54/強64; potential headroom per stat
 // averages 弱17/中13.5/強10 (total ~51/40/30 against 20 training
@@ -194,9 +227,9 @@ interface TierDef {
 // and a focused build can actually reach a stat's cap, while
 // the strong foal starts near its ceiling.
 export const HORSE_TIERS: Record<HorseTier, TierDef> = {
-  weak: { price: 20, baseLo: 38, baseHi: 54, potLo: 12, potHi: 22, fieldOffset: 2.4, aptDistPct: 5, aptSurfacePct: 4, penDistNearPct: 10, penDistFarPct: 16, penSurfacePct: 10 },
-  mid: { price: 30, baseLo: 46, baseHi: 62, potLo: 9, potHi: 18, fieldOffset: 2.4, aptDistPct: 7, aptSurfacePct: 5, penDistNearPct: 11, penDistFarPct: 18, penSurfacePct: 12 },
-  strong: { price: 40, baseLo: 56, baseHi: 72, potLo: 6, potHi: 14, fieldOffset: 2.6, aptDistPct: 9, aptSurfacePct: 6, penDistNearPct: 12, penDistFarPct: 20, penSurfacePct: 15 },
+  weak: { price: 100, baseLo: 38, baseHi: 54, potLo: 12, potHi: 22, fieldOffset: 2.4, aptDistPct: 5, aptSurfacePct: 4, penDistNearPct: 10, penDistFarPct: 16, penSurfacePct: 10, chaseLo: 8, chaseHi: 38, chasePotLo: 14, chasePotHi: 28 },
+  mid: { price: 200, baseLo: 46, baseHi: 62, potLo: 9, potHi: 18, fieldOffset: 2.4, aptDistPct: 7, aptSurfacePct: 5, penDistNearPct: 11, penDistFarPct: 18, penSurfacePct: 12, chaseLo: 18, chaseHi: 52, chasePotLo: 10, chasePotHi: 22 },
+  strong: { price: 300, baseLo: 56, baseHi: 72, potLo: 6, potHi: 14, fieldOffset: 2.6, aptDistPct: 9, aptSurfacePct: 6, penDistNearPct: 12, penDistFarPct: 20, penSurfacePct: 15, chaseLo: 32, chaseHi: 72, chasePotLo: 6, chasePotHi: 16 },
 };
 
 // Combined 不合 cut cap: distance + surface cuts never stack
@@ -213,6 +246,8 @@ export interface Foal {
   potential: HorseStats;
   distApt: DistApt;
   surfaceApt: SurfaceApt;
+  chase: number; // 後追 1~99 (%): chance of second-half speed x2
+  chasePotential: number; // training cap for chase (<= 99)
 }
 
 export interface Horse extends Foal {
@@ -233,6 +268,7 @@ export interface Runner {
   distApt: DistApt;
   surfaceApt: SurfaceApt;
   aptTier: HorseTier; // 合拍 swing size (NPCs roll as mid)
+  chase: number; // 後追 1~99 (%); UI shows the plain number, no % sign (2026-12-20 主人澄清)
   oddsWin: number;
   oddsPlace: number;
 }
@@ -282,6 +318,7 @@ export interface RetiredHorse {
   rankHistory: number[];
   distApt?: DistApt;
   surfaceApt?: SurfaceApt;
+  chase?: number;
   early: boolean; // true = 提前退休 before 10 races
   retiredAt: string;
 }
@@ -381,6 +418,7 @@ function makeFoal(rng: Rng, tier: HorseTier, taken: Set<string>): Foal {
     speed: Math.min(118, stats.speed + randInt(rng, def.potLo, def.potHi)),
     track: Math.min(118, stats.track + randInt(rng, def.potLo, def.potHi)),
   };
+  const chase = randInt(rng, def.chaseLo, def.chaseHi);
   const name = randomHorseName(rng, taken);
   taken.add(name);
   return {
@@ -393,6 +431,11 @@ function makeFoal(rng: Rng, tier: HorseTier, taken: Set<string>): Foal {
     potential,
     distApt: pick(rng, ["short", "mid", "long"] as const),
     surfaceApt: pick(rng, ["grass", "dirt"] as const),
+    chase,
+    chasePotential: Math.min(
+      99,
+      chase + randInt(rng, def.chasePotLo, def.chasePotHi),
+    ),
   };
 }
 
@@ -408,11 +451,13 @@ export function makeFoalTrio(rng: Rng = defaultRng): Foal[] {
 
 // ---- training events ----------------------------------------------
 // Every round, after the player allocates the 2 points, one event
-// fires: 50% good (+2~5), 50% bad (-2~4) — 77 events. One event
+// fires: 50% good (+2~5), 50% bad (-2~4) — 97 events (77 stat
+// events + 20 後追 events added 2026-12-20, 好10/壞10; the pool
+// originally had no 後追 events). One event
 // moves exactly ONE stat, signed by whether the story is good or
-// bad （玩家定案 2026-12-20: 增減的數值一個事件只會有一個，根據
+// bad （主人定案 2026-12-20: 增減的數值一個事件只會有一個，根據
 // 敘述的內容好壞決定加或減）; the card shows that single change.
-// in all （好40/壞37, spread across the three stats; 玩家 asked
+// in all （好50/壞47, spread across the three stats plus 後追； 主人 asked
 // for 50 more good/bad events at even odds, replacing the old
 // 50/35/15 good/bad/neutral split). The event's text always
 // names the stat it moves, so
@@ -420,9 +465,10 @@ export function makeFoalTrio(rng: Rng = defaultRng): Foal[] {
 // 適應泥地→場地+). Gains may pass the potential cap (luck), up to
 // the hard cap; losses floor at STAT_FLOOR.
 
+export type TrainEventStat = StatKey | "chase";
 export interface TrainEventDef {
   kind: "good" | "bad";
-  stat: StatKey;
+  stat: TrainEventStat;
   text: (name: string) => string;
 }
 
@@ -516,11 +562,34 @@ export const TRAIN_EVENTS: TrainEventDef[] = [
   { kind: "bad", stat: "track", text: (n) => `看台歡呼聲太大，${n}被嚇得分心亂跑，場地適應下滑。` },
   { kind: "bad", stat: "track", text: (n) => `沙地揚塵嗆到${n}，變得怕在沙地上跑，場地適應下降。` },
   { kind: "bad", stat: "track", text: (n) => `${n}被水坑裡自己的倒影嚇到，不敢踩水，場地適應下滑了……` },
+  // good — 後追 (2026-12-20, 主人追加 20 則後追事件，好10/壞10;
+  // originally the pool had no 後追 events)
+  { kind: "good", stat: "chase", text: (n) => `後半程衝刺特訓大成功，${n}越跑到後面越有勁，後追提升了！` },
+  { kind: "good", stat: "chase", text: (n) => `教練教${n}留力到最後直線再爆發，後追的時機抓得越來越準，後追上升。` },
+  { kind: "good", stat: "chase", text: (n) => `${n}跟著領頭馬跑了大半程，最後一舉反超，後追的鬥志被激發出來了，後追提升！` },
+  { kind: "good", stat: "chase", text: (n) => `喜多在最後直線搖鈴鼓吶喊，${n}聽到加油聲猛然加速，後追上升了！` },
+  { kind: "good", stat: "chase", text: (n) => `模擬賽中${n}後半程連超三匹馬，教練直誇牠後追犀利，後追提升。` },
+  { kind: "good", stat: "chase", text: (n) => `${n}學會了在彎道後保存體力、直線全力衝刺，後追越來越強，後追上升。` },
+  { kind: "good", stat: "chase", text: (n) => `晨操最後一圈${n}突然加速衝線，展現驚人的後追爆發力，後追提升了！` },
+  { kind: "good", stat: "chase", text: (n) => `換了新的騎乘節奏，前半程穩住、後半程放開跑，${n}的後追上升。` },
+  { kind: "good", stat: "chase", text: (n) => `${n}盯著前方的馬越追越近，越追越興奮，後追的氣勢完全打開了，後追提升！` },
+  { kind: "good", stat: "chase", text: (n) => `後追專項訓練有成，${n}過半後的速度明顯再上一個檔次，後追上升。` },
+  // bad — 後追
+  { kind: "bad", stat: "chase", text: (n) => `${n}後半程總是提不起勁加速，後追的時機一直抓不準，後追下降了……` },
+  { kind: "bad", stat: "chase", text: (n) => `模擬賽中${n}最後直線衝不起來，眼睜睜看著前面的馬跑遠，後追下滑。` },
+  { kind: "bad", stat: "chase", text: (n) => `${n}前半程衝太快，後半程沒力氣追趕，後追下降。` },
+  { kind: "bad", stat: "chase", text: (n) => `教練發現${n}過半後容易分心，追趕的鬥志變弱，後追下滑了……` },
+  { kind: "bad", stat: "chase", text: (n) => `${n}被前方的馬揚起的沙塵嗆到，後半程不敢貼近追趕，後追下降。` },
+  { kind: "bad", stat: "chase", text: (n) => `最後直線${n}猶豫了一下才加速，錯過了後追的時機，後追下滑。` },
+  { kind: "bad", stat: "chase", text: (n) => `${n}最近後半程總是軟腳，衝刺的爆發力不如從前，後追下降了……` },
+  { kind: "bad", stat: "chase", text: (n) => `換了新騎手節奏配合生疏，${n}後半程加速的時機亂了，後追下滑。` },
+  { kind: "bad", stat: "chase", text: (n) => `${n}在彎道被擋住後信心受挫，之後後追總是慢半拍，後追下降。` },
+  { kind: "bad", stat: "chase", text: (n) => `訓練中${n}後半程越跑越保守，不敢放開追趕，後追下滑了……` },
 ];
 
 export interface TrainEventResult {
   kind: "good" | "bad";
-  stat: StatKey;
+  stat: TrainEventStat;
   delta: number;
   text: string;
 }
@@ -532,9 +601,19 @@ export function rollTrainEvent(
   const kind: TrainEventResult["kind"] = rng() < 0.5 ? "good" : "bad";
   const pool = TRAIN_EVENTS.filter((e) => e.kind === kind);
   const def = pick(rng, pool);
-  const stats = { ...horse.stats };
   // Exactly one stat moves, signed by the event's good/bad story.
+  // 後追 events move chase (clamped 1~99, may pass the training
+  // potential like stat gains pass theirs); the card shows the
+  // delta as 後追+N with no % sign (2026-12-20 主人）.
   const rolled = kind === "good" ? randInt(rng, 2, 5) : -randInt(rng, 2, 4);
+  if (def.stat === "chase") {
+    const chase = clampNum(horse.chase + rolled, 1, 99);
+    return {
+      horse: { ...horse, chase },
+      event: { kind, stat: def.stat, delta: chase - horse.chase, text: def.text(horse.name) },
+    };
+  }
+  const stats = { ...horse.stats };
   const before = stats[def.stat];
   stats[def.stat] = clampNum(before + rolled, STAT_FLOOR, STAT_HARD_CAP);
   const delta = stats[def.stat] - before;
@@ -634,12 +713,13 @@ export function effectiveScore(
 }
 
 // Score the odds are priced from (2026-12-20 RTP
-// recalibration): same weighted stats as effectiveScore, but
-// the 合拍 bonus counts only APT_BONUS_PRICING (86%) and the
-// 不合 cut APT_PENALTY_PRICING (103%). A distance+surface
-// double match is therefore priced a little too long — the
-// fit-reading edge that lifts a smart pick to ~+3% while a
-// random pick returns ~95% (see header simulation).
+// recalibration, re-tuned with 後追）: same weighted stats as
+// effectiveScore, but the 合拍 bonus counts only
+// APT_BONUS_PRICING (48%) and the 不合 cut
+// APT_PENALTY_PRICING (115%). A distance+surface double match
+// is therefore priced a little too long — the fit-reading
+// edge that lifts a smart win pick to ~102% while a random
+// pick returns ~95.5% (see header simulation).
 export function pricingScore(
   runner: Pick<Runner, "stats" | "distApt" | "surfaceApt" | "aptTier">,
   distance: number,
@@ -739,35 +819,56 @@ const FOCAL_NODES: { mult: number; weight: number }[] = (() => {
   return nodes;
 })();
 
-export function raceProbabilities(scores: number[]): {
+export function raceProbabilities(
+  scores: number[],
+  chaseProbs: number[] = [],
+): {
   win: number[];
   place: number[];
 } {
+  // chaseProbs[i] = runner i's 後追 trigger probability (0~1).
+  // A triggered runner's performance scales by
+  // CHASE_TRIGGER_MULT, so each runner's CDF is a two-branch
+  // mixture of the common weather/form CDF G, and the focal
+  // integration splits into triggered / not-triggered branches
+  // — still exact quadrature, no Monte-Carlo noise.
   const n = scores.length;
   const win = new Array<number>(n).fill(0);
   const place = new Array<number>(n).fill(0);
+  const chaseP = (i: number) => clampNum(chaseProbs[i] ?? 0, 0, 1);
   for (let i = 0; i < n; i++) {
     const focal = Math.max(scores[i] ?? 0, 0.01);
-    for (const node of FOCAL_NODES) {
-      const x = focal * node.mult;
-      let winP = 1;
-      // dp[c] = probability exactly c opponents are ahead
-      // (c capped at 3 = "3 or more", i.e. out of the places).
-      const dp = [1, 0, 0, 0];
-      for (let j = 0; j < n; j++) {
-        if (j === i) continue;
-        const behind = perfCdfRatio(x / Math.max(scores[j] ?? 0, 0.01));
-        winP *= behind;
-        const ahead = 1 - behind;
-        for (let c = 3; c >= 0; c--) {
-          dp[c] =
-            (dp[c] ?? 0) * behind + (c > 0 ? (dp[c - 1] ?? 0) * ahead : 0);
+    const branches = [
+      { mult: 1, weight: 1 - chaseP(i) },
+      { mult: CHASE_TRIGGER_MULT, weight: chaseP(i) },
+    ];
+    for (const branch of branches) {
+      if (branch.weight <= 0) continue;
+      for (const node of FOCAL_NODES) {
+        const x = focal * node.mult * branch.mult;
+        let winP = 1;
+        // dp[c] = probability exactly c opponents are ahead
+        // (c capped at 3 = "3 or more", i.e. out of the places).
+        const dp = [1, 0, 0, 0];
+        for (let j = 0; j < n; j++) {
+          if (j === i) continue;
+          const sj = Math.max(scores[j] ?? 0, 0.01);
+          const pj = chaseP(j);
+          const behind =
+            (1 - pj) * perfCdfRatio(x / sj) +
+            pj * perfCdfRatio(x / (sj * CHASE_TRIGGER_MULT));
+          winP *= behind;
+          const ahead = 1 - behind;
+          for (let c = 3; c >= 0; c--) {
+            dp[c] =
+              (dp[c] ?? 0) * behind + (c > 0 ? (dp[c - 1] ?? 0) * ahead : 0);
+          }
         }
+        const w = node.weight * branch.weight;
+        win[i] = (win[i] ?? 0) + w * winP;
+        place[i] =
+          (place[i] ?? 0) + w * ((dp[0] ?? 0) + (dp[1] ?? 0) + (dp[2] ?? 0));
       }
-      win[i] = (win[i] ?? 0) + node.weight * winP;
-      place[i] =
-        (place[i] ?? 0) +
-        node.weight * ((dp[0] ?? 0) + (dp[1] ?? 0) + (dp[2] ?? 0));
     }
   }
   return { win, place };
@@ -776,17 +877,27 @@ export function raceProbabilities(scores: number[]): {
 // Posted odds from pricing scores: payout / probability,
 // floored to 0.1, clamped to [1.1, ODDS_CAP]. Deterministic
 // — the same card always re-prices to the same odds.
-export function computeOdds(scores: number[]): {
+export function computeOdds(
+  scores: number[],
+  chaseProbs: number[] = [],
+): {
   oddsWin: number[];
   oddsPlace: number[];
 } {
-  const { win, place } = raceProbabilities(scores);
+  const { win, place } = raceProbabilities(scores, chaseProbs);
   const toOdds = (p: number, payout: number) =>
     clampNum(Math.floor((payout / Math.max(p, 1e-12)) * 10) / 10, 1.1, ODDS_CAP);
   return {
     oddsWin: win.map((p) => toOdds(p, BET_PAYOUT_WIN)),
     oddsPlace: place.map((p) => toOdds(p, BET_PAYOUT_PLACE)),
   };
+}
+
+// Trigger probabilities as the odds price them: each runner's
+// 後追 counted at CHASE_PRICING (72%), so high-後追 horses are
+// priced a little too long — the read-the-後追 edge.
+export function pricingChaseProbs(runners: Pick<Runner, "chase">[]): number[] {
+  return runners.map((r) => (r.chase / 100) * CHASE_PRICING);
 }
 
 function npcStats(rng: Rng, mu: number): HorseStats {
@@ -835,6 +946,7 @@ function makeCard(
       distApt: ownHorse.distApt,
       surfaceApt: ownHorse.surfaceApt,
       aptTier: ownHorse.tier,
+      chase: ownHorse.chase,
       oddsWin: 0,
       oddsPlace: 0,
     });
@@ -850,6 +962,9 @@ function makeCard(
       distApt: pick(rng, ["short", "mid", "long"] as const),
       surfaceApt: pick(rng, ["grass", "dirt"] as const),
       aptTier: "mid",
+      // NPC 後追 rolls the mid-tier range, in both the own-horse
+      // field and the betting field.
+      chase: randInt(rng, HORSE_TIERS.mid.chaseLo, HORSE_TIERS.mid.chaseHi),
       oddsWin: 0,
       oddsPlace: 0,
     });
@@ -862,7 +977,7 @@ function makeCard(
     runners[j] = tmp;
   }
   const scores = runners.map((r) => pricingScore(r, distance, surface, condition));
-  const { oddsWin, oddsPlace } = computeOdds(scores);
+  const { oddsWin, oddsPlace } = computeOdds(scores, pricingChaseProbs(runners));
   runners.forEach((r, i) => {
     r.oddsWin = oddsWin[i] ?? 99.9;
     r.oddsPlace = oddsPlace[i] ?? 99.9;
@@ -912,7 +1027,7 @@ function repriceCard(card: RaceCard): RaceCard {
   const scores = card.runners.map((r) =>
     pricingScore(r, card.distance, card.surface, card.condition),
   );
-  const { oddsWin, oddsPlace } = computeOdds(scores);
+  const { oddsWin, oddsPlace } = computeOdds(scores, pricingChaseProbs(card.runners));
   return {
     ...card,
     oddsVersion: ODDS_VERSION,
@@ -978,7 +1093,8 @@ export function ensureHorseCards(
         own.stats.speed !== horse.stats.speed ||
         own.stats.track !== horse.stats.track ||
         own.distApt !== horse.distApt ||
-        own.surfaceApt !== horse.surfaceApt)
+        own.surfaceApt !== horse.surfaceApt ||
+        own.chase !== horse.chase)
     ) {
       const runners = card.runners.map((r, i) =>
         i === ownIdx
@@ -988,13 +1104,14 @@ export function ensureHorseCards(
               distApt: horse.distApt,
               surfaceApt: horse.surfaceApt,
               aptTier: horse.tier,
+              chase: horse.chase,
             }
           : r,
       );
       const scores = runners.map((r) =>
         pricingScore(r, card.distance, card.surface, card.condition),
       );
-      const { oddsWin, oddsPlace } = computeOdds(scores);
+      const { oddsWin, oddsPlace } = computeOdds(scores, pricingChaseProbs(runners));
       runners.forEach((r, i) => {
         r.oddsWin = oddsWin[i] ?? r.oddsWin;
         r.oddsPlace = oddsPlace[i] ?? r.oddsPlace;
@@ -1032,7 +1149,9 @@ export interface RaceFinisher {
   stats: HorseStats;
   score: number; // weighted score before weather/form
   weatherPct: number; // this runner's weather factor, -10~+10 (%)
-  perf: number; // score × weather × form factor (decides the order)
+  chase: number; // 後追 value (%), shown before betting
+  chaseTriggered: boolean; // 後追 fired: second-half speed x2
+  perf: number; // score × weather × form × chase (decides the order)
   rank: number;
 }
 
@@ -1053,6 +1172,10 @@ export function settleRace(
   const finishers = card.runners.map((r, i) => {
     const score = effectiveScore(r, card.distance, card.surface, card.condition);
     const weatherPct = randInt(rng, -WEATHER_PCT_RANGE, WEATHER_PCT_RANGE);
+    // 後追： past halfway, chase% chance the second-half speed
+    // doubles (4/3 performance). Rolled at race start like the
+    // weather; the value itself is public before betting.
+    const chaseTriggered = rng() * 100 < r.chase;
     return {
       cardIndex: i,
       name: r.name,
@@ -1061,7 +1184,13 @@ export function settleRace(
       stats: r.stats,
       score: Math.round(score * 10) / 10,
       weatherPct,
-      perf: score * (1 + weatherPct / 100) * (1 + gauss(rng) * FORM_SD),
+      chase: r.chase,
+      chaseTriggered,
+      perf:
+        score *
+        (1 + weatherPct / 100) *
+        (1 + gauss(rng) * FORM_SD) *
+        (chaseTriggered ? CHASE_TRIGGER_MULT : 1),
       rank: 0,
     };
   });
@@ -1086,13 +1215,14 @@ export function retireRecord(horse: Horse, early: boolean): RetiredHorse {
     rankHistory: [...horse.rankHistory],
     distApt: horse.distApt,
     surfaceApt: horse.surfaceApt,
+    chase: horse.chase,
     early,
     retiredAt: new Date().toISOString(),
   };
 }
 
 // Retired records keep only the newest 10 (2026-12-20,
-// 玩家：只保留最新的10筆，舊的自動刪）; parseRetired and
+// 主人：只保留最新的10筆，舊的自動刪）; parseRetired and
 // the retire paths slice to this cap, newest first.
 export const RETIRED_CAP = 10;
 
@@ -1124,6 +1254,21 @@ function hashPick<T>(seed: string, options: readonly T[]): T {
   }
   return options[(h >>> 0) % options.length] ?? options[0]!;
 }
+// Older saves without 後追： derive a stable value inside the
+// tier's range from the id hash (same horse, same 後追）, with
+// training headroom above it.
+function hashChase(seed: string, tier: HorseTier): number {
+  const def = HORSE_TIERS[tier];
+  let h = 2166136261;
+  const s = `${seed}:chase`;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return def.chaseLo + ((h >>> 0) % (def.chaseHi - def.chaseLo + 1));
+}
+const validChase = (v: unknown): v is number =>
+  typeof v === "number" && Number.isFinite(v) && v >= 1 && v <= 99;
 function parseFoal(v: unknown): Foal | null {
   if (!v || typeof v !== "object") return null;
   const f = v as Partial<Foal>;
@@ -1152,6 +1297,19 @@ function parseFoal(v: unknown): Foal | null {
     surfaceApt: isSurfaceApt(f.surfaceApt)
       ? f.surfaceApt
       : hashPick(`${f.id}:surface`, ["grass", "dirt"] as const),
+    chase: validChase(f.chase)
+      ? Math.floor(f.chase)
+      : hashChase(f.id, f.tier),
+    chasePotential: validChase(f.chasePotential)
+      ? Math.max(
+          validChase(f.chase) ? Math.floor(f.chase) : hashChase(f.id, f.tier),
+          Math.floor(f.chasePotential),
+        )
+      : Math.min(
+          99,
+          (validChase(f.chase) ? Math.floor(f.chase) : hashChase(f.id, f.tier)) +
+            16,
+        ),
   };
 }
 function parseHorse(v: unknown): Horse | null {
@@ -1215,6 +1373,9 @@ function parseCard(v: unknown): RaceCard | null {
         ? rr.surfaceApt
         : hashPick(`${rr.name}:surface`, ["grass", "dirt"] as const),
       aptTier: isTier(rr.aptTier) ? rr.aptTier : "mid",
+      chase: validChase(rr.chase)
+        ? Math.floor(rr.chase)
+        : hashChase(rr.name, "mid"),
       oddsWin: rr.oddsWin,
       oddsPlace: rr.oddsPlace,
     });
@@ -1261,6 +1422,7 @@ function parseRetired(v: unknown): RetiredHorse[] {
         : [],
       distApt: isDistApt(r.distApt) ? r.distApt : undefined,
       surfaceApt: isSurfaceApt(r.surfaceApt) ? r.surfaceApt : undefined,
+      chase: validChase(r.chase) ? Math.floor(r.chase) : undefined,
       early: r.early === true,
       retiredAt: typeof r.retiredAt === "string" ? r.retiredAt : "",
     });
@@ -1316,6 +1478,8 @@ export function horseForRoom(state: HorseState) {
     surfaceAptLabel: SURFACE_APT_LABEL[f.surfaceApt],
     aptDistPct: HORSE_TIERS[f.tier].aptDistPct,
     aptSurfacePct: HORSE_TIERS[f.tier].aptSurfacePct,
+    chase: f.chase,
+    chasePotential: f.chasePotential,
   });
   const cardView = (c: RaceCard | null) =>
     c
@@ -1336,6 +1500,7 @@ export function horseForRoom(state: HorseState) {
               aptFactor(r.distApt, r.surfaceApt, r.aptTier, c.distance, c.surface) *
                 1000,
             ) / 1000,
+            chase: r.chase,
             oddsWin: r.oddsWin,
             oddsPlace: r.oddsPlace,
           })),
@@ -1374,6 +1539,7 @@ export function horseForRoom(state: HorseState) {
       rankHistory: r.rankHistory,
       distAptLabel: r.distApt ? DIST_APT_LABEL[r.distApt] : null,
       surfaceAptLabel: r.surfaceApt ? SURFACE_APT_LABEL[r.surfaceApt] : null,
+      chase: r.chase ?? null,
       early: r.early,
       retiredAt: r.retiredAt,
     })),
