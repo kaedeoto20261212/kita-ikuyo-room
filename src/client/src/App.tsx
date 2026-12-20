@@ -15,6 +15,7 @@ MessagesSquare,
 Mic,
 MoonStar,
 Music2,
+Shapes,
 RefreshCw,
 Save,
 Sparkles,
@@ -79,6 +80,15 @@ const BattleOverlay = lazy(() =>
   import("./battleUi").then((m) => ({ default: m.BattleOverlay })),
 );
 
+// 賽馬場＋消消樂 (2026-12-20): lazy like the other dialogs so
+// neither touches the rhythm game's load or frame budget.
+const HorseDialog = lazy(() =>
+  import("./horseUi").then((m) => ({ default: m.HorseDialog })),
+);
+const Match3Dialog = lazy(() =>
+  import("./match3Ui").then((m) => ({ default: m.Match3Dialog })),
+);
+
 // Pointerdown preloads: start executing the feature module the
 // moment the finger lands, so by click/render it is ready.
 // Fire-and-forget — a failed preload just means Suspense waits on
@@ -91,6 +101,20 @@ const preloadMahjong = () => { void import("./mahjongUi").catch(() => undefined)
 const preloadCards = () => { void import("./cardUi").catch(() => undefined); };
 const preloadBattle = () => { void import("./battleUi").catch(() => undefined); };
 const preloadBoard = () => { void import("./boardUi").catch(() => undefined); };
+const preloadHorse = () => { void import("./horseUi").catch(() => undefined); };
+// 賽馬場專屬 BGM preloads on the same pointerdown (module init
+// only — playback starts on entry, see openHorse below); the
+// loaded stop function is stashed so App can silence the loop
+// (voice toggle, 練團室/對戰/抽卡 entry, shared-loop start)
+// without ever importing horseBgm eagerly.
+let horseBgmStop: (() => void) | null = null;
+const preloadHorseBgm = () => {
+  void import("./horseBgm")
+    .then((m) => { horseBgmStop = m.stopHorseBgm; })
+    .catch(() => undefined);
+};
+const preloadMatch3 = () => { void import("./match3Ui").catch(() => undefined); };
+
 
 // Shown for the brief moment a feature module is still loading
 // after its button was tapped (first open only).
@@ -555,7 +579,7 @@ export function App() {
       setVoiceOn(false);
       persistVoiceEnabled(false);
       stopVoice();
-      stopLeisureBgm();
+      stopAllBgm();
       setVoicePlaying(null);
     } else {
       setVoiceOn(true);
@@ -587,6 +611,40 @@ export function App() {
   const [storyOpen, setStoryOpen] = useState(false);
   const [mahjongOpen, setMahjongOpen] = useState(false);
   const [boardOpen, setBoardOpen] = useState(false);
+  const [horseOpen, setHorseOpen] = useState(false);
+  const [match3Open, setMatch3Open] = useState(false);
+  // Background-music mutual exclusion (2026-12-20): the shared
+  // leisure loop （老虎機/刮刮樂/日麻館/消消樂） and the 賽馬場專屬
+  // loop never overlap — starting either stops the other, and
+  // entering 練團室/對戰/抽卡 or flipping the master 語音 switch
+  // off stops both. The horse loop is reached only through its
+  // dynamic import; the generation counter keeps a slow import
+  // from starting playback after the dialog already closed.
+  const horseBgmGenRef = useRef(0);
+  const stopHorseBgmLazy = () => {
+    horseBgmGenRef.current += 1;
+    horseBgmStop?.();
+  };
+  const stopAllBgm = () => {
+    stopLeisureBgm();
+    stopHorseBgmLazy();
+  };
+  const startSharedBgm = () => {
+    stopHorseBgmLazy();
+    startLeisureBgm();
+  };
+  const openHorse = () => {
+    stopLeisureBgm();
+    const gen = horseBgmGenRef.current + 1;
+    horseBgmGenRef.current = gen;
+    setHorseOpen(true);
+    void import("./horseBgm")
+      .then((m) => {
+        horseBgmStop = m.stopHorseBgm;
+        if (horseBgmGenRef.current === gen) m.startHorseBgm();
+      })
+      .catch(() => undefined);
+  };
   // 練團室（打歌）／日麻館（打牌）開啟期間不自動觸發隨機事件
   // (2026-12-16 玩家指示): the periodic room refresh pauses, any
   // refetch that still happens (e.g. server invalidate after a
@@ -595,7 +653,7 @@ export function App() {
   // background room calls (weather, shop shelf, auto outfit) wait
   // until then too. A pending event is never lost — it shows as
   // soon as the game dialog closes.
-  const gameOpen = rhythmOpen || mahjongOpen;
+  const gameOpen = rhythmOpen || mahjongOpen || boardOpen || horseOpen || match3Open;
   // 練團室 memory trim (2026-12-17, 音遊玩到一半跳回房間）: while a
   // song is loading or playing, the whole room <main> unmounts so
   // its scene/outfit/tab images release their decoded bitmaps
@@ -1244,6 +1302,9 @@ export function App() {
                         ["刮刮樂", data.casino.scratch.plays],
                         ["刮刮樂大獎", data.casino.scratch.jackpots],
                         ["練團室", data.rhythm.songs.reduce((sum, s) => sum + s.normal.plays + s.hard.plays, 0)],
+                        ["賽馬出賽", data.horse.totalRaces],
+                        ["賽馬冠軍", data.horse.totalWins],
+                        ["消消樂", data.match3.plays],
                       ] as const
                     ).map(([label, n]) => (
                       <div
@@ -1261,7 +1322,7 @@ export function App() {
                     語音：喜多會用日文可愛語音說話，畫面上的繁體中文就是字幕。進房問候、簽到、餵食／料理、陪練、休息、聊天、團員來訪時喜多的回應、對戰勝敗都是逐句配音；轉蛋與散步的事件卡依分類播放代表語音（四人演唱會特別事件逐句配音），換裝／商店／抽卡／塔羅各有一句代表台詞。所有聲音（語音、對戰與抽卡的音樂音效）統一由展開資訊旁的「語音」大開關控制，預設開啟、設定會保存；點一下房間場景會播問候（或簽到）台詞。團員來訪時只有喜多的回應有語音，團員的台詞以文字呈現。
                   </p>
                   <p className="font-medium leading-relaxed text-[var(--dim)]">
-                    餵食／陪練／休息／聊天／散步冷卻統一每1小時（散步走臺中（大甲/大安/外埔/清水/沙鹿/梧棲/龍井/大肚共56個景點111個事件，團員隨機同行，有選項、收圖鑑留回憶），休息精神隨機+50~90（報告顯示實際回復數字）；精神隨時間消耗已放慢為原來的一半，心情與肚子消耗已加快為原來的四倍；精神降到10以下後，精神的持續消耗改由心情與肚子各分攤一半；精神/心情/肚子任兩項低於10、或任一項歸零時，會觸發強制事件「喜多的大爆發：怒吃大喝之夜」——喜多生氣跑去大吃大喝、扣100金幣（金幣不足扣到0為止），吃飽後三項數值回復至安全值）、團員來訪也每1小時；樂團對戰改為每20分鐘累積1次、可累積（離線也累積、無上限），按下對戰一次消耗全部累積次數（不再一次只扣1次），只打一場演出判定勝負，結算成果乘上消耗次數（贏的經驗／聲望（減半）／粉絲／金幣／鑽石、輸的扣經驗／聲望（翻倍）、場次／勝場／連勝都×次數，結果顯示單場金額×次數明細；心情／精神／好感／每日任務照一場演出），按鈕只顯示可用次數、不顯示冷卻。演唱會事件會提升樂團／唱功，陪練提升吉他（上限9,999；增幅會隨目前數值比例放大，數值越高一次增加越多）；每天首次進房結算一次：樂團／唱功／吉他三項能力各隨機削弱1%～5%（三項各自抽比例、顯示結算提示，不低於初始保底值，數值越高扣的點數越多），靠陪練、演唱會與商店道具維持；四人好感度也每天首次進房各隨機衰減1～3級（不低於LV1、顯示結算提示，已解鎖的換裝保留不會被鎖回去），靠互動、事件與群聊補回來（團員群聊共200種話題：Live演出、練團製作、SNS宣傳周邊、學校生活、打工金錢、季節節日、出遊美食、團員夢想、健康美容，話題跳躍輪替、200種全部出現前不重複；選完回覆選項會隨機增加該選項對應團員好感度1~5點，結果會顯示實際數字）。對戰對手等級在我方等級-30%～+150%內出現（至少上下各1階，範圍內都遇得到），並依勝率調整匹配：以55%勝率為基準，總勝率與近10場勝率偏離基準越高、對手在範圍內越偏強，低於基準則偏弱（偏離越大偏向越明顯），按鈕下方會顯示勝率、55%基準與匹配說明；勝負由確定性多要素戰力評估決定、不擲骰：等級權重、樂團/唱功/吉他能力、三圍均衡、聲望與粉絲、好感羈絆、精神/心情/肚子與團員到場、換裝造型、圖鑑與成就、近期事件氣勢、對戰戰績、舞台經驗、簽到與每日任務累積、塔羅運勢、曲風相性共14項加權（能力超過999的部分以對數壓縮換算戰力，高等級對手三圍也會成長到數千），對手也有對應的聲望/粉絲/狀態/默契等細項，結果會顯示逐項評估明細與優勢劣勢摘要；贏了增加聲望、對戰經驗與粉絲數，粉絲增量依對手等級等比例放大（對手每高一階約多33%、越級挑戰再加成，輸了粉絲不減少），經驗與聲望兩者達標就升級、粉絲數不列入升級門檻（聲望與右邊粉絲數在樂團等級列內都以萬為單位）（E-到SSS+，越後面越困難；升級經驗與聲望門檻已降為先前的三分之一，對戰勝利經驗／聲望獎勵減半、落敗扣除經驗／聲望且金額翻倍，改版前既有等級保留不降），並額外獲得單場10金幣、連勝每多1場金幣再多10%（1連勝10、2連勝11、3連勝12枚依此類推，一次消耗多次時單場金幣×次數、連勝一次加上消耗次數，結果顯示連勝與加成）；對手共50個原創樂團（不同團名、曲風、標誌、配色與口號）；演出先打五場對位對決——主唱對決（喜多）、吉他手對決（小孤獨）、貝斯手對決（涼）、鼓手對決（虹夏）、支持者對決，對手成員是佩戴樂團標誌的白灰人影剪影，每個樂團各位置強弱固定不同，五場分數由對應能力、團員好感、當日狀態、粉絲數與總戰力差距推導（單場可輸、不改變勝負），接著三首歌熱度決勝，整段7秒可跳過、震動特效加強（每場對位對決與三曲決勝都會震屏，被壓制的一方面板劇烈搖晃），結果附五場對決戰績；對戰演出有合成的背景音樂與音效（原創搖滾循環＋五場對決各有專屬樂器音效、勝利金幣聲），由頂部語音大開關統一控制；輸了連勝重置為0且不扣金幣、改依目前樂團等級的經驗與聲望門檻隨機比例扣單場經驗與聲望再×消耗次數（經驗與聲望兩者都扣、扣減金額翻倍，比例隨等級遞減、金額隨等級增加，結果顯示扣減比例與數字，不扣成負數，跌破門檻時等級會下降、但不低於改版前既有等級），對戰後常會接著出現對戰勝利／敗北事件。對戰勝利另外隨機獲得單場1~5顆鑽石×消耗次數，轉蛋右邊的「抽卡」10顆鑽石抽一次、100顆鑽石抽十次（十連抽演出只有新卡會跳出來顯示，抽到舊卡只顯示獲得的碎片數量）收藏卡片：孤獨搖滾7位角色（喜多郁代、後藤一里、伊地知虹夏、山田涼、伊地知星歌、廣井菊里、後藤二里）、MyGO!!!!! 5位角色（高松燈、千早愛音、要樂奈、長崎爽世、椎名立希）、Ave Mujica 5位角色（豐川祥子、三角初華、若葉睦、八幡海鈴、祐天寺若麥）與Girls Band Cry 5位角色（井芹仁菜、河原木桃香、安和昴、海老塚智、魯帕）各15張共330張，R每角色1種卡面、SR2種、SSR3種、UR4種、LR5種，越稀有卡面與卡框越華麗，機率R70%、SR25%、SSR4%、UR0.9%、LR0.1%；抽到重複卡另外獲得保底碎片（基礎R1個、SR2個、SSR10個、UR25個、LR100個；同一張卡持有滿100張後重複碎片以200%結算、滿200張300%，每多100張再+100%，例如R卡持有100張時重複+2個、200張時+3個），集滿1000個下次抽卡必出UR或LR並扣除1000個；卡片純收藏沒有能力效果，在「卡片」分頁觀看（可依作品（孤獨搖滾/MyGO!!!!!/Ave Mujica/Girls Band Cry）/稀有度篩選、未收集剪影、點開大圖）。換裝共165套（2026-12-14 新增33套冒險主題服裝：登山、海邊、百貨、夜店與聯合演出造型，售價520~999金幣或以成就/好感/圖鑑解鎖）。轉蛋10金幣一次，事件共1730個：劇情日常252、台灣旅遊260（含原散步10個景點移入轉蛋的散步回憶）、日本旅遊250、溫泉67、演唱會81（含低機率四人演唱會特別事件）、對戰100、世界旅遊152（38處世界景點各4篇：初訪／再訪／黃昏／美食）、巡迴演唱會152（38座巡迴城市各4場：開場曲／新歌首演／安可／壓軸，巡迴場次也會提升樂團／唱功與聲望）、各國節日54（18個節日各3篇：台灣端午龍舟與河岸烤肉、中秋烤肉賞月、春節年貨大街、元宵燈會、大甲媽祖遶境、日本櫻花祭／夏日祭典／札幌雪祭、泰國潑水節、印度排燈節、巴西嘉年華、西班牙番茄節、墨西哥亡靈節、德國慕尼黑啤酒節、越南春節花市、美國獨立日、荷蘭鬱金香節、韓國燃燈會）、特殊活動54（18種活動各3篇：泰國曼谷電音節、高雄大港開唱、富士搖滾、英國草地音樂祭、首爾K-POP音樂祭、台東熱氣球嘉年華、澎湖海上花火、加拿大冰雪節、雪梨燈光節、福隆沙雕、峇里島風箏節、紐約馬拉松應援、黃金海岸衝浪、瑞士滑雪、蒂卡波觀星、印度侯麗節、巴黎時裝週、德島阿波舞，音樂祭活動也會提升樂團／唱功與聲望）、登山健行48（12座世界名山各4篇：富士山、玉山、馬特洪峰、聖母峰基地營、吉力馬札羅、馬丘比丘、優勝美地半圓頂、黃山、庫克山、教會山、漢拏山、白朗峰）、海邊游泳40（10處海灘各4篇：沖繩、墾丁、普吉島、峇里島、邦代、威基基、馬爾地夫、聖托里尼、里約科帕卡巴納、釜山海雲台）、百貨購物32（8處百貨商圈各4篇：台北101、銀座、明洞、海港城、烏節路、巴黎老佛爺、倫敦哈洛德、紐約第五大道）、夜店駐唱32（8間音樂夜店各4篇：下北澤、心齋橋、弘大、信義區、蘭桂坊、考山路、倫敦Soho、布魯克林）、聯合演出48（12場與原創知名樂團的聯合演出各4篇，夜店駐唱與聯合演出也會提升樂團／唱功與聲望）、台灣百岳108（27座台灣百岳各4篇：玉山主峰、雪山主峰、秀姑巒山、南湖大山、玉山東峰、奇萊北峰、合歡主峰、合歡東峰、合歡北峰、石門山、三叉山嘉明湖、向陽山、北大武山、關山、塔關山、庫哈諾辛山、畢祿山、羊頭山、屏風山、白姑大山、品田山、桃山、志佳陽大山、大霸尖山、小霸尖山、奇萊南峰、郡大山，出發／攻頂／補給美食／日出雲海，過場圖是寫實山林背景、角色穿登山裝備）；圖鑑另有散步111個，只由散步抽取，總計1841個。世界旅遊、巡迴演唱會、各國節日、特殊活動、登山健行、海邊游泳、百貨購物、夜店駐唱、聯合演出與台灣百岳完成後也會留下回憶，收進圖鑑右邊的「回憶」。每日簽到首次進房 +50 金幣，連續簽到有額外獎勵。商店每300分鐘上架8種一次性道具（共50種，其中20種是吉他道具，價格與吉他增幅依道具敘述由便宜小幅到昂貴大幅；原價18～180金幣、現價每日浮動漲跌33%以內且不設金額上下限，介面顯示原價／現價／漲跌，貨架每300分鐘換一次、介面顯示下次更新倒數），買了立刻使用，小幅提升能力（增幅隨目前數值比例放大、貨架顯示實際增加量，上限9,999）、經驗或聲望。商店右邊的「塔羅」每天可占卜一次今日運勢：完整78張牌（22張大阿爾克那＋權杖/聖杯/寶劍/錢幣各14張）洗牌抽過去/現在/未來三張牌陣，含正位/逆位，喜多會逐張講解並給出整體、工作/學業、感情、人際、健康與幸運小物的綜合解讀，結果保存、附歷史紀錄（僅供娛樂參考）。所有冷卻倒數都以剩餘分鐘顯示。轉蛋下方有「老虎機」與「刮刮樂」（純娛樂金幣）：老虎機3轉輪5條賠付線、圖案是四人＋吉他貝斯鼓棒麥克風星星、777與淡紫音符空白格（不賠付），吉他3把進免費旋轉（獎金×2），總勝率約14.8%、還原率約94.5%（2026-12-13 總勝率先加倍到約7.4%再加倍到約14.8%，獎金賠率不變，新增命中主要來自鼓棒/星星小役兩連，還原率不破100%無法刷錢）；刮刮樂每張10金幣，五種票面（結束樂團/演唱會之夜/海線夕陽/奇幻冒險/溫泉旅行）各有不同玩法，買好還沒刮的票會保存、離開再回來繼續刮，中大獎有四人點陣小人跳舞。兩台機器都與房間金幣連動，中獎加喜多的心情與精神；老虎機未中獎、刮刮樂沒中時，一次心情隨機扣1～10（結果會顯示數字），金幣輸光也沒關係、不會負債。語音開關右邊的「禮物箱」可以輸入指定序號，領取該序號設定的特定貨幣或道具獎勵（金幣、鑽石、道具、換裝等依序號而定）；比對不分大小寫、空格與連字號可有可無，每組序號只能領一次（另有註明可重複者除外），領過的紀錄會留在禮物箱裡。刮刮樂右邊的「日麻館」是四個團員打的日本麻將東風戰（四人中選一位操作、其他三人是 AI，依日本麻將一般規則：吃碰槓、立直、振聽、寶牌、役種與符點計算、流局聽牌罰符、連莊本場供託都有；入場100金幣，打完依所選角色名次結算第一名+250金幣、第二名+150金幣、第三名+50金幣、最後一名+1金幣，只發一次，中途離開未打完入場費不退、不發獎勵）；日麻館右邊的「練團室」是音樂節奏遊戲（單一高手難度譜面）：四軌落下音符，單點／連點／雙押（沒有長按也沒有滑鍵，開場無倒數、直接配合音樂開始），判定只有 PERFECT／GOOD／MISS，不計分只看 COMBO、只有 MISS 斷連，全接顯示 FULL COMBO（歌曲清單綠色 FC 徽章）、全 PERFECT 顯示 ALL PERFECT（紅色 AP 徽章）；目前共 22 首，2026-12-17 起全部照基準值標準重寫：每分鐘 250 打點（依歌曲長度、±10% 內；基準原為每分鐘 200，2026-12-17 調高為 250），不加長按，以後新增的歌曲譜面也照此標準（250 打點、無長按），譜面照拍子走、變速段照各段拍子，打擊音效是清脆的鈴鼓聲。各首音符數：青春情結 855 音符、小小海洋 933 音符、吉他,孤獨與藍色星球 954 音符、有什麼不好 948 音符、那個樂團 891 音符、孤身一人的東京 968 音符、若能化為星座 1076 音符、破音!! 848 音符、秘密基地 968 音符、紛亂嘈雜 1105 音符、追憶 1148 音符、唱不出情歌 788 音符、絕不會忘記 931 音符、翻轉岩石,晨光灑落你身 1133 音符、INMU KING 1030 音符、在混亂中迷失 943 音符、蹦蹦跳跳 857 音符、正要清醒 913 音符、讓我聽見 947 音符、昏厥 697 音符、麻木感 777 音符、新界 1115 音符；歌曲清單只顯示歌名＋演唱者，每首首次過關獎勵 100 金幣＋100 鑽石、只發一次。老虎機下方一行的「主線劇情」像輕小說一樣看劇情（封面＋章節插圖＋文字，可調字體大小）：第一部《孤獨搖滾 第一季》共十二章——第一章「翻轉孤獨」、第二章「明天見」、第三章「火速增員」、第四章「跳躍女孩們」、第五章「無法飛翔的魚」、第六章「八景」、第七章「前往你家」、第八章「孤獨搖滾」、第九章「江之島電扶梯」、第十章「黑夜之後」、第十一章「十二進位法的黃昏」、第十二章「晨光落在你身上（完結）」（第十二章兩張插圖，一張在閱讀頁上方、修好的定稿圖在內文最下面）。主線劇情下方一行的「留言板」可以留言反應感想或遊戲問題，留言會自動帶上你的取名（沒取名顯示「主人」），最新留言在最上面，作者回覆會掛在該則留言下方。
+                    餵食／陪練／休息／聊天／散步冷卻統一每1小時（散步走臺中（大甲/大安/外埔/清水/沙鹿/梧棲/龍井/大肚共56個景點111個事件，團員隨機同行，有選項、收圖鑑留回憶），休息精神隨機+50~90（報告顯示實際回復數字）；精神隨時間消耗已放慢為原來的一半，心情與肚子消耗已加快為原來的四倍；精神降到10以下後，精神的持續消耗改由心情與肚子各分攤一半；精神/心情/肚子任兩項低於10、或任一項歸零時，會觸發強制事件「喜多的大爆發：怒吃大喝之夜」——喜多生氣跑去大吃大喝、扣100金幣（金幣不足扣到0為止），吃飽後三項數值回復至安全值）、團員來訪也每1小時；樂團對戰改為每20分鐘累積1次、可累積（離線也累積、無上限），按下對戰一次消耗全部累積次數（不再一次只扣1次），只打一場演出判定勝負，結算成果乘上消耗次數（贏的經驗／聲望（減半）／粉絲／金幣／鑽石、輸的扣經驗／聲望（翻倍）、場次／勝場／連勝都×次數，結果顯示單場金額×次數明細；心情／精神／好感／每日任務照一場演出），按鈕只顯示可用次數、不顯示冷卻。演唱會事件會提升樂團／唱功，陪練提升吉他（上限9,999；增幅會隨目前數值比例放大，數值越高一次增加越多）；每天首次進房結算一次：樂團／唱功／吉他三項能力各隨機削弱1%～5%（三項各自抽比例、顯示結算提示，不低於初始保底值，數值越高扣的點數越多），靠陪練、演唱會與商店道具維持；四人好感度也每天首次進房各隨機衰減1～3級（不低於LV1、顯示結算提示，已解鎖的換裝保留不會被鎖回去），靠互動、事件與群聊補回來（團員群聊共200種話題：Live演出、練團製作、SNS宣傳周邊、學校生活、打工金錢、季節節日、出遊美食、團員夢想、健康美容，話題跳躍輪替、200種全部出現前不重複；選完回覆選項會隨機增加該選項對應團員好感度1~5點，結果會顯示實際數字）。對戰對手等級在我方等級-30%～+150%內出現（至少上下各1階，範圍內都遇得到），並依勝率調整匹配：以55%勝率為基準，總勝率與近10場勝率偏離基準越高、對手在範圍內越偏強，低於基準則偏弱（偏離越大偏向越明顯），按鈕下方會顯示勝率、55%基準與匹配說明；勝負由確定性多要素戰力評估決定、不擲骰：等級權重、樂團/唱功/吉他能力、三圍均衡、聲望與粉絲、好感羈絆、精神/心情/肚子與團員到場、換裝造型、圖鑑與成就、近期事件氣勢、對戰戰績、舞台經驗、簽到與每日任務累積、塔羅運勢、曲風相性共14項加權（能力超過999的部分以對數壓縮換算戰力，高等級對手三圍也會成長到數千），對手也有對應的聲望/粉絲/狀態/默契等細項，結果會顯示逐項評估明細與優勢劣勢摘要；贏了增加聲望、對戰經驗與粉絲數，粉絲增量依對手等級等比例放大（對手每高一階約多33%、越級挑戰再加成，輸了粉絲不減少），經驗與聲望兩者達標就升級、粉絲數不列入升級門檻（聲望與右邊粉絲數在樂團等級列內都以萬為單位）（E-到SSS+，越後面越困難；升級經驗與聲望門檻已降為先前的三分之一，對戰勝利經驗／聲望獎勵減半、落敗扣除經驗／聲望且金額翻倍，改版前既有等級保留不降），並額外獲得單場10金幣、連勝每多1場金幣再多10%（1連勝10、2連勝11、3連勝12枚依此類推，一次消耗多次時單場金幣×次數、連勝一次加上消耗次數，結果顯示連勝與加成）；對手共50個原創樂團（不同團名、曲風、標誌、配色與口號）；演出先打五場對位對決——主唱對決（喜多）、吉他手對決（小孤獨）、貝斯手對決（涼）、鼓手對決（虹夏）、支持者對決，對手成員是佩戴樂團標誌的白灰人影剪影，每個樂團各位置強弱固定不同，五場分數由對應能力、團員好感、當日狀態、粉絲數與總戰力差距推導（單場可輸、不改變勝負），接著三首歌熱度決勝，整段7秒可跳過、震動特效加強（每場對位對決與三曲決勝都會震屏，被壓制的一方面板劇烈搖晃），結果附五場對決戰績；對戰演出有合成的背景音樂與音效（原創搖滾循環＋五場對決各有專屬樂器音效、勝利金幣聲），由頂部語音大開關統一控制；輸了連勝重置為0且不扣金幣、改依目前樂團等級的經驗與聲望門檻隨機比例扣單場經驗與聲望再×消耗次數（經驗與聲望兩者都扣、扣減金額翻倍，比例隨等級遞減、金額隨等級增加，結果顯示扣減比例與數字，不扣成負數，跌破門檻時等級會下降、但不低於改版前既有等級），對戰後常會接著出現對戰勝利／敗北事件。對戰勝利另外隨機獲得單場1~5顆鑽石×消耗次數，轉蛋右邊的「抽卡」10顆鑽石抽一次、100顆鑽石抽十次（十連抽演出只有新卡會跳出來顯示，抽到舊卡只顯示獲得的碎片數量）收藏卡片：孤獨搖滾7位角色（喜多郁代、後藤一里、伊地知虹夏、山田涼、伊地知星歌、廣井菊里、後藤二里）、MyGO!!!!! 5位角色（高松燈、千早愛音、要樂奈、長崎爽世、椎名立希）、Ave Mujica 5位角色（豐川祥子、三角初華、若葉睦、八幡海鈴、祐天寺若麥）與Girls Band Cry 5位角色（井芹仁菜、河原木桃香、安和昴、海老塚智、魯帕）各15張共330張，R每角色1種卡面、SR2種、SSR3種、UR4種、LR5種，越稀有卡面與卡框越華麗，機率R70%、SR25%、SSR4%、UR0.9%、LR0.1%；抽到重複卡另外獲得保底碎片（基礎R1個、SR2個、SSR10個、UR25個、LR100個；同一張卡持有滿100張後重複碎片以200%結算、滿200張300%，每多100張再+100%，例如R卡持有100張時重複+2個、200張時+3個），集滿1000個下次抽卡必出UR或LR並扣除1000個；卡片純收藏沒有能力效果，在「卡片」分頁觀看（可依作品（孤獨搖滾/MyGO!!!!!/Ave Mujica/Girls Band Cry）/稀有度篩選、未收集剪影、點開大圖）。換裝共165套（2026-12-14 新增33套冒險主題服裝：登山、海邊、百貨、夜店與聯合演出造型，售價520~999金幣或以成就/好感/圖鑑解鎖）。轉蛋10金幣一次，事件共1730個：劇情日常252、台灣旅遊260（含原散步10個景點移入轉蛋的散步回憶）、日本旅遊250、溫泉67、演唱會81（含低機率四人演唱會特別事件）、對戰100、世界旅遊152（38處世界景點各4篇：初訪／再訪／黃昏／美食）、巡迴演唱會152（38座巡迴城市各4場：開場曲／新歌首演／安可／壓軸，巡迴場次也會提升樂團／唱功與聲望）、各國節日54（18個節日各3篇：台灣端午龍舟與河岸烤肉、中秋烤肉賞月、春節年貨大街、元宵燈會、大甲媽祖遶境、日本櫻花祭／夏日祭典／札幌雪祭、泰國潑水節、印度排燈節、巴西嘉年華、西班牙番茄節、墨西哥亡靈節、德國慕尼黑啤酒節、越南春節花市、美國獨立日、荷蘭鬱金香節、韓國燃燈會）、特殊活動54（18種活動各3篇：泰國曼谷電音節、高雄大港開唱、富士搖滾、英國草地音樂祭、首爾K-POP音樂祭、台東熱氣球嘉年華、澎湖海上花火、加拿大冰雪節、雪梨燈光節、福隆沙雕、峇里島風箏節、紐約馬拉松應援、黃金海岸衝浪、瑞士滑雪、蒂卡波觀星、印度侯麗節、巴黎時裝週、德島阿波舞，音樂祭活動也會提升樂團／唱功與聲望）、登山健行48（12座世界名山各4篇：富士山、玉山、馬特洪峰、聖母峰基地營、吉力馬札羅、馬丘比丘、優勝美地半圓頂、黃山、庫克山、教會山、漢拏山、白朗峰）、海邊游泳40（10處海灘各4篇：沖繩、墾丁、普吉島、峇里島、邦代、威基基、馬爾地夫、聖托里尼、里約科帕卡巴納、釜山海雲台）、百貨購物32（8處百貨商圈各4篇：台北101、銀座、明洞、海港城、烏節路、巴黎老佛爺、倫敦哈洛德、紐約第五大道）、夜店駐唱32（8間音樂夜店各4篇：下北澤、心齋橋、弘大、信義區、蘭桂坊、考山路、倫敦Soho、布魯克林）、聯合演出48（12場與原創知名樂團的聯合演出各4篇，夜店駐唱與聯合演出也會提升樂團／唱功與聲望）、台灣百岳108（27座台灣百岳各4篇：玉山主峰、雪山主峰、秀姑巒山、南湖大山、玉山東峰、奇萊北峰、合歡主峰、合歡東峰、合歡北峰、石門山、三叉山嘉明湖、向陽山、北大武山、關山、塔關山、庫哈諾辛山、畢祿山、羊頭山、屏風山、白姑大山、品田山、桃山、志佳陽大山、大霸尖山、小霸尖山、奇萊南峰、郡大山，出發／攻頂／補給美食／日出雲海，過場圖是寫實山林背景、角色穿登山裝備）；圖鑑另有散步111個，只由散步抽取，總計1841個。世界旅遊、巡迴演唱會、各國節日、特殊活動、登山健行、海邊游泳、百貨購物、夜店駐唱、聯合演出與台灣百岳完成後也會留下回憶，收進圖鑑右邊的「回憶」。每日簽到首次進房 +50 金幣，連續簽到有額外獎勵。商店每300分鐘上架8種一次性道具（共50種，其中20種是吉他道具，價格與吉他增幅依道具敘述由便宜小幅到昂貴大幅；原價18～180金幣、現價每日浮動漲跌33%以內且不設金額上下限，介面顯示原價／現價／漲跌，貨架每300分鐘換一次、介面顯示下次更新倒數），買了立刻使用，小幅提升能力（增幅隨目前數值比例放大、貨架顯示實際增加量，上限9,999）、經驗或聲望。商店右邊的「塔羅」每天可占卜一次今日運勢：完整78張牌（22張大阿爾克那＋權杖/聖杯/寶劍/錢幣各14張）洗牌抽過去/現在/未來三張牌陣，含正位/逆位，喜多會逐張講解並給出整體、工作/學業、感情、人際、健康與幸運小物的綜合解讀，結果保存、附歷史紀錄（僅供娛樂參考）。所有冷卻倒數都以剩餘分鐘顯示。轉蛋下方有「老虎機」與「刮刮樂」（純娛樂金幣）：老虎機3轉輪5條賠付線、圖案是四人＋吉他貝斯鼓棒麥克風星星、777與淡紫音符空白格（不賠付），吉他3把進免費旋轉（獎金×2），總勝率約14.8%、還原率約94.5%（2026-12-13 總勝率先加倍到約7.4%再加倍到約14.8%，獎金賠率不變，新增命中主要來自鼓棒/星星小役兩連，還原率不破100%無法刷錢）；刮刮樂每張10金幣，五種票面（結束樂團/演唱會之夜/海線夕陽/奇幻冒險/溫泉旅行）各有不同玩法，買好還沒刮的票會保存、離開再回來繼續刮，中大獎有四人點陣小人跳舞。兩台機器都與房間金幣連動，中獎加喜多的心情與精神；老虎機未中獎、刮刮樂沒中時，一次心情隨機扣1～10（結果會顯示數字），金幣輸光也沒關係、不會負債。語音開關右邊的「禮物箱」可以輸入指定序號，領取該序號設定的特定貨幣或道具獎勵（金幣、鑽石、道具、換裝等依序號而定）；比對不分大小寫、空格與連字號可有可無，每組序號只能領一次（另有註明可重複者除外），領過的紀錄會留在禮物箱裡。消消樂右邊的「日麻館」是四個團員打的日本麻將東風戰（四人中選一位操作、其他三人是 AI，依日本麻將一般規則：吃碰槓、立直、振聽、寶牌、役種與符點計算、流局聽牌罰符、連莊本場供託都有；入場100金幣，打完依所選角色名次結算第一名+250金幣、第二名+150金幣、第三名+50金幣、最後一名+1金幣，只發一次，中途離開未打完入場費不退、不發獎勵）；刮刮樂右邊的「練團室」是音樂節奏遊戲（單一高手難度譜面）：四軌落下音符，單點／連點／雙押（沒有長按也沒有滑鍵，開場無倒數、直接配合音樂開始），判定只有 PERFECT／GOOD／MISS，不計分只看 COMBO、只有 MISS 斷連，全接顯示 FULL COMBO（歌曲清單綠色 FC 徽章）、全 PERFECT 顯示 ALL PERFECT（紅色 AP 徽章）；目前共 22 首，2026-12-17 起全部照基準值標準重寫：每分鐘 250 打點（依歌曲長度、±10% 內；基準原為每分鐘 200，2026-12-17 調高為 250），不加長按，以後新增的歌曲譜面也照此標準（250 打點、無長按），譜面照拍子走、變速段照各段拍子，打擊音效是清脆的鈴鼓聲。各首音符數：青春情結 855 音符、小小海洋 933 音符、吉他,孤獨與藍色星球 954 音符、有什麼不好 948 音符、那個樂團 891 音符、孤身一人的東京 968 音符、若能化為星座 1076 音符、破音!! 848 音符、秘密基地 968 音符、紛亂嘈雜 1105 音符、追憶 1148 音符、唱不出情歌 788 音符、絕不會忘記 931 音符、翻轉岩石,晨光灑落你身 1133 音符、INMU KING 1030 音符、在混亂中迷失 943 音符、蹦蹦跳跳 857 音符、正要清醒 913 音符、讓我聽見 947 音符、昏厥 697 音符、麻木感 777 音符、新界 1115 音符；歌曲清單只顯示歌名＋演唱者，每首首次過關獎勵 100 金幣＋100 鑽石、只發一次。老虎機下一行有「賽馬場」、「消消樂」與「日麻館」。賽馬場可以自己養馬：先從三隻小馬選一隻領養——弱（成長型）20金幣、起始數值低但成長空間大，中（均衡型）30金幣，強（即戰力）40金幣、起始數值高但成長空間小，每隻名字、毛色、耐力/速度/場地起始值與潛力都不同（潛力總和有S/A/B/C/D資質評級）；領養後十回合養成，每回合2點分配到耐力/速度/場地（不能超過潛力上限），分配完會發生隨機事件（好壞各半、共77則：50%好事件如吃到好飼料耐力+2~5、換新蹄鐵速度+、適應泥地場地+，50%壞事件如扭傷速度-2~4、吃壞肚子耐力-、怕水坑場地-，事件文字與增減數值對得起來）。養完出賽8匹馬一場（自己1+NPC7），入場15金幣，名次獎金第1名67/第2名27/第3名15/第4名7/第5名4金幣（獎金總和120=入場費×8、獎金池自給自足，不穩賺）；對手與自己的馬接近同級（公平版、勝率接近公平1/8約12.5%，養成專精仍有優勢），勝負由耐力/速度/場地三項加權評估（1200m短距離速度權重高、2400m長距離耐力權重高，馬場稍重/重時場地適應權重上升）乘距離/場地合拍加減、加當日狀態決定，不是純擲骰。每匹馬擅長的距離（短/中/長距離）與場地（草地/泥地）領養時隨機、弱中強幅度有別（強馬合拍距離+9%/場地+6%），不合時扣減10~20%（距離差一級10~12%、差兩級16~20%、場地不合10~15%，總扣減封頂20%），NPC馬也一樣；每打完一場就換場地，下一場距離與場地提前顯示（領養當下就公布第一場），配點下注可先看合不合拍。馬圖示是靜態日式Q版小圓徽章（大頭小身、乾淨線條、柔和賽璐珞上色），領養/資訊/比賽同一畫風，比賽中只移動位置、不跑動畫幀。比賽動畫由左至右直線跑、速度再加倍（冠軍約6~7秒衝線，可跳過），馬場有看台、跑道線與起終點線，草地/泥地依場地類型呈現不同質感。也可以賭馬（不一定只能賭自己的馬）：自己的馬出賽場與純賭馬場都可以下注獨贏（猜第1名）或複勝（猜前3名），下注10/25/50/100金幣，賠率依每匹馬數值與本場距離、馬場狀態計算，對合拍加成的反映比實際影響保守一點，看準合拍下注長期有機會小賺、亂買長期約虧5%上下（整體投報率約-5%~+10%）；賠率有算進天氣不確定性、不含本場實際天氣增減。每場天氣（晴天/多雲/陰天/小雨/大雨/強風）與每匹馬的天氣影響（隨機-10%~+10%，真的進勝負）下注、進場前都不顯示，開跑後才揭曉。自己的馬跑滿十場固定強制榮譽退休，生涯紀錄（勝場、入賞、獎金、每場名次）留在退休紀錄（只保留最新10筆、按鈕不顯示數量），之後可以再領養新馬；也可以提前退休。消消樂是三消玩法：8×8棋盤交換相鄰圖案（音符/吉他/星星/愛心/鑽石/葉子）湊三個以上消除連鎖，一場50步，打完一場+50金幣（獎勵每30分鐘領一次，冷卻中打完只計分不發幣，棋盤隨時可以玩；最佳分數會保存）。賽馬場與消消樂開啟期間自動隨機事件不會跳出打斷；賽馬場有專屬輕快背景音樂，消消樂與老虎機/刮刮樂/日麻館共用同一首休閒音樂，兩首不疊播、都跟隨語音大開關。老虎機下方一行的「主線劇情」像輕小說一樣看劇情（封面＋章節插圖＋文字，可調字體大小）：第一部《孤獨搖滾 第一季》共十二章——第一章「翻轉孤獨」、第二章「明天見」、第三章「火速增員」、第四章「跳躍女孩們」、第五章「無法飛翔的魚」、第六章「八景」、第七章「前往你家」、第八章「孤獨搖滾」、第九章「江之島電扶梯」、第十章「黑夜之後」、第十一章「十二進位法的黃昏」、第十二章「晨光落在你身上（完結）」（第十二章兩張插圖，一張在閱讀頁上方、修好的定稿圖在內文最下面）。主線劇情下方一行的「留言板」可以留言反應感想或遊戲問題，留言會自動帶上你的取名（沒取名顯示「主人」），最新留言在最上面，作者回覆會掛在該則留言下方。
                   </p>
                   <div className="flex items-center justify-end gap-2">
                     <button
@@ -1584,7 +1645,7 @@ export function App() {
                   : `抽卡，花費 ${data?.cards.drawCost ?? 10} 顆鑽石抽收藏卡片，目前 ${data?.diamonds ?? 0} 顆，收藏 ${data?.cards.collectedCount ?? 0}/${data?.cards.total ?? 330}`
               }
               onPointerDown={preloadCards}
-              onClick={() => { stopLeisureBgm(); primeCardAudio(); setDrawResults([]); setDrawOpen(true); }}
+              onClick={() => { stopAllBgm(); primeCardAudio(); setDrawResults([]); setDrawOpen(true); }}
               className={`${FEATURE_BTN} bg-gradient-to-b from-[#c2436b] to-[#7a1f3d]`}
             >
               <span className={FEATURE_BTN_TITLE}>
@@ -1619,7 +1680,7 @@ export function App() {
                       : "樂團對戰次數用完了，累積到次數再來挑戰"
                   }
                   onPointerDown={preloadBattle}
-                  onClick={() => { stopLeisureBgm(); primeBattleAudio(); battle.mutate(); }}
+                  onClick={() => { stopAllBgm(); primeBattleAudio(); battle.mutate(); }}
                   className={`${FEATURE_BTN} bg-gradient-to-b from-[#c2436b] to-[#7a1f3d]`}
                 >
                   <span className={FEATURE_BTN_TITLE}>
@@ -1666,7 +1727,7 @@ export function App() {
               </span>
             </button>
           </div>
-          {/* Casino row: 老虎機 + 刮刮樂 below the 轉蛋 row, with
+          {/* Casino row: 老虎機 + 刮刮樂 + 練團室 below the 轉蛋 row, with 日麻館 moved to the 賽馬場 row 2026-12-20; originally with
               日麻館 (riichi mahjong, 2026-12-15) on the right of
               刮刮樂 and 練團室 (rhythm game) after it. Same
               FEATURE_BTN texture as the rows above — no ring
@@ -1674,7 +1735,7 @@ export function App() {
               三行質感要相同）. 日麻館/練團室 have no subtitle;
               老虎機/刮刮樂 subtitles removed 2026-12-15 (only
               live status — free spins / pending ticket — shows). */}
-          <div className="mt-2 grid grid-cols-4 gap-1.5 sm:gap-2">
+          <div className="mt-2 grid grid-cols-3 gap-1.5 sm:gap-2">
             <button
               type="button"
               disabled={busy || !data}
@@ -1682,7 +1743,7 @@ export function App() {
                 ? `老虎機，免費旋轉剩 ${data.casino.slot.freeSpins} 次`
                 : "老虎機，用房間金幣下注，777 與免費旋轉"}
               onPointerDown={preloadCasino}
-              onClick={() => { startLeisureBgm(); setSlotOpen(true); }}
+              onClick={() => { startSharedBgm(); setSlotOpen(true); }}
               className={`${FEATURE_BTN} bg-gradient-to-b from-[#7c3aed] to-[#4c1d95]`}
             >
               <span className={FEATURE_BTN_TITLE}>
@@ -1701,7 +1762,7 @@ export function App() {
                 ? "刮刮樂，有一張買好還沒刮，點我繼續刮"
                 : `刮刮樂，每張 ${data?.casino.scratch.price ?? 10} 金幣，頭獎 ${(data?.casino.scratch.jackpot ?? 2000).toLocaleString()} 金幣`}
               onPointerDown={preloadCasino}
-              onClick={() => { startLeisureBgm(); setScratchOpen(true); }}
+              onClick={() => { startSharedBgm(); setScratchOpen(true); }}
               className={`${FEATURE_BTN} bg-gradient-to-b from-[#7c3aed] to-[#4c1d95]`}
             >
               <span className={FEATURE_BTN_TITLE}>
@@ -1710,22 +1771,6 @@ export function App() {
               {data && data.casino.scratch.pending && (
                 <span className={FEATURE_BTN_SUB}>有一張待刮！</span>
               )}
-            </button>
-            <button
-              type="button"
-              disabled={busy || !data}
-              aria-label="日麻館，四個團員打日本麻將東風戰"
-              onPointerDown={preloadMahjong}
-              onClick={() => { startLeisureBgm(); setMahjongOpen(true); }}
-              className={`${FEATURE_BTN} bg-gradient-to-b from-[#7c3aed] to-[#4c1d95]`}
-            >
-              <span className={FEATURE_BTN_TITLE}>
-                <svg aria-hidden viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <rect x="5" y="2.5" width="14" height="19" rx="2.5" />
-                  <text x="12" y="16.5" textAnchor="middle" fontSize="11" fontWeight="700" fill="currentColor" stroke="none" fontFamily="serif">中</text>
-                </svg>
-                日麻館
-              </span>
             </button>
             <button
               type="button"
@@ -1739,11 +1784,72 @@ export function App() {
                 return `練團室，音樂節奏遊戲：共 ${songs.length} 首，已過關 ${cleared} 首`;
               })()}
               onPointerDown={preloadRhythm}
-              onClick={() => { stopLeisureBgm(); setRhythmOpen(true); }}
+              onClick={() => { stopAllBgm(); setRhythmOpen(true); }}
               className={`${FEATURE_BTN} bg-gradient-to-b from-[#7c3aed] to-[#4c1d95]`}
             >
               <span className={FEATURE_BTN_TITLE}>
                 <Guitar size={16} aria-hidden /> 練團室
+              </span>
+            </button>
+          </div>
+          {/* 賽馬場＋消消樂＋日麻館 row below the 老虎機 row
+              (2026-12-20 玩家指示：日麻館移到消消樂右邊同一
+              行）: three equal buttons, same FEATURE_BTN
+              texture, purple gradient and size as the casino
+              row above; title only, no subtitle (2026-12-20
+              玩家指示刪副標、賽馬場圖示改鏤空線條）. */}
+          <div className="mt-2 grid grid-cols-3 gap-1.5 sm:gap-2">
+            <button
+              type="button"
+              disabled={busy || !data}
+              aria-label={(() => {
+                const h = data?.horse.horse;
+                if (!h) return "賽馬場，領養小馬養成出賽，也可以賭馬";
+                if (h.trainRound < (data?.horse.trainRounds ?? 10))
+                  return `賽馬場，「${h.name}」養成中第${h.trainRound}/${data?.horse.trainRounds}回合`;
+                return `賽馬場，「${h.name}」可以出賽，已跑${h.races}/${data?.horse.maxRaces}場`;
+              })()}
+              onPointerDown={() => { preloadHorse(); preloadHorseBgm(); }}
+              onClick={openHorse}
+              className={`${FEATURE_BTN} bg-gradient-to-b from-[#7c3aed] to-[#4c1d95]`}
+            >
+              <span className={FEATURE_BTN_TITLE}>
+                <svg aria-hidden viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M19.6 10.2c.5.7.4 1.7-.2 2.4l-1.6 1.7c-.5.6-1.3.9-2 .7l-1.4-.3c-.9 2.1-1.5 4.3-1.7 6.6 0 .4-.4.7-.8.7H9.6c-.5 0-.8-.4-.7-.9.3-2 .3-4.1 0-6.1-.1-.6-.4-1.1-.8-1.6C6.6 11.9 5.6 9.8 5.7 7.6c0-.4.2-.8.6-.9l.7-.3c.1-1.2.6-2.3 1.4-3.2l-.2-1.3c-.1-.5.5-.9 1-.6l1.7 1c.8-.4 1.7-.5 2.6-.3l1-1.1c.4-.4 1.1-.1 1 .5l-.2 1.6c1.4.8 2.5 2 3.2 3.5l1.1 3Z" />
+                  <circle cx="14.6" cy="7.4" r="0.4" fill="currentColor" stroke="none" />
+                  <path d="M10.8 3.4c-.9 1.6-1.4 3.4-1.5 5.3" />
+                </svg>
+                賽馬場
+              </span>
+            </button>
+            <button
+              type="button"
+              disabled={busy || !data}
+              aria-label={data && (!data.match3.rewardReadyAt || new Date(data.match3.rewardReadyAt).getTime() <= nowMs)
+                ? `消消樂，三消連鎖，打完一場加${data.match3.reward}金幣`
+                : "消消樂，三消連鎖，金幣獎勵冷卻中"}
+              onPointerDown={preloadMatch3}
+              onClick={() => { startSharedBgm(); setMatch3Open(true); }}
+              className={`${FEATURE_BTN} bg-gradient-to-b from-[#7c3aed] to-[#4c1d95]`}
+            >
+              <span className={FEATURE_BTN_TITLE}>
+                <Shapes size={16} aria-hidden /> 消消樂
+              </span>
+            </button>
+            <button
+              type="button"
+              disabled={busy || !data}
+              aria-label="日麻館，四個團員打日本麻將東風戰"
+              onPointerDown={preloadMahjong}
+              onClick={() => { startSharedBgm(); setMahjongOpen(true); }}
+              className={`${FEATURE_BTN} bg-gradient-to-b from-[#7c3aed] to-[#4c1d95]`}
+            >
+              <span className={FEATURE_BTN_TITLE}>
+                <svg aria-hidden viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <rect x="5" y="2.5" width="14" height="19" rx="2.5" />
+                  <text x="12" y="16.5" textAnchor="middle" fontSize="11" fontWeight="700" fill="currentColor" stroke="none" fontFamily="serif">中</text>
+                </svg>
+                日麻館
               </span>
             </button>
           </div>
@@ -2131,7 +2237,7 @@ export function App() {
               <Suspense fallback={<p role="status" className="py-8 text-center text-sm font-black text-[var(--dim)]">載入中…</p>}>
                 <CardCollection
                   data={data}
-                  onOpenDraw={() => { stopLeisureBgm(); primeCardAudio(); setDrawResults([]); setDrawOpen(true); }}
+                  onOpenDraw={() => { stopAllBgm(); primeCardAudio(); setDrawResults([]); setDrawOpen(true); }}
                 />
               </Suspense>
             )}
@@ -2457,12 +2563,12 @@ export function App() {
 
       {slotOpen && data && (
         <Suspense fallback={<DialogLoading />}>
-          <SlotDialog data={data} onClose={() => { stopLeisureBgm(); setSlotOpen(false); }} />
+          <SlotDialog data={data} onClose={() => { stopAllBgm(); setSlotOpen(false); }} />
         </Suspense>
       )}
       {scratchOpen && data && (
         <Suspense fallback={<DialogLoading />}>
-          <ScratchDialog data={data} onClose={() => { stopLeisureBgm(); setScratchOpen(false); }} />
+          <ScratchDialog data={data} onClose={() => { stopAllBgm(); setScratchOpen(false); }} />
         </Suspense>
       )}
       {rhythmOpen && data && (
@@ -2481,12 +2587,22 @@ export function App() {
       )}
       {mahjongOpen && data && (
         <Suspense fallback={<DialogLoading />}>
-          <MahjongDialog data={data} onClose={() => { stopLeisureBgm(); setMahjongOpen(false); }} />
+          <MahjongDialog data={data} onClose={() => { stopAllBgm(); setMahjongOpen(false); }} />
         </Suspense>
       )}
       {boardOpen && (
         <Suspense fallback={<DialogLoading />}>
           <BoardDialog onClose={() => setBoardOpen(false)} />
+        </Suspense>
+      )}
+      {horseOpen && data && (
+        <Suspense fallback={<DialogLoading />}>
+          <HorseDialog data={data} onClose={() => { stopAllBgm(); setHorseOpen(false); }} />
+        </Suspense>
+      )}
+      {match3Open && data && (
+        <Suspense fallback={<DialogLoading />}>
+          <Match3Dialog data={data} onClose={() => { stopAllBgm(); setMatch3Open(false); }} />
         </Suspense>
       )}
       {drawOpen && data && (

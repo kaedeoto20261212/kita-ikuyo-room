@@ -1,9 +1,9 @@
-// 休閒背景音樂 for 老虎機 / 刮刮樂 / 日麻館 (2026-12-17, 玩家
+// 休閒背景音樂 for 老虎機 / 刮刮樂 / 日麻館 / 消消樂 (2026-12-17, 玩家
 // request「都加入你自己做的休閒用輕鬆背景音樂」, then same night
 // 「老虎機，刮刮樂，日麻館，全都用刮刮樂的音樂好了」): one
 // original loop composed for the room and synthesized live with
 // WebAudio — no audio files, no copyrighted music (same approach
-// as battleAudio.ts / cardAudio.ts). All three dialogs share the
+// as battleAudio.ts / cardAudio.ts). All four dialogs share the
 // scratch-card track: a playful music-box loop in F major (bell
 // melody, pizzicato bass, soft pads, shaker), 96 BPM, 8 bars,
 // low volume so it sits under sound effects and Kita's voice.
@@ -12,11 +12,14 @@
 // Playback follows the room's master 語音 switch (localStorage
 // "kita-voice", default on; unified 2026-12-13 — no per-dialog
 // toggles). App.tsx starts the loop from the button tap that opens
-// any of the three dialogs (a user gesture, so the AudioContext
+// any of the four dialogs (a user gesture, so the AudioContext
 // may start) and stops it on close; 練團室 / 對戰 / 抽卡 entry
-// stops it too. There is a single persistent session: stopping
+// stops it too. 賽馬場 has its own dedicated light loop since
+// 2026-12-20 (horseBgm.ts, dynamically imported on entry and
+// fully released on exit); App.tsx keeps the two loops mutually
+// exclusive so they never overlap. There is a single persistent session: stopping
 // fades out and pauses the scheduler keeping the loop position,
-// so switching between the three dialogs (close one, open
+// so switching between the four dialogs (close one, open
 // another) resumes the same track mid-loop with a gentle fade —
 // never two copies overlapping, never restarting from the top.
 // The scheduler also re-checks the master switch so turning sound
@@ -71,7 +74,7 @@ function line(bars: [number, number, number, number?][][]): Note[] {
   return notes;
 }
 
-// 刮刮樂 music-box track, shared by 老虎機 / 刮刮樂 / 日麻館:
+// 刮刮樂 music-box track, shared by 老虎機 / 刮刮樂 / 日麻館 / 消消樂:
 // F – Dm – Bb – C, twice; dotted, bouncy bell line.
 const BPM = 96;
 const MASTER_VOL = 0.15;
@@ -299,7 +302,7 @@ function hookVisibility(): void {
 }
 
 /**
- * Start (or resume) the shared 老虎機 / 刮刮樂 / 日麻館 loop.
+ * Start (or resume) the shared 老虎機 / 刮刮樂 / 日麻館 / 消消樂 loop.
  * Call from the tap that opens the dialog so the AudioContext
  * starts inside a user gesture. No-op when the master 語音 switch
  * is off or the loop already plays; after a stop it resumes at

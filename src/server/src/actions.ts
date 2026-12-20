@@ -77,6 +77,18 @@ parseCasino, scratchFace, spinSlot,
 type CasinoState,
 } from "./casino";
 
+import {
+BET_STAKES, CONDITION_LABEL, MAX_RACES, RACE_ENTRY_FEE, RACE_PRIZES,
+RETIRED_CAP, STAT_KEYS, STAT_LABEL, TRAIN_POINTS, TRAIN_ROUNDS,
+ensureHorseCards, horseForRoom, parseHorseState, retireRecord,
+rollTrainEvent, settleRace,
+type Horse, type HorseState,
+} from "./horse";
+import {
+MATCH3_MOVES, MATCH3_REWARD, finishMatch3Game, match3ForRoom,
+parseMatch3State,
+} from "./match3";
+
 const FRIENDS = ["後藤一里", "伊地知虹夏", "山田涼"] as const;
 type Friend = (typeof FRIENDS)[number];
 
@@ -631,6 +643,133 @@ const roomResponse = z.object({
   mahjongResult: z.object({
     matchId: z.string(), character: z.number(),
     rank: z.number(), reward: z.number(), alreadySettled: z.boolean(),
+  }).nullable(),
+  // 賽馬場 (2026-12-20): adopt one of three foals （弱20/中30/
+  // 強40金幣）, 10 training rounds （每回合2點分配耐力/速度/
+  // 場地＋隨機好/壞事件）, then 10 career races against 7 NPC
+  // horses (8 runners, entry 15, prizes 67/27/15/7/4, pool 120 self-funded)
+  // 榮譽退休 with the record kept. Betting （獨贏/複勝， stakes
+  // 10/25/50/100) is open on any runner in the own-horse race
+  // and in a separate NPC-only race; odds are Monte-Carlo
+  // calibrated to the stat-weighted race model for a
+  // -5%~+10% long-run betting RTP (random ~95%, fit-reading
+  // ~101-104%; see horse.ts). Retired records keep newest 10.
+  // Pending race cards and foal candidates persist server-side
+  // until used, so fields cannot be rerolled. See horse.ts.
+  horse: z.object({
+    trainRounds: z.number(), trainPoints: z.number(),
+    maxRaces: z.number(), entryFee: z.number(),
+    prizes: z.array(z.number()), betStakes: z.array(z.number()),
+    foals: z.array(z.object({
+      id: z.string(), name: z.string(), coat: z.number(),
+      tier: z.enum(["weak", "mid", "strong"]), tierLabel: z.string(),
+      price: z.number(),
+      stats: z.object({ stamina: z.number(), speed: z.number(), track: z.number() }),
+      potential: z.object({ stamina: z.number(), speed: z.number(), track: z.number() }),
+      grade: z.string(),
+      distApt: z.enum(["short", "mid", "long"]), distAptLabel: z.string(),
+      surfaceApt: z.enum(["grass", "dirt"]), surfaceAptLabel: z.string(),
+      aptDistPct: z.number(), aptSurfacePct: z.number(),
+    })),
+    horse: z.object({
+      id: z.string(), name: z.string(), coat: z.number(),
+      tier: z.enum(["weak", "mid", "strong"]), tierLabel: z.string(),
+      price: z.number(),
+      stats: z.object({ stamina: z.number(), speed: z.number(), track: z.number() }),
+      potential: z.object({ stamina: z.number(), speed: z.number(), track: z.number() }),
+      grade: z.string(),
+      distApt: z.enum(["short", "mid", "long"]), distAptLabel: z.string(),
+      surfaceApt: z.enum(["grass", "dirt"]), surfaceAptLabel: z.string(),
+      aptDistPct: z.number(), aptSurfacePct: z.number(),
+      trainRound: z.number(), races: z.number(), wins: z.number(),
+      top3: z.number(), prizeTotal: z.number(),
+      rankHistory: z.array(z.number()),
+    }).nullable(),
+    ownCard: z.object({
+      id: z.string(), kind: z.enum(["own", "bet"]),
+      distance: z.number(), surface: z.string(), condition: z.string(),
+      runners: z.array(z.object({
+        name: z.string(), coat: z.number(),
+        stats: z.object({ stamina: z.number(), speed: z.number(), track: z.number() }),
+        own: z.boolean(),
+        distAptLabel: z.string(), surfaceAptLabel: z.string(),
+        aptFactor: z.number(),
+        oddsWin: z.number(), oddsPlace: z.number(),
+      })),
+    }).nullable(),
+    betCard: z.object({
+      id: z.string(), kind: z.enum(["own", "bet"]),
+      distance: z.number(), surface: z.string(), condition: z.string(),
+      runners: z.array(z.object({
+        name: z.string(), coat: z.number(),
+        stats: z.object({ stamina: z.number(), speed: z.number(), track: z.number() }),
+        own: z.boolean(),
+        distAptLabel: z.string(), surfaceAptLabel: z.string(),
+        aptFactor: z.number(),
+        oddsWin: z.number(), oddsPlace: z.number(),
+      })),
+    }).nullable(),
+    retired: z.array(z.object({
+      name: z.string(), coat: z.number(), tierLabel: z.string(),
+      stats: z.object({ stamina: z.number(), speed: z.number(), track: z.number() }),
+      races: z.number(), wins: z.number(), top3: z.number(),
+      prizeTotal: z.number(), rankHistory: z.array(z.number()),
+      distAptLabel: z.string().nullable(),
+      surfaceAptLabel: z.string().nullable(),
+      early: z.boolean(), retiredAt: z.string(),
+    })),
+    totalRaces: z.number(), totalWins: z.number(),
+    betPlays: z.number(), betHits: z.number(),
+  }),
+  horseTrainResult: z.object({
+    round: z.number(),
+    alloc: z.object({ stamina: z.number(), speed: z.number(), track: z.number() }),
+    event: z.object({
+      kind: z.enum(["good", "bad"]),
+      stat: z.enum(["stamina", "speed", "track"]),
+      delta: z.number(), text: z.string(),
+    }),
+    trainingDone: z.boolean(),
+  }).nullable(),
+  horseResult: z.object({
+    kind: z.enum(["own", "bet"]),
+    distance: z.number(), surface: z.string(), condition: z.string(),
+    // Weather rolled at race start, revealed only in the result
+    // (never on the pre-race card); each finisher carries its
+    // own -10~+10 (%) weather factor.
+    weather: z.string(), weatherId: z.string(),
+    order: z.array(z.object({
+      cardIndex: z.number(), name: z.string(), coat: z.number(),
+      own: z.boolean(),
+      stats: z.object({ stamina: z.number(), speed: z.number(), track: z.number() }),
+      score: z.number(), weatherPct: z.number(),
+      perf: z.number(), rank: z.number(),
+    })),
+    ownRank: z.number().nullable(),
+    prize: z.number(), entryFee: z.number(),
+    bet: z.object({
+      cardIndex: z.number(), name: z.string(),
+      type: z.enum(["win", "place"]), stake: z.number(),
+      odds: z.number(), payout: z.number(), hit: z.boolean(),
+    }).nullable(),
+    retiredNow: z.boolean(),
+    moodDelta: z.number(), line: z.string(),
+  }).nullable(),
+  // 消消樂 (2026-12-20): match-3 board, 50 moves a game,
+  // finishing pays 50 coins once per server-issued game id with
+  // a 30-minute reward cooldown (board stays playable for score).
+  // See match3.ts.
+  match3: z.object({
+    moves: z.number(), reward: z.number(),
+    rewardReadyAt: z.string().nullable(),
+    plays: z.number(), bestScore: z.number(),
+  }),
+  match3Start: z.object({ gameId: z.string(), moves: z.number() }).nullable(),
+  match3Result: z.object({
+    score: z.number(), reward: z.number(),
+    rewardNote: z.enum(["paid", "cooldown", "too-fast"]),
+    bestScore: z.number(), newBest: z.boolean(),
+    rewardReadyAt: z.string().nullable(),
   }).nullable(),
   log: z.array(
     z.object({ kind: z.string(), line: z.string(), created_at: z.string() }),
@@ -1627,7 +1766,7 @@ function festivalDef(id: string): EventDef | undefined {
 function findEvent(id: string): EventDef | undefined {
   return ALL_EVENTS.find((e) => e.id === id) ?? festivalDef(id) ?? forcedDef(id);
 }
-type Extras = Partial<Pick<Room, "walkResult" | "visitResult" | "newAchievements" | "coinGain" | "signinReward" | "dream" | "groupChat" | "growth" | "battleResult" | "statDecay" | "affectionDecay" | "shopResult" | "tarotFresh" | "slotResult" | "scratchResult" | "cardResult" | "cardResults" | "giftResult" | "rhythmResult" | "mahjongStart" | "mahjongResult">>;
+type Extras = Partial<Pick<Room, "walkResult" | "visitResult" | "newAchievements" | "coinGain" | "signinReward" | "dream" | "groupChat" | "growth" | "battleResult" | "statDecay" | "affectionDecay" | "shopResult" | "tarotFresh" | "slotResult" | "scratchResult" | "cardResult" | "cardResults" | "giftResult" | "rhythmResult" | "mahjongStart" | "mahjongResult" | "horseResult" | "horseTrainResult" | "match3Start" | "match3Result">>;
 
 // Casino mood/energy effect (2026-12-12, tuned same day per user):
 // a miss — slot spin with no payout, or a scratch ticket with no
@@ -2056,6 +2195,12 @@ async function toRoom(
     mahjong: mahjongForRoom(),
     mahjongStart: extra?.mahjongStart ?? null,
     mahjongResult: extra?.mahjongResult ?? null,
+    horse: horseForRoom(parseHorseState(state.horseState)),
+    horseResult: extra?.horseResult ?? null,
+    horseTrainResult: extra?.horseTrainResult ?? null,
+    match3: match3ForRoom(parseMatch3State(state.match3State), new Date()),
+    match3Start: extra?.match3Start ?? null,
+    match3Result: extra?.match3Result ?? null,
     log: logRows.map((r) => ({
       kind: r.kind,
       line: r.line,
@@ -2140,6 +2285,15 @@ export const Actions = {
       [state, signinReward, statDecay, affectionDecay] = ensureDaily(state);
       // Fold offline-accrued battle charges into the saved balance.
       state = settleBattleCharges(state);
+      // 賽馬場 (2026-12-20): keep the adoption trio / race cards
+      // stocked. They persist in horse_state until used, so a
+      // refresh can never reroll a foal or a weak field.
+      {
+        const ensured = ensureHorseCards(parseHorseState(state.horseState));
+        if (ensured.changed) {
+          state = { ...state, horseState: JSON.stringify(ensured.state) };
+        }
+      }
       // 打歌／打牌期間不自動觸發 (2026-12-16): while 練團室 or
       // 日麻館 is open the client passes suppressAutoEvent, so a
       // refetch landing mid-game (settlement invalidate, etc.)
@@ -3761,6 +3915,359 @@ export const Actions = {
           rank: done.rank,
           reward: done.reward,
           alreadySettled: false,
+        },
+      });
+    },
+  }),
+  adoptHorse: defineAction({
+    description:
+      "賽馬場領養小馬（老虎機下一行的「賽馬場」按鈕）：沒有馬時有三隻候選可選一隻領養——弱（成長型）20金幣、起始數值低但成長空間大；中（均衡型）30金幣；強（即戰力）40金幣、起始數值高但成長空間小。每隻名字、毛色、耐力/速度/場地起始值與潛力上限都不同（潛力總和有S/A/B/C/D資質評級），還各有隨機擅長的距離（短距離/中距離/長距離）與場地（草地/泥地）：合拍時能力加成（弱+5%/+4%、中+7%/+5%、強+9%/+6%），不合時扣減10~20%（距離差一級10~12%、差兩級16~20%、場地不合10~15%，總扣減封頂20%，強馬扣得最重）。三隻候選由伺服器產生並保存，重新整理不會重抽；領養後進入十回合養成，下一場賽事的距離與場地領養當下就公布，可照著配點。已有馬（養成中或出賽中）時不能再領養，要等牠跑滿十場榮譽退休或提前退休。",
+    request: z.object({ foalId: z.string().min(1).max(80) }),
+    response: roomResponse,
+    async handler(ctx, args): Promise<Room> {
+      let state = decayed(await ensureState(ctx), new Date());
+      state = withTodaysVisitor(state);
+      [state] = ensureDaily(state);
+      const hs = ensureHorseCards(parseHorseState(state.horseState)).state;
+      if (hs.horse) throw new Error(`已經有馬「${hs.horse.name}」了，先把牠養大、出賽到退休再領養下一隻吧！`);
+      const foal = hs.foals.find((f) => f.id === args.foalId);
+      if (!foal) throw new Error("這隻小馬不在領養名單裡喔，重新打開賽馬場看看。");
+      if (state.coins < foal.price) {
+        throw new Error(`金幣不夠啦（目前 ${state.coins} 枚），領養「${foal.name}」要 ${foal.price} 金幣，先和喜多互動賺一點再來吧！`);
+      }
+      const horse: Horse = {
+        ...foal,
+        trainRound: 0, races: 0, wins: 0, top3: 0, prizeTotal: 0,
+        rankHistory: [], adoptedAt: new Date().toISOString(),
+      };
+      const next: HorseState = ensureHorseCards({ ...hs, horse, foals: [], ownCard: null }).state;
+      state = say(
+        { ...state, coins: state.coins - foal.price, horseState: JSON.stringify(next) },
+        { key: "horse", speaker: "喜多郁代", zh: `領養了小馬「${foal.name}」！接下來十回合好好訓練牠，耐力、速度、場地都要顧到喔🐴`, ja: "" },
+      );
+      state = await save(ctx, state);
+      await addLog(ctx, "horse", `賽馬場領養小馬「${foal.name}」（${foal.price} 金幣），開始十回合養成`);
+      ctx.invalidateQueries();
+      return toRoom(ctx, state);
+    },
+  }),
+  trainHorse: defineAction({
+    description:
+      "賽馬場訓練一回合：養成共十回合，每回合有2點可以分配到耐力/速度/場地（點 + 分配、不能超過該項潛力上限、要用完2點，潛力空間不足時用完能用的就好）。分配完會發生一個隨機事件，好壞各半：50%好事件（吃到好飼料耐力+、換新蹄鐵速度+、適應泥地場地+等，+2~5）、50%壞事件（扭傷速度-、吃壞肚子耐力-、怕水坑場地-等，-2~4），共77則不重複，事件文字與增減的數值一定對得起來。十回合養完就可以出賽；養成進度存檔保存，中途離開回來繼續。",
+    request: z.object({
+      stamina: z.number().int().min(0).max(2),
+      speed: z.number().int().min(0).max(2),
+      track: z.number().int().min(0).max(2),
+    }),
+    response: roomResponse,
+    async handler(ctx, args): Promise<Room> {
+      let state = decayed(await ensureState(ctx), new Date());
+      state = withTodaysVisitor(state);
+      [state] = ensureDaily(state);
+      const hs = parseHorseState(state.horseState);
+      const horse = hs.horse;
+      if (!horse) throw new Error("還沒有馬喔，先領養一隻小馬再訓練吧！");
+      if (horse.trainRound >= TRAIN_ROUNDS) throw new Error(`「${horse.name}」已經養成完成了，去賽馬場出賽吧！`);
+      const alloc = { stamina: args.stamina, speed: args.speed, track: args.track };
+      const headroom = {
+        stamina: Math.max(0, horse.potential.stamina - horse.stats.stamina),
+        speed: Math.max(0, horse.potential.speed - horse.stats.speed),
+        track: Math.max(0, horse.potential.track - horse.stats.track),
+      };
+      for (const k of STAT_KEYS) {
+        if (alloc[k] > headroom[k]) {
+          throw new Error(`${STAT_LABEL[k]}已經到潛力上限了（${horse.potential[k]}），點數分給其他項目吧！`);
+        }
+      }
+      const totalHeadroom = headroom.stamina + headroom.speed + headroom.track;
+      const spent = alloc.stamina + alloc.speed + alloc.track;
+      const required = Math.min(TRAIN_POINTS, totalHeadroom);
+      if (spent !== required) {
+        throw new Error(`這一回合要分配 ${required} 點（目前分配了 ${spent} 點），把點數用完再訓練喔！`);
+      }
+      let trained: Horse = {
+        ...horse,
+        stats: {
+          stamina: horse.stats.stamina + alloc.stamina,
+          speed: horse.stats.speed + alloc.speed,
+          track: horse.stats.track + alloc.track,
+        },
+        trainRound: horse.trainRound + 1,
+      };
+      const rolled = rollTrainEvent(Math.random, trained);
+      trained = rolled.horse;
+      let next: HorseState = { ...hs, horse: trained };
+      next = ensureHorseCards(next).state;
+      const done = trained.trainRound >= TRAIN_ROUNDS;
+      state = say(
+        { ...state, horseState: JSON.stringify(next) },
+        {
+          key: "horse", speaker: "喜多郁代",
+          zh: done
+            ? `「${trained.name}」十回合養成完成！可以去賽馬場出賽了，加油加油🐴✨`
+            : rolled.event.text,
+          ja: "",
+        },
+      );
+      state = await save(ctx, state);
+      await addLog(ctx, "horse",
+        `訓練「${trained.name}」第${trained.trainRound}/${TRAIN_ROUNDS}回合（耐力+${alloc.stamina} 速度+${alloc.speed} 場地+${alloc.track}）：${rolled.event.text}`);
+      ctx.invalidateQueries();
+      return toRoom(ctx, state, {
+        horseTrainResult: {
+          round: trained.trainRound, alloc, event: rolled.event, trainingDone: done,
+        },
+      });
+    },
+  }),
+  retireHorse: defineAction({
+    description:
+      "賽馬場提前退休：讓目前的馬提前退休（養成中或未跑滿十場都可以），紀錄會留在退休名單（標記提前退休、只保留最新10筆），之後可以再領養新馬。跑滿十場的馬會自動榮譽退休，不需要呼叫這個。",
+    request: z.object({}),
+    response: roomResponse,
+    async handler(ctx): Promise<Room> {
+      let state = decayed(await ensureState(ctx), new Date());
+      state = withTodaysVisitor(state);
+      [state] = ensureDaily(state);
+      const hs = parseHorseState(state.horseState);
+      const horse = hs.horse;
+      if (!horse) throw new Error("目前沒有馬可以退休喔。");
+      let next: HorseState = {
+        ...hs,
+        horse: null,
+        ownCard: null,
+        foals: [],
+        retired: [retireRecord(horse, true), ...hs.retired].slice(0, RETIRED_CAP),
+      };
+      next = ensureHorseCards(next).state;
+      state = say(
+        { ...state, horseState: JSON.stringify(next) },
+        { key: "horse", speaker: "喜多郁代", zh: `「${horse.name}」提前退休了，辛苦啦！之後可以再領養新的小馬喔🐴`, ja: "" },
+      );
+      state = await save(ctx, state);
+      await addLog(ctx, "horse", `「${horse.name}」提前退休（出賽${horse.races}場、${horse.wins}勝），紀錄留在退休名單`);
+      ctx.invalidateQueries();
+      return toRoom(ctx, state);
+    },
+  }),
+  runHorseRace: defineAction({
+    description:
+      "賽馬場開跑一場。kind=own 是自己的馬出賽（養成完成後，8匹馬（自己1+NPC7）、入場費15金幣，名次獎金第1名67/第2名27/第3名15/第4名7/第5名4金幣（獎金總和120=入場費15×8、獎金池自給自足，隨機名次長期約扣領養費、不穩賺）；對手與自己的馬接近同級（公平版，勝率接近公平1/8約12.5%，養成專精與距離/場地合拍仍有優勢），跑滿十場強制榮譽退休並留下紀錄（退休紀錄只保留最新10筆））；kind=bet 是純賭馬場次（8匹NPC馬）。兩種都可以下注賭馬（不一定只能賭自己的馬）：betIndex 指定馬匹、betType=win 獨贏（猜第1名）/place 複勝（猜前3名）、stake 下注10/25/50/100金幣，賠率依每匹馬的耐力/速度/場地、擅長的距離（短/中/長）與場地（草地/泥地）（合拍加成、不合扣減10~20%且總扣減封頂20%，NPC馬也一樣）與本場距離、場地（草地/泥地）、馬場狀態計算（短距離速度權重高、長距離耐力權重高、重場地場地適應權重高；賠率對合拍加成的反映比實際影響保守一點，長期投報率約-5%~+10%：亂買還原率約95%、看準合拍約101~104%）。勝負由三項數值加權評估乘合拍加減、加當日狀態決定，不是純擲骰。天氣（晴天/多雲/陰天/小雨/大雨/強風）與每匹馬的天氣影響（隨機-10%~+10%，真的進勝負公式）下注、進場前都不顯示，開跑後才揭曉；賠率有算進天氣不確定性、不含本場實際天氣增減（開跑前誰都不知道），熱門馬也可能被天氣拖累。每場的出賽名單與賠率由伺服器產生並保存到開跑為止，重新整理不能重抽弱對手；開跑後自動產生下一場，距離與場地一定與上一場不同並提前顯示。",
+    request: z.object({
+      kind: z.enum(["own", "bet"]),
+      betIndex: z.number().int().min(0).max(7).nullable(),
+      betType: z.enum(["win", "place"]).default("win"),
+      stake: z.number().int().min(0).max(100).default(0),
+    }),
+    response: roomResponse,
+    async handler(ctx, args): Promise<Room> {
+      let state = decayed(await ensureState(ctx), new Date());
+      state = withTodaysVisitor(state);
+      [state] = ensureDaily(state);
+      let hs = ensureHorseCards(parseHorseState(state.horseState)).state;
+      const card = args.kind === "own" ? hs.ownCard : hs.betCard;
+      if (!card) {
+        throw new Error(args.kind === "own"
+          ? "自己的馬還不能出賽喔，先把十回合養成完成吧！"
+          : "賭馬場次還沒準備好，重新打開賽馬場看看。");
+      }
+      const horse = hs.horse;
+      if (args.kind === "own" && (!horse || horse.trainRound < TRAIN_ROUNDS)) {
+        throw new Error("自己的馬還不能出賽喔，先把十回合養成完成吧！");
+      }
+      const entryFee = args.kind === "own" ? RACE_ENTRY_FEE : 0;
+      let stake = 0;
+      if (args.betIndex !== null) {
+        if (!(BET_STAKES as readonly number[]).includes(args.stake)) {
+          throw new Error("下注金額要選 10、25、50 或 100 金幣喔！");
+        }
+        stake = args.stake;
+      }
+      if (args.kind === "bet" && args.betIndex === null) {
+        throw new Error("賭馬場次要先選一匹馬下注才能開跑喔！");
+      }
+      const cost = entryFee + stake;
+      if (state.coins < cost) {
+        throw new Error(`金幣不夠啦（目前 ${state.coins} 枚），這一場需要 ${cost} 金幣，先和喜多互動賺一點再來吧！`);
+      }
+      const { weather, order } = settleRace(card);
+      const ownFinisher = order.find((f) => f.own) ?? null;
+      const ownRank = args.kind === "own" && ownFinisher ? ownFinisher.rank : null;
+      const prize = ownRank ? (RACE_PRIZES[ownRank - 1] ?? 0) : 0;
+      let bet: NonNullable<Room["horseResult"]>["bet"] = null;
+      let betPayout = 0;
+      if (args.betIndex !== null) {
+        const runner = card.runners[args.betIndex]!;
+        const finisher = order.find((f) => f.cardIndex === args.betIndex)!;
+        const odds = args.betType === "win" ? runner.oddsWin : runner.oddsPlace;
+        const hit = args.betType === "win" ? finisher.rank === 1 : finisher.rank <= 3;
+        betPayout = hit ? Math.floor(stake * odds) : 0;
+        bet = {
+          cardIndex: args.betIndex, name: runner.name, type: args.betType,
+          stake, odds, payout: betPayout, hit,
+        };
+        hs = {
+          ...hs,
+          betPlays: hs.betPlays + 1,
+          betHits: hs.betHits + (hit ? 1 : 0),
+        };
+      }
+      let retiredNow = false;
+      if (args.kind === "own" && horse && ownRank) {
+        const raced: Horse = {
+          ...horse,
+          races: horse.races + 1,
+          wins: horse.wins + (ownRank === 1 ? 1 : 0),
+          top3: horse.top3 + (ownRank <= 3 ? 1 : 0),
+          prizeTotal: horse.prizeTotal + prize,
+          rankHistory: [...horse.rankHistory, ownRank],
+        };
+        hs = {
+          ...hs,
+          totalRaces: hs.totalRaces + 1,
+          totalWins: hs.totalWins + (ownRank === 1 ? 1 : 0),
+          ownCard: null,
+        };
+        if (raced.races >= MAX_RACES) {
+          // 跑滿十場固定強制榮譽退休 (2026-12-20 玄音確認）.
+          retiredNow = true;
+          hs = {
+            ...hs,
+            horse: null,
+            foals: [],
+            retired: [retireRecord(raced, false), ...hs.retired].slice(0, RETIRED_CAP),
+          };
+        } else {
+          hs = { ...hs, horse: raced };
+        }
+      }
+      if (args.kind === "bet") hs = { ...hs, betCard: null };
+      hs = ensureHorseCards(hs, Math.random, {
+        own: { distance: card.distance, surface: card.surface },
+        bet: { distance: card.distance, surface: card.surface },
+      }).state;
+      const moodDelta = clamp(
+        (ownRank === 1 ? 6 : ownRank !== null && ownRank <= 3 ? 3 : ownRank !== null ? -2 : 0) +
+          (bet ? (bet.hit ? 4 : -3) : 0),
+        -6, 10,
+      );
+      const winner = order[0]!;
+      const line = retiredNow && horse
+        ? `「${horse.name}」跑完十場，榮譽退休啦！${horse.wins + (ownRank === 1 ? 1 : 0)}勝的生涯，辛苦了🐴🏆`
+        : ownRank === 1
+          ? `冠軍！「${horse?.name}」衝線奪冠，太厲害了🐴🏆`
+          : ownRank !== null && ownRank <= 3
+            ? `「${horse?.name}」跑進前三名，第${ownRank}名！很棒的表現🐴✨`
+            : bet?.hit
+              ? `賭中了！「${bet.name}」${bet.type === "win" ? "奪冠" : "跑進前三"}，派彩 ${bet.payout} 金幣🎉`
+              : ownRank !== null
+                ? `「${horse?.name}」這場第${ownRank}名，下一場再加油！`
+                : `冠軍是「${winner.name}」，這次沒賭中，下一場再來！`;
+      state = say(
+        {
+          ...state,
+          coins: state.coins - cost,
+          horseState: JSON.stringify(hs),
+          mood: clamp(state.mood + moodDelta, 0),
+          energy: clamp(state.energy + (ownRank === 1 ? 3 : 0), 0),
+        },
+        { key: "horse", speaker: "喜多郁代", zh: line, ja: "" },
+      );
+      let coinGain = 0;
+      const payoutTotal = prize + betPayout;
+      if (payoutTotal > 0) [state, coinGain] = earnCoins(state, payoutTotal);
+      state = await save(ctx, state);
+      await addLog(ctx, "horse",
+        args.kind === "own"
+          ? `賽馬出賽 ${card.distance}m${card.surface}（${CONDITION_LABEL[card.condition]}・天氣${weather.label}）：「${horse?.name}」第${ownRank}名${prize > 0 ? `，獎金 +${prize}` : ""}${bet ? `；賭「${bet.name}」${bet.type === "win" ? "獨贏" : "複勝"} ${stake}金幣${bet.hit ? `中獎 +${bet.payout}` : "未中"}` : ""}${retiredNow ? "，跑滿十場榮譽退休" : ""}`
+          : `賭馬 ${card.distance}m${card.surface}（${CONDITION_LABEL[card.condition]}・天氣${weather.label}）：賭「${bet?.name}」${bet?.type === "win" ? "獨贏" : "複勝"} ${stake}金幣，冠軍「${winner.name}」${bet?.hit ? `，中獎 +${bet.payout}` : "，未中"}`);
+      ctx.invalidateQueries();
+      return toRoom(ctx, state, {
+        coinGain,
+        horseResult: {
+          kind: args.kind,
+          distance: card.distance,
+          surface: card.surface,
+          condition: CONDITION_LABEL[card.condition],
+          weather: weather.label, weatherId: weather.id,
+          order: order.map((f) => ({
+            cardIndex: f.cardIndex, name: f.name, coat: f.coat, own: f.own,
+            stats: f.stats, score: f.score, weatherPct: f.weatherPct,
+            perf: f.perf, rank: f.rank,
+          })),
+          ownRank, prize, entryFee, bet, retiredNow, moodDelta, line,
+        },
+      });
+    },
+  }),
+  startMatch3: defineAction({
+    description:
+      "消消樂開局（老虎機下一行的「消消樂」按鈕）：8×8棋盤、交換相鄰圖案湊三消連鎖消除，一場50步。伺服器發一組對局編號，開新局會讓上一局未結算的編號失效；打完50步用 finishMatch3 結算，+50金幣（獎勵每30分鐘領一次，冷卻中打完只計分不發幣，棋盤隨時可以玩）。",
+    request: z.object({}),
+    response: roomResponse,
+    async handler(ctx): Promise<Room> {
+      let state = decayed(await ensureState(ctx), new Date());
+      state = withTodaysVisitor(state);
+      [state] = ensureDaily(state);
+      const ms = parseMatch3State(state.match3State);
+      const gameId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+      state = {
+        ...state,
+        match3State: JSON.stringify({
+          ...ms, activeId: gameId, startedAt: new Date().toISOString(),
+        }),
+      };
+      state = await save(ctx, state);
+      ctx.invalidateQueries();
+      return toRoom(ctx, state, {
+        match3Start: { gameId, moves: MATCH3_MOVES },
+      });
+    },
+  }),
+  finishMatch3: defineAction({
+    description:
+      "消消樂結算：打完50步後回報分數，發50金幣到房間餘額。同一局只能結算一次；獎勵冷卻30分鐘（冷卻中打完只記錄分數與最佳紀錄、不發幣，冷卻結束後下一場再發）；太快打完（30秒內）視為異常不發幣。中途離開未打完不結算、不發幣。",
+    request: z.object({
+      gameId: z.string().min(1).max(64),
+      score: z.number().int().min(0).max(200000),
+      moves: z.number().int().min(0).max(100),
+    }),
+    response: roomResponse,
+    async handler(ctx, args): Promise<Room> {
+      let state = decayed(await ensureState(ctx), new Date());
+      state = withTodaysVisitor(state);
+      [state] = ensureDaily(state);
+      const ms = parseMatch3State(state.match3State);
+      const done = finishMatch3Game(ms, args.gameId, args.score, new Date());
+      if (!done) throw new Error("這局消消樂已經結束了，重新開一局吧！");
+      const line = done.reward > 0
+        ? `消消樂打完啦，${args.score.toLocaleString()}分！獎勵 ${MATCH3_REWARD} 金幣入帳✨`
+        : done.rewardNote === "cooldown"
+          ? `消消樂 ${args.score.toLocaleString()}分！金幣獎勵還在冷卻中，晚點再打一場就有囉。`
+          : `消消樂 ${args.score.toLocaleString()}分！打太快了，這場先不發獎勵喔。`;
+      state = say(
+        {
+          ...state,
+          match3State: JSON.stringify(done.state),
+          mood: clamp(state.mood + (done.reward > 0 ? 3 : 1), 0),
+        },
+        { key: "match3", speaker: "喜多郁代", zh: line, ja: "" },
+      );
+      let coinGain = 0;
+      if (done.reward > 0) [state, coinGain] = earnCoins(state, done.reward);
+      state = await save(ctx, state);
+      await addLog(ctx, "match3",
+        `消消樂一場 ${args.score.toLocaleString()}分${done.newBest ? "（新紀錄）" : ""}${done.reward > 0 ? `，+${done.reward} 金幣` : done.rewardNote === "cooldown" ? "，獎勵冷卻中未發幣" : "，太快未發幣"}`);
+      ctx.invalidateQueries();
+      return toRoom(ctx, state, {
+        coinGain,
+        match3Result: {
+          score: args.score,
+          reward: done.reward,
+          rewardNote: done.rewardNote,
+          bestScore: done.bestScore,
+          newBest: done.newBest,
+          rewardReadyAt: match3ForRoom(done.state, new Date()).rewardReadyAt,
         },
       });
     },
