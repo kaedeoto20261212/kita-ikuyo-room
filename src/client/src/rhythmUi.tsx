@@ -16,8 +16,11 @@
 // the same day — but the feel still bothered 玩家 （尾判還是難以
 // 形容）, so later that day 長按 was removed for good, the
 // baseline raised to 250 notes per minute ±10%, and all 22
-// charts rewritten again. Future songs are charted the same
-// way: 250/minute, taps only, no holds — see rhythmChart.ts.
+// charts rewritten again. Since 2026-12-19 every chart sits
+// on a fixed quarter+eighth grid (zero 16ths, frequent long
+// eighth streams; 普通 ~100/minute, 困難 ~250/minute within
+// -10%~+20%, slow songs below range rather than using 16ths)
+// and future songs follow that rule — see rhythmChart.ts.
 // The song list
 // shows title + band only (no BPM / note count / duration). There is no opening 3-2-1
 // countdown either （玩家 asked for it gone): notes start
@@ -38,9 +41,9 @@
 // gained and nothing else about the rule (玩家： no explanatory
 // small print on screen).
 //
-// Difficulties (2026-12-18, 玩家): the original 250/minute charts
-// are 困難； a 普通 chart at 100/minute was added for all 22 songs
-// (future songs get both — see rhythmChart.ts). The 普通／困難
+// Difficulties (2026-12-18, 玩家): 困難 ~250/minute and 普通
+// ~100/minute for every song (future songs get both, on the
+// quarter+eighth grid — see rhythmChart.ts). The 普通／困難
 // switch sits in the title row's right-hand blank space where
 // 玩家 circled it, the list's badges / best combo / first-clear
 // reward line follow the selected difficulty, and the choice is
@@ -239,6 +242,12 @@ import roadOfResistanceAudio from "./assets/song-road-of-resistance.mp3";
 import headbangAudio from "./assets/song-headbangeeeeerrrrr.mp3";
 import distortionBmAudio from "./assets/song-distortion-bm.mp3";
 import lightAndDarknessAudio from "./assets/song-light-and-darkness.mp3";
+import bokuraWaImaAudio from "./assets/song-bokura-wa-ima.mp3";
+import cutiePantherAudio from "./assets/song-cutie-panther.mp3";
+import wonderfulRushAudio from "./assets/song-wonderful-rush.mp3";
+import bokuraNoLiveAudio from "./assets/song-bokura-no-live.mp3";
+import heavenAudio from "./assets/song-heaven.mp3";
+import snowHalationAudio from "./assets/song-snow-halation.mp3";
 
 // Audio file per song id (server/src/rhythm.ts catalog order:
 // 青春情結 plus the 13 songs 玩家 supplied 2026-12-15, then
@@ -274,6 +283,12 @@ const SONG_AUDIO: Record<string, string> = {
   headbangeeeeerrrrr: headbangAudio,
   distortion_bm: distortionBmAudio,
   light_and_darkness: lightAndDarknessAudio,
+  bokura_wa_ima: bokuraWaImaAudio,
+  cutie_panther: cutiePantherAudio,
+  wonderful_rush: wonderfulRushAudio,
+  bokura_no_live: bokuraNoLiveAudio,
+  heaven: heavenAudio,
+  snow_halation: snowHalationAudio,
 };
 
 type Room = ApiResponse<typeof api, "getRoom">;
@@ -933,9 +948,8 @@ export function RhythmDialog({
   const [localCounts, setLocalCounts] = useState<Counts | null>(null);
   const [saveError, setSaveError] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  // Difficulty （普通 100/minute / 困難 250/minute, 2026-12-18):
-  // remembered on-device, defaulting to 困難 (the original charts
-  // and feel). runDifficulty is the difficulty of the run being
+  // Difficulty （普通 ~100/minute / 困難 ~250/minute, 2026-12-18):
+  // remembered on-device, defaulting to 困難. runDifficulty is the difficulty of the run being
   // loaded/played/settled, pinned at 演奏 so settlement and 再來
   // 一次 always match the chart actually played.
   const [difficulty, setDifficultyState] = useState<RhythmDifficulty>(() => {

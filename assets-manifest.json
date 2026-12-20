@@ -620,6 +620,26 @@
   "sha256": "e208d62aa2b98ec7b4c90ddd4fedf989504d1b1ce627c489aed773d374a6ea59"
  },
  {
+  "name": "bokura_no_live-mvyypexf.chart",
+  "bytes": 11886,
+  "sha256": "73564e8488d4b415df0a5ddda20658fff2cfd487704b7621b71262586a1e896e"
+ },
+ {
+  "name": "bokura_no_live_normal-t03ddbhy.chart",
+  "bytes": 4793,
+  "sha256": "5d663808fb0328aba4288d8d2df1e6c5ccc1c7cf32c6d0621ec88915c31b1923"
+ },
+ {
+  "name": "bokura_wa_ima-38q9v2bf.chart",
+  "bytes": 10012,
+  "sha256": "8a2bc90ebb8dda0e3d396b5efdc1b711c86163aed9c32b14d243cd53344c2054"
+ },
+ {
+  "name": "bokura_wa_ima_normal-d69mx3he.chart",
+  "bytes": 4038,
+  "sha256": "ecf99d4eb49e2fbbc093f20c4230db3bc3b1c4fbb6575bd5862a55321f1146d2"
+ },
+ {
   "name": "cat_activity-wyq7wh2g.mp3",
   "bytes": 47997,
   "sha256": "6627aa07ecdeb289593ba8fcb90cd7283e0f2a625c280be7b4d77555638eca0f"
@@ -1095,6 +1115,16 @@
   "sha256": "a9263fd6989cd7850d5a5ab78992a537215731808d92c892929eff83d61af84a"
  },
  {
+  "name": "cutie_panther-kk7bm8g1.chart",
+  "bytes": 10420,
+  "sha256": "0c41cb41d43bdb4c9e2fd99af78dc67f4131453eac3c8d22cea54f7c8a3aa78d"
+ },
+ {
+  "name": "cutie_panther_normal-z79d1xcv.chart",
+  "bytes": 4210,
+  "sha256": "8cfb4100a924c9540251c8d41c913dc32d3536dac90ca8c26f74c13c0dbcd269"
+ },
+ {
   "name": "distortion-2kaezk5n.chart",
   "bytes": 7257,
   "sha256": "5a8bd70941cdace5b276fe3f0fbcc7a98f5a2fbc34bd29abc43c66bcf4a917d9"
@@ -1453,6 +1483,16 @@
   "name": "headbangeeeeerrrrr_normal-x2yhft79.chart",
   "bytes": 3963,
   "sha256": "51e0bfd41b1316456af74c7f13ff2deca335af4fa4c42f2a5b8d07af6d68f1fa"
+ },
+ {
+  "name": "heaven-2hf0z7mf.chart",
+  "bytes": 9926,
+  "sha256": "fc1c17cea99b681b54c28cd31f85875575ca7f5910dc16b2517fed3781ad27af"
+ },
+ {
+  "name": "heaven_normal-87z2yrzt.chart",
+  "bytes": 4019,
+  "sha256": "99206187f510ee5b6da201b7fdf9529253a40b13c392f86ce0102b8e18d7468c"
  },
  {
   "name": "himitsu_kichi-cqzxktvy.chart",
@@ -5110,9 +5150,29 @@
   "sha256": "5d9605eac0fd7341aee8e13ce55dc18b7148147b8602409a0a6173b035562b10"
  },
  {
+  "name": "snow_halation-rny723cv.chart",
+  "bytes": 6548,
+  "sha256": "aa6d20705df00a35db13218cf53e468729b2a6acba52d26cda80689da3670a1b"
+ },
+ {
+  "name": "snow_halation_normal-2fq3a898.chart",
+  "bytes": 2660,
+  "sha256": "2883d5d8ce7cfad60681c228772104e8da12cb34047750f9edd4fbc46dfc72b3"
+ },
+ {
   "name": "song-ano-band-tcmmkqjh.mp3",
   "bytes": 5132165,
   "sha256": "ec0b7b16f8755174052ee0662672f1b97fcffa28015b561c731e5a61ef7ba6a4"
+ },
+ {
+  "name": "song-bokura-no-live-w2321amh.mp3",
+  "bytes": 7760920,
+  "sha256": "f3645b6cca7ef0c6cb9f4c40033e1939463ce4c7cb8cc2f8995b92026392453d"
+ },
+ {
+  "name": "song-bokura-wa-ima-b19bfdn0.mp3",
+  "bytes": 6557197,
+  "sha256": "b55c75f551dd94620ddc1f5cc5935786fc4c1221cccbcb1892dadb6f7e317ced"
  },
  {
   "name": "song-chiisana-umi-gn93p3pt.mp3",
@@ -5123,6 +5183,11 @@
   "name": "song-clamor-a83ccxh3.mp3",
   "bytes": 6364100,
   "sha256": "1854e8ede8adec8cef751068a3ac9d2119f28cb53d1afbca3e5d955b657d4c3b"
+ },
+ {
+  "name": "song-cutie-panther-p5fe6ac3.mp3",
+  "bytes": 6810480,
+  "sha256": "45140b80835c1c3f59a01e8557f7ea226afef4e2e0594bd9d45121e3685dd431"
  },
  {
   "name": "song-distortion-bm-eyrfhcq4.mp3",
@@ -5148,6 +5213,11 @@
   "name": "song-headbangeeeeerrrrr-4zqcvb7y.mp3",
   "bytes": 6054931,
   "sha256": "3a2e958988b0ee55b7f7e1a1bca6b2f4b09e94ea572bac039b5df84e6bf2f225"
+ },
+ {
+  "name": "song-heaven-q89ethcr.mp3",
+  "bytes": 6607352,
+  "sha256": "4a2be152180154b6ae39c71bc5fd5b5166a88b3c3ac1cd1054b5383b22295fa3"
  },
  {
   "name": "song-himitsu-kichi-j445vgw0.mp3",
@@ -5245,6 +5315,11 @@
   "sha256": "6c409eac1ee24f70ba3929185ae1855ba0d052afc0efac859bf0022341da4bab"
  },
  {
+  "name": "song-snow-halation-2pyd22ts.mp3",
+  "bytes": 4377331,
+  "sha256": "31943f564385caf08f02186f009487895bd1acb699abfaebf1f7a0e891082ab5"
+ },
+ {
   "name": "song-stray-in-chaos-w7bmmmav.mp3",
   "bytes": 5436230,
   "sha256": "dedad03a68e3a7095085149d0baa09372611282c58bf242e6947745b8cf8cb13"
@@ -5253,6 +5328,11 @@
   "name": "song-wasurete-yaranai-hmsy89hy.mp3",
   "bytes": 5361625,
   "sha256": "caa5c25909a9277ceee2357e0b814788a7cecec2466de0ae7f7ee587543618a4"
+ },
+ {
+  "name": "song-wonderful-rush-x31w70hk.mp3",
+  "bytes": 7060002,
+  "sha256": "77f885dd4ba469bb7dd65e3ba77f273f3b5058b1b0c98df8f9a104cf083f69c7"
  },
  {
   "name": "soyo_lr_1-ycq033nt.webp",
@@ -7033,6 +7113,16 @@
   "name": "wasurete_yaranai_normal-5sas5536.chart",
   "bytes": 3245,
   "sha256": "9084c9c57868a801264520acc57bb4f5d0942dbf2249011538d26215eb96ed76"
+ },
+ {
+  "name": "wonderful_rush-mkc99e65.chart",
+  "bytes": 10793,
+  "sha256": "4a83b762a9554a5ecc45f8989c74452e4bbbb31c47929f4c11308924fcd6737f"
+ },
+ {
+  "name": "wonderful_rush_normal-dv0z0zgz.chart",
+  "bytes": 4342,
+  "sha256": "e370875081197de47b2da22ec72d64cd70f099713b2478436f5370e268f484f9"
  },
  {
   "name": "world_amsterdam-397et85h.webp",

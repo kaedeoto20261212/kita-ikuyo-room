@@ -42,6 +42,12 @@
 // server/src/rhythm.ts noteCount / normalNoteCount. Records,
 // first-clear rewards and FC/AP badges carry over untouched.
 //
+// (2026-12-19 same day: a single-song trial re-laning 那個樂團
+// streams to ~75% same-lane / ~25% random switch was playtested
+// by 玩家 and reverted — 「感覺不太好，還是還原上一版好了」 —
+// both difficulties restored byte-for-byte to the hand-
+// alternating version above, which is also the online version.)
+//
 // History: 青春情結 was first charted 2026-12-15 from the audio
 // 玩家 supplied (190 BPM, offset 0.118s); 滑鍵 and then 長按 were
 // both removed that day （打起來不順 / 手感怪怪的）. Density
@@ -249,6 +255,18 @@ import distortionBmChart from "./assets/charts/distortion_bm.chart";
 import distortionBmChartNormal from "./assets/charts/distortion_bm_normal.chart";
 import lightAndDarknessChart from "./assets/charts/light_and_darkness.chart";
 import lightAndDarknessChartNormal from "./assets/charts/light_and_darkness_normal.chart";
+import bokuraWaImaChart from "./assets/charts/bokura_wa_ima.chart";
+import bokuraWaImaChartNormal from "./assets/charts/bokura_wa_ima_normal.chart";
+import cutiePantherChart from "./assets/charts/cutie_panther.chart";
+import cutiePantherChartNormal from "./assets/charts/cutie_panther_normal.chart";
+import wonderfulRushChart from "./assets/charts/wonderful_rush.chart";
+import wonderfulRushChartNormal from "./assets/charts/wonderful_rush_normal.chart";
+import bokuraNoLiveChart from "./assets/charts/bokura_no_live.chart";
+import bokuraNoLiveChartNormal from "./assets/charts/bokura_no_live_normal.chart";
+import heavenChart from "./assets/charts/heaven.chart";
+import heavenChartNormal from "./assets/charts/heaven_normal.chart";
+import snowHalationChart from "./assets/charts/snow_halation.chart";
+import snowHalationChartNormal from "./assets/charts/snow_halation_normal.chart";
 
 /** Chart data file per song id + difficulty (server/src/rhythm.ts
  * catalog order). 困難 = <songId>.chart, 普通 = <songId>_normal.chart. */
@@ -283,6 +301,12 @@ const CHART_URLS: Record<RhythmDifficulty, Record<string, string>> = {
     headbangeeeeerrrrr: headbangChart,
     distortion_bm: distortionBmChart,
     light_and_darkness: lightAndDarknessChart,
+    bokura_wa_ima: bokuraWaImaChart,
+    cutie_panther: cutiePantherChart,
+    wonderful_rush: wonderfulRushChart,
+    bokura_no_live: bokuraNoLiveChart,
+    heaven: heavenChart,
+    snow_halation: snowHalationChart,
   },
   normal: {
     seisyun_complex: seisyunChartNormal,
@@ -314,6 +338,12 @@ const CHART_URLS: Record<RhythmDifficulty, Record<string, string>> = {
     headbangeeeeerrrrr: headbangChartNormal,
     distortion_bm: distortionBmChartNormal,
     light_and_darkness: lightAndDarknessChartNormal,
+    bokura_wa_ima: bokuraWaImaChartNormal,
+    cutie_panther: cutiePantherChartNormal,
+    wonderful_rush: wonderfulRushChartNormal,
+    bokura_no_live: bokuraNoLiveChartNormal,
+    heaven: heavenChartNormal,
+    snow_halation: snowHalationChartNormal,
   },
 };
 

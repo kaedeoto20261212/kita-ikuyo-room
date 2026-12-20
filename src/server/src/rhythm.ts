@@ -105,7 +105,7 @@ export function rhythmNoteCount(
 // recording 玩家 supplied (durationSec rounded; the Las Vegas /
 // 聯合公園 files are silence-trimmed and three Las Vegas songs
 // change tempo mid-song — see rhythmChart.ts); the song list
-// itself only shows title + band. All 29 songs sit on the
+// itself only shows title + band. All 35 songs sit on the
 // quarter+eighth grid since 2026-12-19 (zero 16ths; counts
 // below are the re-charted ones — the four 94-96 BPM songs and
 // 麻木感 dropped on 困難 because the eighth grid caps out).
@@ -153,6 +153,29 @@ export const RHYTHM_SONGS: RhythmSong[] = [
   { id: "headbangeeeeerrrrr", title: "甩頭狂熱者", band: "BABYMETAL", bpm: 185, noteCount: 1044, normalNoteCount: 418, durationSec: 252 },
   { id: "distortion_bm", title: "失真", band: "BABYMETAL", bpm: 195, noteCount: 764, normalNoteCount: 306, durationSec: 185 },
   { id: "light_and_darkness", title: "光與黑暗", band: "BABYMETAL", bpm: 128, noteCount: 988, normalNoteCount: 396, durationSec: 239 },
+  // μ's+Awoki pair added 2026-12-20 from files 玩家 supplied,
+  // charted at both difficulties in one go per the standing rule
+  // (如今的我們 196 BPM offset 0.146s, 273s; 甜心黑豹+龍族
+  // 183 BPM offset 0.146s, 284s; both loudness-normalised to
+  // ~-8.5 LUFS via global_gain -4 steps, no re-encode).
+  { id: "bokura_wa_ima", title: "如今的我們", band: "μ's+Awoki", bpm: 196, noteCount: 1138, normalNoteCount: 455, durationSec: 273 },
+  { id: "cutie_panther", title: "甜心黑豹+龍族", band: "μ's+Awoki", bpm: 183, noteCount: 1183, normalNoteCount: 473, durationSec: 284 },
+  // 精彩衝刺 added the same day from a file 玩家 supplied
+  // (169 BPM offset 0.048s, 294s, global_gain -1 step to
+  // -8.09 LUFS, no re-encode), both difficulties as above.
+  { id: "wonderful_rush", title: "精彩衝刺", band: "μ's+Awoki", bpm: 169, noteCount: 1226, normalNoteCount: 490, durationSec: 294 },
+  // 我們的LIVE added the same day from a file 玩家 supplied
+  // (210 BPM offset 0.012s, 323s, global_gain -3 steps to
+  // -9.23 LUFS, no re-encode), both difficulties as above.
+  { id: "bokura_no_live", title: "我們的LIVE", band: "μ's+Awoki", bpm: 210, noteCount: 1347, normalNoteCount: 539, durationSec: 323 },
+  // 孤獨的天堂 added the same day from a file 玩家 supplied
+  // (144 BPM offset 0.128s, 275s, global_gain -1 step to
+  // -8.43 LUFS, no re-encode), both difficulties as above.
+  { id: "heaven", title: "孤獨的天堂", band: "μ's+Awoki", bpm: 144, noteCount: 1147, normalNoteCount: 459, durationSec: 275 },
+  // 雪色光暈 added the same day from a file 玩家 supplied
+  // (173 BPM offset 0.554s, 182s, already -8.40 LUFS so
+  // global_gain 0 steps, no re-encode), both difficulties as above.
+  { id: "snow_halation", title: "雪色光暈", band: "μ's+Awoki", bpm: 173, noteCount: 760, normalNoteCount: 304, durationSec: 182 },
 ];
 
 export const RHYTHM_FIRST_CLEAR_COINS = 100;
