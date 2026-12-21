@@ -1,42 +1,36 @@
 // 練團室譜面 (two difficulties per song since 2026-12-18).
 //
-// Standing charting rule (玩家， 2026-12-19, supersedes the
-// 2026-12-18 rule below): EVERY song — including every FUTURE
-// song added to the 練團室 — is charted on a fixed quarter+eighth
-// grid ONLY: every note sits on a quarter beat or an eighth
-// offbeat （反拍 allowed), slot16 even, NO 16th notes or finer
-// anywhere, on either difficulty. Long eighth streams （長連打）
-// are frequent: 困難 forces full-eighth stream bars at chorus /
-// climax peaks (passages of 16+ consecutive eighths, roughly one
-// passage per 19 seconds of song, longest run capped ~32 so
-// there is always a breather), 普通 gets 4-eighth mini-streams
-// at chorus peaks (roughly one per 38 seconds). 雙押 (doubles,
-// on strong beats) and offbeats are allowed; taps only — 單點 /
-// 連點 / 雙押， NO hold notes （長按） and no 滑鍵. Two charts in
-// one go per song: 普通 (normal) ~100 notes/minute of song
-// length, tolerance -10%~+20% (90-120/minute), and 困難 (hard)
-// ~250/minute, same tolerance (225-300/minute). Slow songs
-// whose eighth grid cannot reach 250/minute (94-96 BPM: only
-// ~190 eighth slots/minute exist) land below the range instead
-// of cheating with 16ths — occupancy and strong-beat doubles
-// are raised as far as they sensibly go (~205-210/minute for
-// the four 94-96 BPM songs; 麻木感 110 BPM lands 239.7). The
-// first 2 seconds of the music carry NO notes on either
-// difficulty （玩家 2026-12-18: 「進去2秒後才開始隨著節奏有
-// 打點」): the first note of every chart sits at t >= 2.0s.
-// Method (the 青春情結 trial of 2026-12-19, then applied to
-// all 29 songs the same day after 玩家 playtested it and said
-// 「照這樣修正剩下全部的譜面吧，未來加的新歌也加入這個
-// 規則」; density tolerance widened the same day: 「不到250也
-// 沒差，-10%~+20%內的音符量都可以」): spectral-flux onset
-// strength per eighth slot + per-bar energy quotas (audio RMS
-// plus the previous chart's density contour, so quiet sections
-// stay sparse and choruses stay dense), full-eighth stream bars
-// forced at the peaks with a sparser breather bar after each
-// passage, over-long runs broken by removing the weakest
-// offbeat and compensating with a strong-beat double, doubles
-// spread one per time segment on strong beats, lanes
-// hand-alternating in streams and balanced overall. Tempos,
+// Standing charting rule (玩家， 2026-12-21, supersedes the
+// 2026-12-19 quarter+eighth-only rule): EVERY song — including
+// every FUTURE song added to the 練團室 — is charted with
+// quarter + eighth + 16th notes （四分＋八分＋十六分； slot16
+// integer), NO 32nd notes or finer anywhere, on either
+// difficulty. Long streams （長連打） are frequent: 困難 gets
+// about one 23-note passage per 19 seconds of song (two bars of
+// eighth stream with 16th fills, the second bar denser, then a
+// breather bar), 普通 gets 6-note mini-streams at chorus peaks
+// (about one per 38 seconds). 16ths run 17.1-37.3% of notes on
+// 困難 (34.5-37.3% on the slow 94-96 BPM songs, which is how
+// they reach ~250/minute again) and 11.6-13.4% on 普通. 雙押
+// (doubles, on strong beats) and offbeats （反拍） are allowed;
+// taps only — 單點 / 連點 / 雙押， NO hold notes （長按） and
+// no 滑鍵. Two charts in one go per song: 普通 (normal) ~100
+// notes/minute of song length, tolerance -10%~+20%
+// (90-120/minute), and 困難 (hard) ~250/minute, same tolerance
+// (225-300/minute). The first 2 seconds of the music carry NO
+// notes on either difficulty （玩家 2026-12-18: 「進去2秒後才
+// 開始隨著節奏有打點」): the first note of every chart sits
+// at t >= 2.0s.
+// Method (2026-12-21 re-chart of all 35 songs after 玩家 said
+// 「練團室的音遊譜面還是用你一開始的4/8/16分音符下去做好
+// 了，現有的譜面也改一下」; density tolerance -10%~+20% since
+// 2026-12-19): spectral-flux onset strength + RMS from the
+// existing audio (read-only decode, files untouched) mixed with
+// the previous chart's density contour into per-bar quotas, so
+// quiet sections stay sparse and choruses stay dense; stream
+// passages forced at the peaks with a breather bar after each,
+// doubles spread on strong beats, lanes hand-alternating in
+// streams and balanced overall. Tempos,
 // offsets, tempo segments and endAtSec are unchanged from the
 // previous charts; per-song note counts must match
 // server/src/rhythm.ts noteCount / normalNoteCount. Records,
@@ -55,13 +49,12 @@
 // -> 250/minute (2026-12-17, 長按 removed for good after a
 // same-day revival whose tail judgement still bothered him).
 // On 2026-12-18 普通 (100/minute) was added beside 困難
-// (250/minute) for all songs and the first-2-seconds rule set;
-// slow songs then charted on the 16th grid. On 2026-12-19
-// 青春情結 alone was re-charted quarter+eighth as a trial
-// （困難 851 notes = 248.9/minute, 11 stream passages of 16+,
-// 普通 341 = 99.7/minute, six 4-eighth mini-streams), 玩家
-// playtested it, and the other 28 songs were re-charted to the
-// same rule the same day — the standing rule above.
+// (250/minute) for all songs and the first-2-seconds rule set.
+// On 2026-12-19 all songs were re-charted quarter+eighth only
+// (zero 16ths) after a 青春情結 trial; on 2026-12-21 玩家
+// asked for the original quarter+eighth+16th charting back and
+// all 35 songs were re-charted to the standing rule above
+// （困難 249.9-250.2/minute, 普通 99.9-100.1/minute).
 //
 // Chart data files (2026-12-17 瘦身）: the notes used to live in
 // this file as raw arrays, and importing the module built every
@@ -75,10 +68,9 @@
 // (only the played song+difficulty is ever fetched or built, so
 // the extra files cost nothing on room entry or list open).
 // Adding a future song: chart BOTH difficulties to the standing
-// rule above (quarter+eighth only, zero 16ths, frequent long
+// rule above (quarter+eighth+16th, no 32nds, frequent long
 // streams, 普通 ~100/minute and 困難 ~250/minute within
-// -10%~+20%, first note >= 2.0s, slow songs below range rather
-// than using 16ths), write assets/charts/<songId>.chart （困難）
+// -10%~+20%, first note >= 2.0s), write assets/charts/<songId>.chart （困難）
 // and <songId>_normal.chart （普通） in the same shape, register
 // both URLs in CHART_URLS below, and add the catalog entry (with
 // matching noteCount + normalNoteCount) in server/src/rhythm.ts.
@@ -103,11 +95,11 @@ export type ChartNote = {
   lane: number;
 };
 
-/** 練團室 difficulty （玩家 2026-12-18; quarter+eighth rule
- * 2026-12-19): 普通 ~100 notes/minute, 困難 ~250 notes/minute,
- * both within -10%~+20% (slow songs may land below on 困難 —
- * never filled with 16ths). Future songs are charted at both
- * baselines on the quarter+eighth grid — see the file header. */
+/** 練團室 difficulty （玩家 2026-12-18; quarter+eighth+16th
+ * rule 2026-12-21): 普通 ~100 notes/minute, 困難 ~250
+ * notes/minute, both within -10%~+20%. Future songs are
+ * charted at both baselines on that grid — see the file
+ * header. */
 export type RhythmDifficulty = "normal" | "hard";
 
 /** [slot16, lane] tap. */

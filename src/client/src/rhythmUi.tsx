@@ -16,11 +16,12 @@
 // the same day — but the feel still bothered 玩家 （尾判還是難以
 // 形容）, so later that day 長按 was removed for good, the
 // baseline raised to 250 notes per minute ±10%, and all 22
-// charts rewritten again. Since 2026-12-19 every chart sits
-// on a fixed quarter+eighth grid (zero 16ths, frequent long
-// eighth streams; 普通 ~100/minute, 困難 ~250/minute within
-// -10%~+20%, slow songs below range rather than using 16ths)
-// and future songs follow that rule — see rhythmChart.ts.
+// charts rewritten again. Charts were quarter+eighth only
+// (zero 16ths) from 2026-12-19; since 2026-12-21 every chart
+// is back on quarter+eighth+16th notes (no 32nds, frequent
+// long streams; 普通 ~100/minute, 困難 ~250/minute within
+// -10%~+20%) and future songs follow that rule — see
+// rhythmChart.ts.
 // The song list
 // shows title + band only (no BPM / note count / duration). There is no opening 3-2-1
 // countdown either （玩家 asked for it gone): notes start
@@ -43,7 +44,8 @@
 //
 // Difficulties (2026-12-18, 玩家): 困難 ~250/minute and 普通
 // ~100/minute for every song (future songs get both, on the
-// quarter+eighth grid — see rhythmChart.ts). The 普通／困難
+// quarter+eighth+16th grid since 2026-12-21 — see
+// rhythmChart.ts). The 普通／困難
 // switch sits in the title row's right-hand blank space where
 // 玩家 circled it, the list's badges / best combo / first-clear
 // reward line follow the selected difficulty, and the choice is

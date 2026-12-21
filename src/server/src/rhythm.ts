@@ -3,16 +3,16 @@
 // Two difficulties per song since 2026-12-18 （玩家）: 普通
 // (normal) ~100 notes/minute and 困難 (hard) ~250 notes/minute,
 // both within -10%~+20% (90-120 / 225-300 per minute; tolerance
-// widened 2026-12-19). Charting rule since 2026-12-19 （玩家，
-// after the 青春情結 trial the same day): fixed quarter+eighth
-// grid only — every note on a quarter beat or an eighth offbeat,
-// NO 16ths or finer, long eighth streams frequent on 困難
-// (16+ consecutive eighths at chorus peaks), 4-eighth
-// mini-streams on 普通， doubles/offbeats allowed, taps only
-// （單點 / 連點 / 雙押， no 長按， no 滑鍵）. Slow songs whose
-// eighth grid cannot reach 250/minute land below the range
-// (the four 94-96 BPM songs at ~205-210/minute) rather than
-// using 16ths. EVERY FUTURE SONG gets BOTH charts in one go to
+// widened 2026-12-19). Charting rule since 2026-12-21 （玩家，
+// superseding the 2026-12-19 quarter+eighth-only rule): quarter
+// + eighth + 16th notes （四分＋八分＋十六分）, NO 32nds or
+// finer (slot16 integer), long streams frequent on 困難 (about
+// one 23-note passage per 19 seconds: two bars of eighth stream
+// with 16th fills, denser in the second bar, then a breather
+// bar), 6-note mini-streams on 普通 (about one per 38 seconds),
+// doubles/offbeats allowed, taps only （單點 / 連點 / 雙押，
+// no 長按， no 滑鍵）. With 16ths back, slow songs also reach
+// ~250/minute on 困難. EVERY FUTURE SONG gets BOTH charts in one go to
 // this rule, and its audio is loudness-normalised to about
 // -8.5 LUFS before shipping (see client/src/rhythmChart.ts
 // header for the full adding-a-song flow). On BOTH difficulties
@@ -45,10 +45,12 @@
 // that day and all charts rewritten to the 250/minute standard
 // — that standard became 困難 when 普通 was added 2026-12-18.
 // Slow songs charted on the 16th grid until 2026-12-19, when
-// 青春情結 was re-charted quarter+eighth as a trial, 玩家
-// playtested it （「照這樣修正剩下全部的譜面吧，未來加的新歌
-// 也加入這個規則」), and the other 28 songs followed the same
-// day. Records were kept across every rewrite: the
+// 青春情結 was re-charted quarter+eighth as a trial and the
+// other songs followed; on 2026-12-21 玩家 asked for the
+// original quarter+eighth+16th charting back （「練團室的音遊
+// 譜面還是用你一開始的4/8/16分音符下去做好了，現有的譜面
+// 也改一下」) and all 35 songs were re-charted to the rule
+// above (16ths 17.1-37.3% on 困難, 11.6-13.4% on 普通）. Records were kept across every rewrite: the
 // pre-difficulty record key is the bare song id and still reads
 // as the 困難 record (see rhythmRecordKey), so nothing already
 // earned (badges, best combo, claimed first-clear reward) is
@@ -59,8 +61,8 @@ export type RhythmDifficulty = "normal" | "hard";
 export const RHYTHM_DIFFICULTIES: RhythmDifficulty[] = ["normal", "hard"];
 
 /** Notes-per-minute baseline per difficulty （玩家 2026-12-18;
- * -10%~+20% tolerance since 2026-12-19, slow 困難 may land
- * below — see the file header). */
+ * -10%~+20% tolerance since 2026-12-19; quarter+eighth+16th
+ * grid since 2026-12-21 — see the file header). */
 export const RHYTHM_NOTES_PER_MINUTE: Record<RhythmDifficulty, number> = {
   normal: 100,
   hard: 250,
@@ -84,7 +86,7 @@ export type RhythmSong = {
   band: string;
   bpm: number;
   /** 困難 note count: ~250/minute of audio duration within
-   * -10%~+20% (slow songs below, eighth-grid cap — 2026-12-19). */
+   * -10%~+20% (quarter+eighth+16th grid — 2026-12-21). */
   noteCount: number;
   /** 普通 note count: ~100/minute within -10%~+20%. */
   normalNoteCount: number;
@@ -106,53 +108,53 @@ export function rhythmNoteCount(
 // 聯合公園 files are silence-trimmed and three Las Vegas songs
 // change tempo mid-song — see rhythmChart.ts); the song list
 // itself only shows title + band. All 35 songs sit on the
-// quarter+eighth grid since 2026-12-19 (zero 16ths; counts
-// below are the re-charted ones — the four 94-96 BPM songs and
-// 麻木感 dropped on 困難 because the eighth grid caps out).
+// quarter+eighth+16th grid since 2026-12-21 (no 32nds; counts
+// below are the re-charted ones — slow songs are back to
+// ~250/minute on 困難 thanks to the 16ths).
 export const RHYTHM_SONGS: RhythmSong[] = [
-  { id: "seisyun_complex", title: "青春情結", band: "結束樂團", bpm: 190, noteCount: 851, normalNoteCount: 341, durationSec: 205 },
-  { id: "chiisana_umi", title: "小小海洋", band: "結束樂團", bpm: 94, noteCount: 765, normalNoteCount: 370, durationSec: 224 },
-  { id: "guitar_to_kodoku", title: "吉他,孤獨與藍色星球", band: "結束樂團", bpm: 193, noteCount: 950, normalNoteCount: 380, durationSec: 229 },
-  { id: "nani_ga_warui", title: "有什麼不好", band: "結束樂團", bpm: 122, noteCount: 942, normalNoteCount: 377, durationSec: 227 },
-  { id: "ano_band", title: "那個樂團", band: "結束樂團", bpm: 95, noteCount: 739, normalNoteCount: 355, durationSec: 214 },
-  { id: "hitoribocchi_tokyo", title: "孤身一人的東京", band: "結束樂團", bpm: 96, noteCount: 809, normalNoteCount: 385, durationSec: 232 },
-  { id: "seiza_ni_naretara", title: "若能化為星座", band: "結束樂團", bpm: 123, noteCount: 1073, normalNoteCount: 429, durationSec: 258 },
-  { id: "distortion", title: "破音!!", band: "結束樂團", bpm: 176, noteCount: 841, normalNoteCount: 336, durationSec: 204 },
+  { id: "seisyun_complex", title: "青春情結", band: "結束樂團", bpm: 190, noteCount: 854, normalNoteCount: 342, durationSec: 205 },
+  { id: "chiisana_umi", title: "小小海洋", band: "結束樂團", bpm: 94, noteCount: 933, normalNoteCount: 373, durationSec: 224 },
+  { id: "guitar_to_kodoku", title: "吉他,孤獨與藍色星球", band: "結束樂團", bpm: 193, noteCount: 954, normalNoteCount: 382, durationSec: 229 },
+  { id: "nani_ga_warui", title: "有什麼不好", band: "結束樂團", bpm: 122, noteCount: 946, normalNoteCount: 378, durationSec: 227 },
+  { id: "ano_band", title: "那個樂團", band: "結束樂團", bpm: 95, noteCount: 892, normalNoteCount: 357, durationSec: 214 },
+  { id: "hitoribocchi_tokyo", title: "孤身一人的東京", band: "結束樂團", bpm: 96, noteCount: 967, normalNoteCount: 387, durationSec: 232 },
+  { id: "seiza_ni_naretara", title: "若能化為星座", band: "結束樂團", bpm: 123, noteCount: 1075, normalNoteCount: 430, durationSec: 258 },
+  { id: "distortion", title: "破音!!", band: "結束樂團", bpm: 176, noteCount: 850, normalNoteCount: 340, durationSec: 204 },
   { id: "himitsu_kichi", title: "秘密基地", band: "結束樂團", bpm: 180, noteCount: 967, normalNoteCount: 387, durationSec: 232 },
-  { id: "clamor", title: "紛亂嘈雜", band: "結束樂團", bpm: 95, noteCount: 915, normalNoteCount: 439, durationSec: 265 },
-  { id: "reminiscence", title: "追憶", band: "結束樂團", bpm: 154, noteCount: 1143, normalNoteCount: 457, durationSec: 276 },
-  { id: "love_song", title: "唱不出情歌", band: "結束樂團", bpm: 185, noteCount: 787, normalNoteCount: 315, durationSec: 189 },
-  { id: "wasurete_yaranai", title: "絕不會忘記", band: "結束樂團", bpm: 184, noteCount: 923, normalNoteCount: 369, durationSec: 223 },
-  { id: "korogaru_iwa", title: "翻轉岩石,晨光灑落你身", band: "結束樂團", bpm: 149, noteCount: 1131, normalNoteCount: 452, durationSec: 272 },
-  { id: "inmu_king", title: "INMU KING", band: "AI", bpm: 133, noteCount: 1028, normalNoteCount: 411, durationSec: 247 },
-  { id: "stray_in_chaos", title: "在混亂中迷失", band: "Las Vegas", bpm: 197, noteCount: 939, normalNoteCount: 375, durationSec: 226 },
-  { id: "jump_around", title: "蹦蹦跳跳", band: "Las Vegas", bpm: 200, noteCount: 853, normalNoteCount: 341, durationSec: 206 },
-  { id: "just_awake", title: "正要清醒", band: "Las Vegas", bpm: 191, noteCount: 906, normalNoteCount: 362, durationSec: 219 },
-  { id: "let_me_hear", title: "讓我聽見", band: "Las Vegas", bpm: 184, noteCount: 938, normalNoteCount: 374, durationSec: 227 },
-  { id: "faint", title: "昏厥", band: "聯合公園", bpm: 135, noteCount: 693, normalNoteCount: 277, durationSec: 167 },
-  { id: "numb", title: "麻木感", band: "聯合公園", bpm: 110, noteCount: 743, normalNoteCount: 310, durationSec: 186 },
-  { id: "new_divide", title: "新界", band: "聯合公園", bpm: 118, noteCount: 1111, normalNoteCount: 445, durationSec: 268 },
+  { id: "clamor", title: "紛亂嘈雜", band: "結束樂團", bpm: 95, noteCount: 1104, normalNoteCount: 442, durationSec: 265 },
+  { id: "reminiscence", title: "追憶", band: "結束樂團", bpm: 154, noteCount: 1150, normalNoteCount: 460, durationSec: 276 },
+  { id: "love_song", title: "唱不出情歌", band: "結束樂團", bpm: 185, noteCount: 788, normalNoteCount: 315, durationSec: 189 },
+  { id: "wasurete_yaranai", title: "絕不會忘記", band: "結束樂團", bpm: 184, noteCount: 929, normalNoteCount: 372, durationSec: 223 },
+  { id: "korogaru_iwa", title: "翻轉岩石,晨光灑落你身", band: "結束樂團", bpm: 149, noteCount: 1133, normalNoteCount: 453, durationSec: 272 },
+  { id: "inmu_king", title: "INMU KING", band: "AI", bpm: 133, noteCount: 1029, normalNoteCount: 412, durationSec: 247 },
+  { id: "stray_in_chaos", title: "在混亂中迷失", band: "Las Vegas", bpm: 197, noteCount: 942, normalNoteCount: 377, durationSec: 226 },
+  { id: "jump_around", title: "蹦蹦跳跳", band: "Las Vegas", bpm: 200, noteCount: 858, normalNoteCount: 343, durationSec: 206 },
+  { id: "just_awake", title: "正要清醒", band: "Las Vegas", bpm: 191, noteCount: 912, normalNoteCount: 365, durationSec: 219 },
+  { id: "let_me_hear", title: "讓我聽見", band: "Las Vegas", bpm: 184, noteCount: 946, normalNoteCount: 378, durationSec: 227 },
+  { id: "faint", title: "昏厥", band: "聯合公園", bpm: 135, noteCount: 696, normalNoteCount: 278, durationSec: 167 },
+  { id: "numb", title: "麻木感", band: "聯合公園", bpm: 110, noteCount: 775, normalNoteCount: 310, durationSec: 186 },
+  { id: "new_divide", title: "新界", band: "聯合公園", bpm: 118, noteCount: 1117, normalNoteCount: 447, durationSec: 268 },
   // BABYMETAL pair added 2026-12-18 from files 玩家 supplied,
   // charted at both difficulties in one go per the standing rule
   // (RATATATA 140 BPM offset 0.011s, tail silence trimmed to
   // 215s; PA PA YA!! 118.5 BPM offset 0.058s, trimmed to
   // 234.4s; both re-encoded 192kbps like the rest, offsets
   // measured on the shipped files).
-  { id: "ratatata", title: "RATATATA", band: "BABYMETAL", bpm: 140, noteCount: 890, normalNoteCount: 356, durationSec: 215 },
-  { id: "pa_pa_ya", title: "PA PA YA!!", band: "BABYMETAL", bpm: 118.5, noteCount: 970, normalNoteCount: 388, durationSec: 234 },
+  { id: "ratatata", title: "RATATATA", band: "BABYMETAL", bpm: 140, noteCount: 896, normalNoteCount: 358, durationSec: 215 },
+  { id: "pa_pa_ya", title: "PA PA YA!!", band: "BABYMETAL", bpm: 118.5, noteCount: 975, normalNoteCount: 390, durationSec: 234 },
   // 狐狸假面 142 BPM constant but sections re-anchor by whole
   // 16ths, and 抗爭之路 is the 205 BPM live take (506s after
   // trimming outro crowd) whose sections re-anchor too — both
   // use multi-segment charts like the Las Vegas songs.
-  { id: "megitsune", title: "狐狸假面", band: "BABYMETAL", bpm: 142, noteCount: 1016, normalNoteCount: 406, durationSec: 246 },
-  { id: "road_of_resistance", title: "抗爭之路", band: "BABYMETAL", bpm: 205, noteCount: 2100, normalNoteCount: 840, durationSec: 506 },
+  { id: "megitsune", title: "狐狸假面", band: "BABYMETAL", bpm: 142, noteCount: 1025, normalNoteCount: 410, durationSec: 246 },
+  { id: "road_of_resistance", title: "抗爭之路", band: "BABYMETAL", bpm: 205, noteCount: 2108, normalNoteCount: 843, durationSec: 506 },
   // 甩頭狂熱者 (185 BPM live take, 9s near-silent intro trimmed,
   // sections re-anchor) and 失真 (195 BPM, clean single grid),
   // added the same day; all six BABYMETAL files loudness-
   // normalised to ~-8.5 LUFS like the rest of the catalog.
-  { id: "headbangeeeeerrrrr", title: "甩頭狂熱者", band: "BABYMETAL", bpm: 185, noteCount: 1044, normalNoteCount: 418, durationSec: 252 },
-  { id: "distortion_bm", title: "失真", band: "BABYMETAL", bpm: 195, noteCount: 764, normalNoteCount: 306, durationSec: 185 },
-  { id: "light_and_darkness", title: "光與黑暗", band: "BABYMETAL", bpm: 128, noteCount: 988, normalNoteCount: 396, durationSec: 239 },
+  { id: "headbangeeeeerrrrr", title: "甩頭狂熱者", band: "BABYMETAL", bpm: 185, noteCount: 1050, normalNoteCount: 420, durationSec: 252 },
+  { id: "distortion_bm", title: "失真", band: "BABYMETAL", bpm: 195, noteCount: 771, normalNoteCount: 308, durationSec: 185 },
+  { id: "light_and_darkness", title: "光與黑暗", band: "BABYMETAL", bpm: 128, noteCount: 996, normalNoteCount: 398, durationSec: 239 },
   // μ's+Awoki pair added 2026-12-20 from files 玩家 supplied,
   // charted at both difficulties in one go per the standing rule
   // (如今的我們 196 BPM offset 0.146s, 273s; 甜心黑豹+龍族
@@ -163,19 +165,19 @@ export const RHYTHM_SONGS: RhythmSong[] = [
   // 精彩衝刺 added the same day from a file 玩家 supplied
   // (169 BPM offset 0.048s, 294s, global_gain -1 step to
   // -8.09 LUFS, no re-encode), both difficulties as above.
-  { id: "wonderful_rush", title: "精彩衝刺", band: "μ's+Awoki", bpm: 169, noteCount: 1226, normalNoteCount: 490, durationSec: 294 },
+  { id: "wonderful_rush", title: "精彩衝刺", band: "μ's+Awoki", bpm: 169, noteCount: 1225, normalNoteCount: 490, durationSec: 294 },
   // 我們的LIVE added the same day from a file 玩家 supplied
   // (210 BPM offset 0.012s, 323s, global_gain -3 steps to
   // -9.23 LUFS, no re-encode), both difficulties as above.
-  { id: "bokura_no_live", title: "我們的LIVE", band: "μ's+Awoki", bpm: 210, noteCount: 1347, normalNoteCount: 539, durationSec: 323 },
+  { id: "bokura_no_live", title: "我們的LIVE", band: "μ's+Awoki", bpm: 210, noteCount: 1346, normalNoteCount: 538, durationSec: 323 },
   // 孤獨的天堂 added the same day from a file 玩家 supplied
   // (144 BPM offset 0.128s, 275s, global_gain -1 step to
   // -8.43 LUFS, no re-encode), both difficulties as above.
-  { id: "heaven", title: "孤獨的天堂", band: "μ's+Awoki", bpm: 144, noteCount: 1147, normalNoteCount: 459, durationSec: 275 },
+  { id: "heaven", title: "孤獨的天堂", band: "μ's+Awoki", bpm: 144, noteCount: 1146, normalNoteCount: 458, durationSec: 275 },
   // 雪色光暈 added the same day from a file 玩家 supplied
   // (173 BPM offset 0.554s, 182s, already -8.40 LUFS so
   // global_gain 0 steps, no re-encode), both difficulties as above.
-  { id: "snow_halation", title: "雪色光暈", band: "μ's+Awoki", bpm: 173, noteCount: 760, normalNoteCount: 304, durationSec: 182 },
+  { id: "snow_halation", title: "雪色光暈", band: "μ's+Awoki", bpm: 173, noteCount: 758, normalNoteCount: 303, durationSec: 182 },
 ];
 
 export const RHYTHM_FIRST_CLEAR_COINS = 100;
