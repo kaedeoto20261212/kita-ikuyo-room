@@ -69,6 +69,17 @@
 // 價格上限下限（下限=上限55%，中間版調強）階梯接到 64 強。
 // 舊存檔以 hpScale2/earlyRoundsV2 旗標一次性轉換（血×2、
 // 護道者勝場與進行中賽程輪次 +4 對齊新賽程，不重置）。
+//
+// 防拖局領域效果 (2026-12-22 玩家回報護盾/補血流互打不
+// 死、161 回合自動戰鬥被上限鎖死，玩家定案)：第 50 回合
+// 場地發動「狂暴領域」、雙方攻擊與爆擊傷害翻倍，第 80
+// 回合發動「極限領域」再翻倍一次（累計攻擊×4、爆傷×4），
+// 防禦/血量/命中/閃避/爆擊率都不動，紀錄各一句醒目 sys
+// 提示、戰鬥畫面顯示領域名稱與倍率徽章；第 99 回合結算
+// 後仍未分勝負，依剩餘血量比例判勝負（比例相同判玩家
+// 勝），紀錄一句說明，獎勵/引退流程照常。超過 99 回合的
+// 舊進行中戰鬥下一回合先補上領域翻倍、結算後即強制判定，
+// 不必重開。第 49 回合前數值與改版前完全一致。
 
 import {
 BUDOKAI_CHARS,
@@ -125,6 +136,18 @@ export const REFRESH_COST = 5;
 // 技能屋購買上限、護道者卡、戰鬥按鈕、自動選技皆讀此常數或
 // skillIds 陣列，舊存檔 3 招直接相容、可再學第 4 招）。
 export const MAX_SKILLS = 4;
+
+// 防拖局領域效果 (2026-12-22 玩家定案)：第 50 回合「狂暴
+// 領域」雙方攻擊與爆擊傷害翻倍、第 80 回合「極限領域」
+// 再翻倍（累計攻擊×4、爆傷×4，其餘數值不動）；第 99
+// 回合強制依剩餘血量比例判定。
+export const FRENZY_TURNS = [50, 80] as const;
+export const MAX_BATTLE_TURN = 99;
+/** 該回合應達到的狂暴層數：49 回合前 0、50~79 回合 1、80 回合起 2。 */
+export const frenzyLevelForTurn = (turn: number): number =>
+  turn >= FRENZY_TURNS[1] ? 2 : turn >= FRENZY_TURNS[0] ? 1 : 0;
+/** 領域攻擊/爆傷倍率：層數 0/1/2 → ×1/×2/×4。 */
+export const frenzyMultiplier = (level: number): number => 2 ** level;
 
 // 稀有度（弱→強）：依價格分階。裝備 5~125 鑽、技能 10~150 鑽，
 // 兩邊門檻不同（每系裝備各階約 50/45/40/28/22/15 件）。
@@ -185,6 +208,11 @@ export interface Opponent {
 export interface BattleState {
   round: number; turn: number; opponent: Opponent;
   player: FighterState; opp: FighterState;
+  // 領域效果已套用層數 (2026-12-22 防拖局)：0=未發動、
+  // 1=狂暴領域（第50回合攻擊/爆傷翻倍）、2=極限領域
+  // （第80回合再翻倍）。舊進行中戰鬥無此
+  // 欄位讀作 0，下一回合依回合數補上翻倍與提示。
+  frenzyLevel?: number;
 }
 export interface BudokaiState {
   introSeen: boolean;
@@ -646,7 +674,7 @@ const param = (params: Record<string, unknown>, key: string, def = 0): number =>
 function strike(
   atkF: Fighter, defF: Fighter, multiplier: number,
   opts: { pierce?: number; critBonus?: number; ignoreShield?: boolean; label: string },
-  entries: BattleLogEntry[],
+  entries: BattleLogEntry[], domainMult: number,
 ): number {
   // 命中/閃避基準 10：以 (值-10) 代入原公式，命中率不變。
   const hitChance = Math.min(98, Math.max(30,
@@ -656,17 +684,22 @@ function strike(
     entries.push(log(atkF.side, `${atkF.name}的${opts.label}被${defF.name}閃開了！`, { miss: true }));
     return 0;
   }
-  const critChance = Math.max(0,
+  // 爆擊率夾上限 95%（領域只翻爆擊傷害、不翻爆擊率；夾限
+  // 防增益疊滿必爆，命中率本就有 30~98% 夾限）。
+  const critChance = Math.min(95, Math.max(0,
     atkF.base.crit + effSum(atkF, "critBonus") - effSum(atkF, "critPen")
-    + (opts.critBonus ?? 0));
+    + (opts.critBonus ?? 0)));
   const crit = Math.random() * 100 < critChance;
-  const atkEff = atkF.base.atk * (1 + effSum(atkF, "atkPct"));
+  // 領域效果：攻擊翻倍（狂暴×2/極限累計×4），防禦不動。
+  const atkEff = atkF.base.atk * (1 + effSum(atkF, "atkPct")) * domainMult;
   const defEff = Math.max(0,
     defF.base.def * (1 + effSum(defF, "defPct")) * (1 - effSum(defF, "defPen"))
     * (1 - (opts.pierce ?? 0)));
   let dmg = (atkEff * 100) / (100 + defEff) * multiplier;
   dmg *= 1 + effSum(defF, "defPen") * 0 + effSum2(defF, "defPen"); // 易傷
-  if (crit) dmg *= 3 + effSum2(atkF, "critBonus");
+  // 領域效果：爆擊傷害倍率同倍率翻倍（基礎 3 倍 → 狂暴 6
+  // 倍 → 極限 12 倍，技能爆傷加成一併翻倍）。
+  if (crit) dmg *= (3 + effSum2(atkF, "critBonus")) * domainMult;
   dmg *= 1 - Math.min(0.85, effSum(defF, "dmgRed"));
   dmg = Math.max(1, Math.round(dmg * (0.92 + Math.random() * 0.16)));
   let remaining = dmg;
@@ -691,14 +724,14 @@ function strike(
   const counter = defF.st.effects.find((e) => e.kind === "counter");
   if (counter && defF.st.hp > 0 && atkF.st.hp > 0 && Math.random() < counter.value) {
     entries.push(log(defF.side, `${defF.name}看準破綻反擊！`));
-    strikeNoCounter(defF, atkF, counter.value2, entries);
+    strikeNoCounter(defF, atkF, counter.value2, entries, domainMult);
   }
   return remaining;
 }
-function strikeNoCounter(atkF: Fighter, defF: Fighter, mult: number, entries: BattleLogEntry[]) {
+function strikeNoCounter(atkF: Fighter, defF: Fighter, mult: number, entries: BattleLogEntry[], domainMult: number) {
   const saved = defF.st.effects;
   defF.st.effects = saved.filter((e) => e.kind !== "counter");
-  strike(atkF, defF, mult, { label: "反擊" }, entries);
+  strike(atkF, defF, mult, { label: "反擊" }, entries, domainMult);
   defF.st.effects = saved;
 }
 
@@ -710,7 +743,7 @@ function healFighter(f: Fighter, amount: number, entries: BattleLogEntry[], labe
   entries.push(log(f.side, `${f.name}${label}`, { heal: actual }));
 }
 
-function useSkill(f: Fighter, foe: Fighter, skillId: string, entries: BattleLogEntry[]) {
+function useSkill(f: Fighter, foe: Fighter, skillId: string, entries: BattleLogEntry[], domainMult: number) {
   const skill = skillById(skillId);
   if (!skill) return;
   const p = skill.params as Record<string, unknown>;
@@ -721,35 +754,35 @@ function useSkill(f: Fighter, foe: Fighter, skillId: string, entries: BattleLogE
       strike(f, foe, param(p, "multiplier", 1.5), {
         pierce: param(p, "armorPiercePercent"),
         critBonus: param(p, "critChanceBonus") * 100, label: name,
-      }, entries);
+      }, entries, domainMult);
       break;
     case "multiHit": {
       const hits = Math.round(param(p, "hits", 3));
       for (let i = 0; i < hits && foe.st.hp > 0 && f.st.hp > 0; i++) {
         strike(f, foe, param(p, "multiplierPerHit", 0.5), {
           critBonus: param(p, "critChanceBonusPerHit") * 100, label: name,
-        }, entries);
+        }, entries, domainMult);
       }
       break;
     }
     case "execute": {
       const low = foe.st.hp <= foe.base.hp * param(p, "executeThresholdHpPercent", 0.3);
-      strike(f, foe, param(p, "multiplier", 2), { label: name }, entries);
+      strike(f, foe, param(p, "multiplier", 2), { label: name }, entries, domainMult);
       if (low && foe.st.hp > 0) {
         strike(f, foe, param(p, "bonusMultiplierBelowThreshold", 2), {
           ignoreShield: p.ignoresShieldBelowThreshold === true, label: `${name}斬殺`,
-        }, entries);
+        }, entries, domainMult);
       }
       break;
     }
     case "lifesteal": {
-      const dealt = strike(f, foe, param(p, "multiplier", 1.8), { label: name }, entries);
+      const dealt = strike(f, foe, param(p, "multiplier", 1.8), { label: name }, entries, domainMult);
       const cap = f.base.hp * param(p, "healCapPercentMaxHp", 0.3);
       if (dealt > 0) healFighter(f, Math.min(cap, dealt * param(p, "lifestealPercent", 0.3)), entries, "吸取了生命！");
       break;
     }
     case "dot": {
-      strike(f, foe, param(p, "multiplier", 1), { label: name }, entries);
+      strike(f, foe, param(p, "multiplier", 1), { label: name }, entries, domainMult);
       if (foe.st.hp > 0) {
         const perTurn = Math.round(
           (f.base.atk * 100) / (100 + Math.max(0, foe.base.def))
@@ -761,7 +794,7 @@ function useSkill(f: Fighter, foe: Fighter, skillId: string, entries: BattleLogE
       break;
     }
     case "stun": {
-      strike(f, foe, param(p, "multiplier", 1.8), { label: name }, entries);
+      strike(f, foe, param(p, "multiplier", 1.8), { label: name }, entries, domainMult);
       if (foe.st.hp > 0 && Math.random() < param(p, "stunChance", 0.5)) {
         addEffect(foe, "stun", Math.round(param(p, "stunTurns", 1)),
           param(p, "hitChancePenaltyAfterStun") * 100,
@@ -835,23 +868,23 @@ function useSkill(f: Fighter, foe: Fighter, skillId: string, entries: BattleLogE
       entries.push(log(f.side, `${f.name}施展${name}，${foe.name}防禦崩解！`));
       break;
     default:
-      strike(f, foe, 1.5, { label: name }, entries);
+      strike(f, foe, 1.5, { label: name }, entries, domainMult);
   }
 }
 
-function act(f: Fighter, foe: Fighter, move: string, entries: BattleLogEntry[]) {
+function act(f: Fighter, foe: Fighter, move: string, entries: BattleLogEntry[], domainMult: number) {
   const stun = f.st.effects.find((e) => e.kind === "stun");
   if (stun) {
     entries.push(log(f.side, `${f.name}暈眩中，無法行動！`));
     return;
   }
   if (move === "attack") {
-    strike(f, foe, 1, { label: f.cls === "magic" ? "魔法彈" : "普通攻擊" }, entries);
+    strike(f, foe, 1, { label: f.cls === "magic" ? "魔法彈" : "普通攻擊" }, entries, domainMult);
   } else if (move === "defend") {
     addEffect(f, "dmgRed", 1, Math.max(0.5, effSum(f, "dmgRed")));
     healFighter(f, f.base.hp * 0.015, entries, "採取防禦架勢，稍微喘息。");
   } else {
-    useSkill(f, foe, move, entries);
+    useSkill(f, foe, move, entries, domainMult);
   }
 }
 
@@ -933,13 +966,15 @@ function aiMove(f: Fighter, foe: Fighter, turn: number): string {
   return "attack";
 }
 
-function endOfTurn(fighters: Fighter[], entries: BattleLogEntry[]) {
+function endOfTurn(fighters: Fighter[], entries: BattleLogEntry[], domainMult: number) {
   for (const f of fighters) {
     if (f.st.hp <= 0) continue;
     const dot = f.st.effects.find((e) => e.kind === "dot");
     if (dot) {
-      f.st.hp = Math.max(0, f.st.hp - dot.value);
-      entries.push(log("sys", `${f.name}受到持續傷害！`, { dmg: dot.value }));
+      // 持續傷害 tick 同吃領域攻擊翻倍（基礎值不變、不複利）。
+      const tick = Math.round(dot.value * domainMult);
+      f.st.hp = Math.max(0, f.st.hp - tick);
+      entries.push(log("sys", `${f.name}受到持續傷害！`, { dmg: tick }));
     }
     const regen = f.st.effects.find((e) => e.kind === "regen");
     if (regen && f.st.hp > 0) healFighter(f, f.base.hp * regen.value, entries, "持續回復生命。");
@@ -1054,6 +1089,29 @@ export interface BattleTurnResult {
 
 /** 玩家一回合：玩家行動 → 對手 AI → 回合末結算。move = attack/defend/技能id。 */
 export function battleTurn(g: Guardian, battle: BattleState, move: string): BattleTurnResult {
+  const turn = battle.turn;
+  const entries: BattleLogEntry[] = [];
+  const logLines: BattleLogEntry[] = [];
+  // 領域效果 (2026-12-22 玩家定案防拖局)：第 50 回合「狂暴
+  // 領域」雙方攻擊與爆擊傷害翻倍、第 80 回合「極限領域」
+  // 再翻倍（累計攻擊×4、爆傷×4），在該回合行動前發動；
+  // 防禦/血量/命中/閃避/爆擊率都不動，補血護盾不放大，
+  // 拖局靠傷害暴漲打破。舊進行中戰鬥（無 frenzyLevel）
+  // 回合已超過門檻時，下一回合一次補上應達層數與提示。
+  const targetLevel = frenzyLevelForTurn(turn);
+  let frenzyLevel = battle.frenzyLevel ?? 0;
+  if (targetLevel > frenzyLevel) {
+    for (let lv = frenzyLevel + 1; lv <= targetLevel; lv++) {
+      const atTurn = FRENZY_TURNS[lv - 1] ?? turn;
+      const line = log("sys", lv === 1
+        ? `第${atTurn}回合，狂暴領域發動！雙方攻擊與爆擊傷害翻倍！`
+        : `第${atTurn}回合，極限領域發動！雙方攻擊與爆擊傷害再翻倍！`);
+      entries.push(line);
+      logLines.push(line);
+    }
+    frenzyLevel = targetLevel;
+  }
+  const domainMult = frenzyMultiplier(frenzyLevel);
   const player: Fighter = {
     name: g.name, cls: g.cls, base: effectiveStats(g),
     skillIds: g.skillIds, st: battle.player, side: "player",
@@ -1063,8 +1121,6 @@ export function battleTurn(g: Guardian, battle: BattleState, move: string): Batt
     base: battle.opponent.stats, skillIds: battle.opponent.skillIds,
     st: battle.opp, side: "opp",
   };
-  const entries: BattleLogEntry[] = [];
-  const logLines: BattleLogEntry[] = [];
   // 每行動一段 entries 合併成一句總結（2026-12-21 玩家指示）。
   const segment = (run: () => void) => {
     const start = entries.length;
@@ -1072,17 +1128,35 @@ export function battleTurn(g: Guardian, battle: BattleState, move: string): Batt
     const line = summarizeActionLog(entries.slice(start));
     if (line) logLines.push(line);
   };
-  segment(() => act(player, opp, move, entries));
+  segment(() => act(player, opp, move, entries, domainMult));
   if (opp.st.hp > 0 && player.st.hp > 0) {
-    segment(() => act(opp, player, aiMove(opp, player, battle.turn), entries));
+    segment(() => act(opp, player, aiMove(opp, player, turn), entries, domainMult));
   }
   if (opp.st.hp > 0 && player.st.hp > 0) {
-    segment(() => endOfTurn([player, opp], entries));
+    segment(() => endOfTurn([player, opp], entries, domainMult));
   }
-  const finished = player.st.hp <= 0 || opp.st.hp <= 0;
+  let finished = player.st.hp <= 0 || opp.st.hp <= 0;
+  let won = finished && opp.st.hp <= 0 && player.st.hp > 0;
+  // 領域效果強制判定 (2026-12-22 玩家定案)：第 99 回合行動
+  // 與回合末結算後仍未分勝負，依剩餘血量比例判勝負（比例
+  // 相同判玩家勝）。舊進行中已超過 99 回合的戰鬥，下一回合
+  // 結算後即觸發，不必重開。
+  if (!finished && turn >= MAX_BATTLE_TURN) {
+    const playerPct = player.st.hp / Math.max(1, player.base.hp);
+    const oppPct = opp.st.hp / Math.max(1, opp.base.hp);
+    won = playerPct >= oppPct;
+    finished = true;
+    const line = log("sys",
+      `第${turn}回合強制判定：依剩餘血量比例（${player.name} ${Math.round(playerPct * 100)}%／${opp.name} ${Math.round(oppPct * 100)}%），${won ? player.name : opp.name}獲勝！`);
+    entries.push(line);
+    logLines.push(line);
+  }
   return {
-    battle: { ...battle, turn: battle.turn + 1, player: player.st, opp: opp.st },
-    entries, logLines, finished, won: finished && opp.st.hp <= 0 && player.st.hp > 0,
+    battle: {
+      ...battle, turn: turn + 1, player: player.st, opp: opp.st,
+      frenzyLevel,
+    },
+    entries, logLines, finished, won,
   };
 }
 
@@ -1137,6 +1211,8 @@ export function budokaiForRoom(state: BudokaiState) {
           playerShield: Math.round(b.player.shield),
           oppHp: Math.round(b.opp.hp),
           oppMaxHp: Math.round(b.opponent.stats.hp),
+          // 領域倍率給戰鬥畫面徽章（狂暴×2/極限×4）。
+          frenzyMult: frenzyMultiplier(b.frenzyLevel ?? 0),
           oppShield: Math.round(b.opp.shield),
           cooldowns: b.player.cooldowns,
           playerEffects: b.player.effects.map((e) => ({

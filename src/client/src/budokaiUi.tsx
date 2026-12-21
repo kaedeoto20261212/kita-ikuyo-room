@@ -23,10 +23,11 @@ import { api, type ApiResponse } from "./api";
 import { BUDOKAI_ARENAS, BUDOKAI_PORTRAITS } from "./budokaiImages";
 import { BUDOKAI_EQUIPMENT, BUDOKAI_SKILLS } from "./budokaiData";
 import {
-  battleHitFx, elementParticleClass, hitFxDurations, hitVibratePattern,
+  battleHitFx, elementParticleClass, fxParticleCount, hitFxDurations,
+  hitVibratePattern, nextBattleSpeed, parseBattleSpeed,
   physicalFormOf, pickAutoMove, skillElementOf,
   skillFxColors, skillTierOf, SKILL_RARITY_CAPS,
-  type HitFx, type PhysicalForm, type SkillFxInfo,
+  type BattleSpeed, type HitFx, type PhysicalForm, type SkillFxInfo,
 } from "./budokaiFx";
 
 type Room = ApiResponse<typeof api, "getRoom">;
@@ -852,9 +853,10 @@ function PhysicalFormFx({ form, tier, durMs, sceneDur }: {
  * 劍氣等，見 PhysicalFormFx）、魔法法陣圓環＋光束，顏色與
  * 粒子造型以元素為主（光金白光柱、暗紫黑漩渦、火紅橙火焰、
  * 冰藍白冰晶、雷黃紫電弧等）、類型為輔，技能名大字隨階級
- * 放大、神話加稀有度標籤。粒子普通約 4 顆→神話約 24 顆，
- * 只動 transform/opacity；動畫長度跟演出間隔（durMs，已含
- * 倍速）等比縮放，2 倍速不卡。 */
+ * 放大、神話加稀有度標籤。粒子普通約 4 顆→神話約 24 顆
+ * （3/4 倍速封頂減量，見 fxParticleCount），只動
+ * transform/opacity；動畫長度跟演出間隔（durMs，已含倍速）
+ * 等比縮放，傷害數字留最短顯示時間，高倍速不卡也看得見。 */
 function BattleFxOverlay({ fx, speed = 1, durMs = 300 }: {
   fx: HitFx; speed?: number; durMs?: number;
 }) {
@@ -862,7 +864,7 @@ function BattleFxOverlay({ fx, speed = 1, durMs = 300 }: {
   if (fx.miss) {
     // 技能名改由舞台層 SkillNameBanner 顯示（人物框太窄會裁字）
     return (
-      <span aria-hidden className="bdk-fx-dmg bdk-fx-miss text-xl" style={{ animationDuration: `${0.45 / speed}s` }}>閃避！</span>
+      <span aria-hidden className="bdk-fx-dmg bdk-fx-miss text-xl" style={{ animationDuration: `${Math.max(0.45 / speed, 0.16)}s` }}>閃避！</span>
     );
   }
   if (!skill || !fx.full) {
@@ -874,7 +876,7 @@ function BattleFxOverlay({ fx, speed = 1, durMs = 300 }: {
           aria-hidden
           className={fx.crit ? "bdk-fx-burst" : "bdk-fx-flash"}
           style={{
-            animationDuration: `${0.3 / speed}s`,
+            animationDuration: `${Math.max(0.3 / speed, 0.1)}s`,
             ...(tint && !fx.crit
               ? { background: `radial-gradient(circle at 50% 42%, rgba(255,255,255,.85) 0%, ${hexToRgba(tint.main, 0.5)} 38%, transparent 68%)` }
               : {}),
@@ -883,7 +885,7 @@ function BattleFxOverlay({ fx, speed = 1, durMs = 300 }: {
         <span
           aria-hidden
           className={`bdk-fx-dmg ${fx.crit ? "bdk-fx-dmg-crit text-4xl" : "text-2xl"}`}
-          style={{ animationDuration: `${0.45 / speed}s` }}
+          style={{ animationDuration: `${Math.max(0.45 / speed, 0.16)}s` }}
         >
           {fx.crit && <span className="block text-center text-lg">爆擊！</span>}
           {fx.dmg > 0 ? `-${fx.dmg}` : "擋下"}
@@ -905,7 +907,7 @@ function BattleFxOverlay({ fx, speed = 1, durMs = 300 }: {
     // 攻擊方向：打右邊對手往右、打左邊我方往左（突刺/劍氣/殘影）
     "--fx-dir": fx.target === "opp" ? 1 : -1,
   } as CSSProperties;
-  const particleCount = 4 + tier * 4;
+  const particleCount = fxParticleCount(tier, speed);
   const particleShape = elementParticleClass(skill.element, skill.type);
   const particles = Array.from({ length: particleCount }, (_, i) => {
     const angle = (i * 137.5 * Math.PI) / 180;
@@ -1050,7 +1052,8 @@ function SkillNameBanner({ fx, durMs }: { fx: HitFx; durMs: number }) {
       aria-hidden
       className="bdk-sfx-namewrap bdk-sfx-namewrap-stage"
       style={{
-        animationDuration: `${(durMs * 1.45) / 1000}s`,
+        // 高倍速留最短 180ms，技能名閃得過也看得見、不裁字
+        animationDuration: `${Math.max(durMs * 1.45, 180) / 1000}s`,
         "--fx-main": colors.main,
         "--fx-deep": colors.deep,
         "--fx-glow-strong": hexToRgba(colors.main, 0.55 + tier * 0.08),
@@ -1161,33 +1164,36 @@ function ArenaTab({ data, apply, onError, goContract, voiceOn }: {
   const [autoBattle, setAutoBattle] = useState<boolean>(() => {
     try { return localStorage.getItem("budokai-auto-battle") === "1"; } catch { return false; }
   });
-  const autoMovesRef = useRef(0);
   const toggleAutoBattle = () => {
     setAutoBattle((prev) => {
       try { localStorage.setItem("budokai-auto-battle", prev ? "0" : "1"); } catch { /* 記不住就算了 */ }
       return !prev;
     });
   };
-  // 戰鬥倍速 (2026-12-21 玩家指示，同日由 3 倍改 2 倍)：1 倍/
-  // 2 倍切換、記住選擇下場沿用（舊存的 3 相容轉 2）；特效
-  // 間隔/動畫/震動/自動出招間隔/紀錄捲動加速 2 倍，公式與
-  // 冷卻回合數不變，可與自動戰鬥同時開，戰鬥中切換即時生效
-  // （自動間隔立刻重排、下一擊特效起套用新倍速）。
-  const [battleSpeed, setBattleSpeed] = useState<1 | 2>(() => {
+  // 戰鬥倍速 (2026-12-21 玩家指示，同日由 1/2 倍擴為 1/2/3/4
+  // 倍)：點按循環切換、記住選擇下場沿用（舊存的 2 照常讀 2、
+  // 任何舊值由 parseBattleSpeed 夾進 1~4）；特效間隔/動畫/
+  // 震動/自動出招間隔/紀錄捲動等比縮放，3/4 倍速粒子減量、
+  // 震動封頂節流不連震，公式與冷卻回合數不變，BGM 不變調。
+  // 可與自動戰鬥同時開，戰鬥中切換即時生效不重開（自動間隔
+  // 立刻重排、進行中的特效序列下一擊起套用新倍速）。
+  const [battleSpeed, setBattleSpeed] = useState<BattleSpeed>(() => {
     try {
-      const saved = localStorage.getItem("budokai-battle-speed");
-      return saved === "2" || saved === "3" ? 2 : 1;
+      return parseBattleSpeed(localStorage.getItem("budokai-battle-speed"));
     } catch { return 1; }
   });
   const speedRef = useRef(battleSpeed);
   speedRef.current = battleSpeed;
   const toggleBattleSpeed = () => {
     setBattleSpeed((prev) => {
-      const next = prev === 2 ? 1 : 2;
+      const next = nextBattleSpeed(prev);
       try { localStorage.setItem("budokai-battle-speed", String(next)); } catch { /* 記不住就算了 */ }
       return next;
     });
   };
+  // 高倍速震動節流：上次震動時刻，3 倍速至少間隔 200ms、
+  // 4 倍速 300ms（爆擊可突破），避免連續震。
+  const lastVibrateAtRef = useRef(0);
   const playerImgRef = useRef<HTMLDivElement>(null);
   const oppImgRef = useRef<HTMLDivElement>(null);
   // 場地舞台 (2026-12-21 場地圖實裝)：每場隨機抽 1 張（同場
@@ -1215,87 +1221,98 @@ function ArenaTab({ data, apply, onError, goContract, voiceOn }: {
     if (!lastResult) return;
     const hits = battleHitFx(lastResult.entries, (name) => SKILL_FX_BY_NAME.get(name));
     if (hits.length === 0) return;
-    const speed = speedRef.current;
-    const durations = hitFxDurations(hits).map((d) => Math.max(40, Math.round(d / speed)));
+    const baseDurations = hitFxDurations(hits);
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let cancelled = false;
     const timers: ReturnType<typeof setTimeout>[] = [];
     setFxBusy(true);
-    let delay = 0;
-    hits.forEach((hit, i) => {
-      const dur = durations[i] ?? 280;
-      timers.push(setTimeout(() => {
-        if (cancelled) return;
-        setFx({ ...hit, key: Date.now() * 10 + i, durMs: dur });
-        const pattern = hitVibratePattern(hit, speed);
-        if (pattern !== null && voiceOn && "vibrate" in navigator) {
+    const baseKey = Date.now() * 10;
+    // 逐擊鏈式排程：每擊讀當下倍速，戰鬥中切換倍速下一擊
+    // 即時生效、不重開序列；下一擊先排好，演出分支 return
+    // 不影響排程。
+    const step = (i: number) => {
+      if (cancelled) return;
+      const hit = hits[i];
+      if (!hit) {
+        timers.push(setTimeout(() => {
+          if (!cancelled) { setFx(null); setFxBusy(false); }
+        }, 120 / speedRef.current));
+        return;
+      }
+      const speed = speedRef.current;
+      const dur = Math.max(40, Math.round((baseDurations[i] ?? 280) / speed));
+      timers.push(setTimeout(() => step(i + 1), dur));
+      setFx({ ...hit, key: baseKey + i, durMs: dur });
+      const pattern = hitVibratePattern(hit, speed);
+      if (pattern !== null && voiceOn && "vibrate" in navigator) {
+        const now = Date.now();
+        const minGap = speed >= 4 ? 300 : speed === 3 ? 200 : 0;
+        if (hit.crit || now - lastVibrateAtRef.current >= minGap) {
+          lastVibrateAtRef.current = now;
           navigator.vibrate(pattern);
         }
-        if (reduced || hit.miss) return;
-        const targetEl = hit.target === "player" ? playerImgRef.current : oppImgRef.current;
-        const casterEl = hit.caster === "player" ? playerImgRef.current : oppImgRef.current;
-        const tier = hit.skill?.tier ?? 0;
-        const fullSkill = !!hit.skill && hit.full;
-        const shake = (el: HTMLDivElement | null, amp: number, ms: number) => {
-          el?.animate([
-            { transform: "translate(0, 0)" },
-            { transform: `translate(${-amp}px, ${amp * 0.35}px) rotate(${-amp * 0.16}deg)` },
-            { transform: `translate(${amp * 0.8}px, ${-amp * 0.25}px) rotate(${amp * 0.12}deg)` },
-            { transform: `translate(${-amp * 0.5}px, ${amp * 0.15}px)` },
-            { transform: "translate(0, 0)" },
-          ], { duration: ms / speed, easing: "ease-out" });
-        };
-        // 施放者小前衝（我方在左往右衝、對手在右往左衝）
-        const lunge = (dist: number, ms: number) => {
-          const dir = hit.caster === "player" ? 1 : -1;
-          casterEl?.animate([
-            { transform: "translateX(0)" },
-            { transform: `translateX(${dir * dist}px)` },
-            { transform: "translateX(0)" },
-          ], { duration: ms / speed, easing: "ease-out" });
-        };
-        if (hit.cast && hit.target === hit.caster) {
-          // 補血/護盾/增益：施放者上浮，階級越高越明顯
-          const hop = 3 + tier * 1.6;
-          targetEl?.animate([
-            { transform: "translateY(0)" },
-            { transform: `translateY(${-hop}px)` },
-            { transform: "translateY(0)" },
-          ], { duration: (340 + tier * 40) / speed, easing: "ease-out" });
-          return;
-        }
-        if (hit.cast) {
-          // 弱化：對手小抖、施放者小前衝
-          shake(targetEl, 3 + tier * 1.4, 300 + tier * 30);
-          lunge(7 + tier * 1.5, 280);
-          return;
-        }
-        // 被打方抖動：爆擊與高稀有度技能幅度/時間明顯更大
-        const amp = fullSkill
-          ? Math.max(hit.crit ? 14 : 5, 6 + tier * 2.4 + (hit.crit ? 4 : 0))
-          : hit.crit ? 14 : 5;
-        shake(targetEl, amp, fullSkill ? 300 + tier * 45 + (hit.crit ? 120 : 0) : hit.crit ? 480 : 260);
-        lunge(
-          fullSkill ? Math.max(hit.crit ? 16 : 9, 10 + tier * 2) : hit.crit ? 16 : 9,
-          hit.crit ? 340 : 240,
-        );
-        // 震屏：爆擊，或傳奇以上技能全套（階級越高越強）
-        if (hit.crit || (fullSkill && tier >= 4)) {
-          const px = (hit.crit ? 4 : 0) + (fullSkill && tier >= 4 ? (tier - 3) * 2.6 : 0);
-          stageRef.current?.animate([
-            { transform: "translate(0, 0)" },
-            { transform: `translate(${-px}px, ${px * 0.5}px)` },
-            { transform: `translate(${px}px, ${-px * 0.5}px)` },
-            { transform: `translate(${-px * 0.5}px, ${px * 0.25}px)` },
-            { transform: "translate(0, 0)" },
-          ], { duration: 420 / speed, easing: "ease-out" });
-        }
-      }, delay));
-      delay += dur;
-    });
-    timers.push(setTimeout(() => {
-      if (!cancelled) { setFx(null); setFxBusy(false); }
-    }, delay + 120 / speed));
+      }
+      if (reduced || hit.miss) return;
+      const targetEl = hit.target === "player" ? playerImgRef.current : oppImgRef.current;
+      const casterEl = hit.caster === "player" ? playerImgRef.current : oppImgRef.current;
+      const tier = hit.skill?.tier ?? 0;
+      const fullSkill = !!hit.skill && hit.full;
+      const shake = (el: HTMLDivElement | null, amp: number, ms: number) => {
+        el?.animate([
+          { transform: "translate(0, 0)" },
+          { transform: `translate(${-amp}px, ${amp * 0.35}px) rotate(${-amp * 0.16}deg)` },
+          { transform: `translate(${amp * 0.8}px, ${-amp * 0.25}px) rotate(${amp * 0.12}deg)` },
+          { transform: `translate(${-amp * 0.5}px, ${amp * 0.15}px)` },
+          { transform: "translate(0, 0)" },
+        ], { duration: ms / speed, easing: "ease-out" });
+      };
+      // 施放者小前衝（我方在左往右衝、對手在右往左衝）
+      const lunge = (dist: number, ms: number) => {
+        const dir = hit.caster === "player" ? 1 : -1;
+        casterEl?.animate([
+          { transform: "translateX(0)" },
+          { transform: `translateX(${dir * dist}px)` },
+          { transform: "translateX(0)" },
+        ], { duration: ms / speed, easing: "ease-out" });
+      };
+      if (hit.cast && hit.target === hit.caster) {
+        // 補血/護盾/增益：施放者上浮，階級越高越明顯
+        const hop = 3 + tier * 1.6;
+        targetEl?.animate([
+          { transform: "translateY(0)" },
+          { transform: `translateY(${-hop}px)` },
+          { transform: "translateY(0)" },
+        ], { duration: (340 + tier * 40) / speed, easing: "ease-out" });
+        return;
+      }
+      if (hit.cast) {
+        // 弱化：對手小抖、施放者小前衝
+        shake(targetEl, 3 + tier * 1.4, 300 + tier * 30);
+        lunge(7 + tier * 1.5, 280);
+        return;
+      }
+      // 被打方抖動：爆擊與高稀有度技能幅度/時間明顯更大
+      const amp = fullSkill
+        ? Math.max(hit.crit ? 14 : 5, 6 + tier * 2.4 + (hit.crit ? 4 : 0))
+        : hit.crit ? 14 : 5;
+      shake(targetEl, amp, fullSkill ? 300 + tier * 45 + (hit.crit ? 120 : 0) : hit.crit ? 480 : 260);
+      lunge(
+        fullSkill ? Math.max(hit.crit ? 16 : 9, 10 + tier * 2) : hit.crit ? 16 : 9,
+        hit.crit ? 340 : 240,
+      );
+      // 震屏：爆擊，或傳奇以上技能全套（階級越高越強）
+      if (hit.crit || (fullSkill && tier >= 4)) {
+        const px = (hit.crit ? 4 : 0) + (fullSkill && tier >= 4 ? (tier - 3) * 2.6 : 0);
+        stageRef.current?.animate([
+          { transform: "translate(0, 0)" },
+          { transform: `translate(${-px}px, ${px * 0.5}px)` },
+          { transform: `translate(${px}px, ${-px * 0.5}px)` },
+          { transform: `translate(${-px * 0.5}px, ${px * 0.25}px)` },
+          { transform: "translate(0, 0)" },
+        ], { duration: 420 / speed, easing: "ease-out" });
+      }
+    };
+    step(0);
     return () => { cancelled = true; timers.forEach(clearTimeout); };
   }, [lastResult, voiceOn]);
 
@@ -1331,7 +1348,7 @@ function ArenaTab({ data, apply, onError, goContract, voiceOn }: {
   });
   // 新紀錄自動捲到底（固定高度紀錄區內部捲動）。
   useEffect(() => {
-    logRef.current?.scrollTo({ top: logRef.current.scrollHeight, behavior: speedRef.current === 2 ? "auto" : "smooth" });
+    logRef.current?.scrollTo({ top: logRef.current.scrollHeight, behavior: speedRef.current >= 2 ? "auto" : "smooth" });
   }, [battleLog]);
 
   const battle = bd.battle ?? finishedBattle;
@@ -1362,16 +1379,16 @@ function ArenaTab({ data, apply, onError, goContract, voiceOn }: {
   }, [battleKey]);
 
   // 自動戰鬥 (2026-12-21 玩家指示)：開啟後我方回合自動出招
-  // （pickAutoMove），特效演完再下一步，推進到戰鬥結束；隨時
-  // 可關閉切回手動。回合上限保護避免卡死/無限迴圈。
+  // （pickAutoMove），特效演完再下一步，推進到戰鬥結束；任何
+  // 回合都可隨時開關切回手動。防拖局由 server 保證戰鬥必在
+  // 99 回合內結束（2026-12-22 狂暴/極限領域），不再用自動回合上限保護——
+  // 舊上限 160 會在 161 回合強制關閉且打不開（玩家回報 bug）。
   const moveMutateRef = useRef(move.mutate);
   moveMutateRef.current = move.mutate;
   useEffect(() => {
     if (!autoBattle || !bd.battle || !g || busy) return;
-    if (autoMovesRef.current >= 160) { setAutoBattle(false); return; }
     const b = bd.battle;
     const timer = setTimeout(() => {
-      autoMovesRef.current += 1;
       moveMutateRef.current(pickAutoMove({
         skillIds: g.skillIds,
         cooldowns: b.cooldowns,
@@ -1382,13 +1399,9 @@ function ArenaTab({ data, apply, onError, goContract, voiceOn }: {
         skillType: (id) => BUDOKAI_SKILLS.find((sk) => sk.id === id)?.type,
         skillPrice: (id) => BUDOKAI_SKILLS.find((sk) => sk.id === id)?.price ?? 0,
       }));
-    }, 650 / battleSpeed);
+    }, Math.max(150, 650 / battleSpeed));
     return () => clearTimeout(timer);
   }, [autoBattle, bd.battle, g, busy, battleSpeed]);
-  // 新戰鬥重置自動回合計數
-  useEffect(() => {
-    if (bd.battle && bd.battle.turn === 1) autoMovesRef.current = 0;
-  }, [bd.battle]);
 
   if (!battle || !fighter) {
     return (
@@ -1459,6 +1472,11 @@ function ArenaTab({ data, apply, onError, goContract, voiceOn }: {
       <div className="flex items-center gap-2">
         <p className="flex-1 text-center text-sm font-black text-[#e8c476]">
           {battle.roundLabel}・第 {battle.turn} 回合
+          {battle.frenzyMult > 1 && (
+            <span className="ml-1.5 inline-block rounded-full bg-gradient-to-b from-[#c22f35] to-[#7a1420] px-2 py-0.5 align-middle text-[11px] font-black text-white shadow-[0_2px_10px_rgba(194,47,53,0.55)]">
+              {battle.frenzyMult >= 4 ? "極限領域" : "狂暴領域"} ×{battle.frenzyMult}
+            </span>
+          )}
         </p>
         <button
           type="button" aria-pressed={autoBattle}
@@ -1473,11 +1491,11 @@ function ArenaTab({ data, apply, onError, goContract, voiceOn }: {
           自動戰鬥{autoBattle ? "開" : "關"}
         </button>
         <button
-          type="button" aria-pressed={battleSpeed === 2}
-          aria-label={battleSpeed === 2 ? "切換為1倍速" : "切換為2倍速"}
+          type="button" aria-pressed={battleSpeed > 1}
+          aria-label={`戰鬥倍速，目前${battleSpeed}倍速，點按切換為${nextBattleSpeed(battleSpeed)}倍速`}
           onClick={toggleBattleSpeed}
-          className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-black transition-transform active:scale-95 ${
-            battleSpeed === 2
+          className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-black tabular-nums transition-transform active:scale-95 ${
+            battleSpeed > 1
               ? "border-[#e8c476]/60 bg-gradient-to-b from-[#e8c476] to-[#b8860b] text-[#2a1a00]"
               : "border-[#9c9ca4]/35 bg-white/[0.06] text-[#c9c9cf]"}`}
         >
@@ -1531,7 +1549,9 @@ function ArenaTab({ data, apply, onError, goContract, voiceOn }: {
           <p className="text-[13px] font-bold leading-snug text-[#9d9da6]">戰鬥開始，選擇指令！</p>
         ) : battleLog.map((e, i) => (
           <p key={i} className={`text-[13px] font-bold leading-snug ${
-            e.side === "player" ? "text-[#ececf0]" : e.side === "opp" ? "text-[#ffc4d4]" : "text-[#9d9da6]"}`}>
+            e.text.includes("狂暴領域") || e.text.includes("極限領域") || e.text.includes("強制判定")
+              ? "font-black text-[#ffd166]"
+              : e.side === "player" ? "text-[#ececf0]" : e.side === "opp" ? "text-[#ffc4d4]" : "text-[#9d9da6]"}`}>
             {e.text}
             {e.dmg !== null && e.dmg > 0 && (
               <span className={`ml-1 font-black tabular-nums ${e.crit ? "text-base text-[#ffd166]" : "text-[#ff9db0]"}`}>

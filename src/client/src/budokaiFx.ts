@@ -406,24 +406,62 @@ export function hitFxDurations(hits: readonly HitFx[]): number[] {
   return base.map((d) => Math.max(110, Math.round(d * scale)));
 }
 
+/** 戰鬥倍速四檔 (2026-12-21 玩家指示由 1/2 倍擴為 1/2/3/4
+ * 倍)：點按循環切換、記住選擇。舊存檔相容——存過的 2 照常
+ * 讀 2、早期存過的 3 現在就是 3 倍，任何舊值/壞值夾進
+ * 1~4 或退回 1 倍，不報錯。 */
+export type BattleSpeed = 1 | 2 | 3 | 4;
+
+export function parseBattleSpeed(saved: string | null | undefined): BattleSpeed {
+  const n = Number(saved);
+  if (!Number.isFinite(n)) return 1;
+  const r = Math.round(n);
+  return r <= 1 ? 1 : r >= 4 ? 4 : (r as BattleSpeed);
+}
+
+export function nextBattleSpeed(current: BattleSpeed): BattleSpeed {
+  return current >= 4 ? 1 : ((current + 1) as BattleSpeed);
+}
+
+/** 技能粒子數：普通約 4 顆→神話約 24 顆（1/2 倍速原樣）；
+ * 3 倍速約七成、4 倍速約五成半封頂，高倍速特效重疊不堆
+ * 粒子，手機不卡（AQUOS sense9 基準）。 */
+export function fxParticleCount(tier: number, speed = 1): number {
+  const base = 4 + tier * 4;
+  if (speed <= 2) return base;
+  return Math.max(4, Math.round(base * (speed >= 4 ? 0.55 : 0.7)));
+}
+
 /** 手機震動模式：命中短震、爆擊長震分段；技能全套依稀有度
  * 加強（傳奇以上分段大震）、施放類輕震；閃避不震。倍速時
- * 等比縮短。跟大聲音開關由呼叫端決定。 */
+ * 等比縮短；3/4 倍速封頂為單段短震（最長 40ms），不分段
+ * 連震（頻率節流在呼叫端）。跟大聲音開關由呼叫端決定。 */
 export function hitVibratePattern(hit: HitFx, speed = 1): number | number[] | null {
   if (hit.miss) return null;
   const scale = (ms: number) => Math.max(10, Math.round(ms / speed));
   const tier = hit.skill?.tier ?? 0;
-  if (hit.cast) {
-    if (tier <= 1) return scale(25);
-    if (tier <= 3) return [scale(30), scale(40), scale(35)];
-    return [scale(40), scale(50), scale(60)];
-  }
-  if (hit.skill && hit.full) {
-    if (hit.crit) return [scale(80 + tier * 8), scale(40), scale(150 + tier * 22)];
-    if (tier >= 4) return [scale(60 + tier * 10), scale(40), scale(90 + tier * 16)];
-    return scale(40 + tier * 14);
-  }
-  return hit.crit ? [scale(70), scale(40), scale(150)] : scale(40);
+  const pattern: number | number[] = hit.cast
+    ? tier <= 1
+      ? scale(25)
+      : tier <= 3
+        ? [scale(30), scale(40), scale(35)]
+        : [scale(40), scale(50), scale(60)]
+    : hit.skill && hit.full
+      ? hit.crit
+        ? [scale(80 + tier * 8), scale(40), scale(150 + tier * 22)]
+        : tier >= 4
+          ? [scale(60 + tier * 10), scale(40), scale(90 + tier * 16)]
+          : scale(40 + tier * 14)
+      : hit.crit
+        ? [scale(70), scale(40), scale(150)]
+        : scale(40);
+  if (speed < 3) return pattern;
+  // 高倍速封頂：分段模式併成單段短震，總長夾在 12~40ms，
+  // 爆擊/高稀有度仍比普攻明顯，但不會連續震不停。
+  const total = Array.isArray(pattern)
+    ? pattern.reduce((a, b) => a + b, 0)
+    : pattern;
+  return Math.min(40, Math.max(12, total));
 }
 
 /** 自動戰鬥出招 (2026-12-21 玩家指示)：補血在血量偏低時優先，
