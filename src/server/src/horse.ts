@@ -239,7 +239,7 @@ export const APT_PENALTY_CAP_PCT = 20;
 export interface Foal {
   id: string;
   name: string;
-  coat: number; // 0-7, client palette index
+  coat: number; // 0-23, client palette index
   tier: HorseTier;
   price: number;
   stats: HorseStats;
@@ -370,25 +370,89 @@ const clampNum = (v: number, lo: number, hi: number) =>
 
 // ---- names & coats ------------------------------------------------
 
-const NAME_A = [
-  "紅色", "黃金", "疾風", "星空", "櫻花", "雷霆", "月光", "彩虹",
-  "烈火", "冰雪", "旋風", "夢幻", "閃電", "晨曦", "夜空", "海風",
-  "山嵐", "雲朵", "蜜糖", "巧克力", "草莓", "檸檬", "薄荷", "焦糖",
-  "銀河", "流星", "朝陽", "夕陽", "春風", "秋楓", "冬雪", "夏海",
+// 300 names, 1-4 characters each (2026-12-21, 主人: a fixed
+// pool drawn at random so repeats stay rare; the old
+// two-part combos ran 4-5 characters and collided often).
+export const HORSE_NAMES = [
+  "嵐", "櫻", "雪", "月", "星", "風", "雷", "雲",
+  "海", "山", "川", "空", "虹", "炎", "冰", "光",
+  "影", "夢", "歌", "舞", "翼", "心", "霧", "露",
+  "霜",
+  "疾風", "星空", "櫻花", "雷霆", "月光", "彩虹", "烈火", "冰雪",
+  "旋風", "夢幻", "閃電", "晨曦", "夜空", "海風", "山嵐", "雲朵",
+  "蜜糖", "草莓", "檸檬", "薄荷", "焦糖", "銀河", "流星", "朝陽",
+  "夕陽", "春風", "秋楓", "冬雪", "夏海", "紅豆", "抹茶", "布丁",
+  "奶茶", "咖啡", "可可", "牛奶", "餅乾", "糖果", "果凍", "泡芙",
+  "雪糕", "汽水", "蘇打", "蜂蜜", "楓糖", "杏仁", "核桃", "栗子",
+  "花生", "蘋果", "香蕉", "葡萄", "西瓜", "芒果", "桃子", "梨子",
+  "櫻桃", "藍莓", "覆盆", "黑莓", "柑橘", "柚子", "鳳梨", "木瓜",
+  "玫瑰", "百合", "茉莉", "雛菊", "山茶", "杜鵑", "紫藤", "桔梗",
+  "鳶尾", "水仙", "飛燕", "疾走", "奔騰", "冠軍", "騎士", "公主",
+  "王子", "舞者", "獵手", "寶石", "傳說", "彗星", "閃光", "旋律",
+  "星辰", "白雪", "黑夜", "紅葉", "青空", "碧海", "金沙", "銀霜",
+  "紫電", "赤焰", "蒼穹", "翡翠", "珍珠", "琥珀", "水晶", "瑪瑙",
+  "小雪", "小月", "小星", "小風", "小雲", "小海", "小山", "小櫻",
+  "阿嵐", "阿雷", "阿虹", "阿夢", "團子", "麻糬", "湯圓", "年糕",
+  "大福", "饅頭", "包子", "餃子", "壽司", "拉麵", "烏龍", "蕎麥",
+  "北風", "南風", "東風", "西風", "微風", "涼風", "暖風", "清風",
+  "狂風", "暴風", "颱風", "龍捲", "旋渦", "浪花", "潮汐", "海嘯",
+  "飛馳", "奔跑", "跳躍", "滑翔", "翱翔",
+  "風之翼", "星之夢", "月之歌", "海之心", "雪之花", "夢之翼", "光之翼", "虹之橋",
+  "雲之端", "空之音", "小櫻花", "小雪花", "小星星", "小月亮", "小太陽", "小彩虹",
+  "小旋風", "小雷霆", "小海浪", "小山丘", "巧克力", "冰淇淋", "棉花糖", "棒棒糖",
+  "甜甜圈", "千層派", "蘋果派", "檸檬塔", "草莓塔", "阿根廷", "巴西里", "墨西哥",
+  "夏威夷", "沖繩島", "北海道", "富士山", "阿里山", "日月潭", "太魯閣", "小團子",
+  "小麻糬", "小布丁", "小餅乾", "小糖果", "小果凍", "小泡芙", "小雪糕", "小汽水",
+  "小蘇打", "飛毛腿", "千里馬", "赤兔馬", "的盧馬", "絕影馬", "白龍馬", "黑旋風",
+  "青鬃馬", "向日葵", "鬱金香", "薰衣草", "蒲公英", "銅鑼燒", "天婦羅", "章魚燒",
+  "可麗餅", "馬卡龍", "費南雪", "小飛俠", "小騎士", "小公主", "小王子", "小舞者",
+  "小獵手", "小寶石", "小彗星", "小閃光", "小旋律", "風之歌", "星之翼", "月之心",
+  "海之歌", "雪之夢", "光之歌", "虹之翼", "雲之歌",
+  "杯子蛋糕", "藍天白雲", "紅色彗星", "黃金閃光", "疾風疾走", "星空旋律", "櫻花飛舞", "雷霆萬鈞",
+  "月光寶盒", "薰衣草香", "鬱金香開", "紫藤花下", "桔梗花開", "山茶花開", "杜鵑花開", "爪黃飛電",
+  "紅鬃烈馬", "星河滾燙", "人間理想", "山河遠闊", "煙火人間", "四季與你", "歲月如歌", "時光清淺",
+  "疾風之翼", "風起雲湧", "星辰大海", "月明星稀", "海闊天空", "雪月風花", "夢想成真", "光芒萬丈",
+  "彩虹天堂", "雲淡風輕", "空谷幽蘭", "山清水秀", "川流不息", "雷厲風行", "電光石火", "風馳電掣",
+  "疾如風徐",
 ] as const;
-const NAME_B = [
-  "彗星", "之翼", "閃光", "旋律", "騎士", "公主", "王子", "之心",
-  "飛燕", "疾走", "之夢", "星辰", "之歌", "舞者", "獵手", "之光",
-  "奔騰", "之風", "寶石", "之淚", "傳說", "之影", "冠軍", "之星",
-] as const;
-export const COAT_COUNT = 8;
+// 24 coat palettes (2026-12-21, 主人定案擴充；0-7 are the
+// original eight, so an existing horse keeps its colour —
+// the new sixteen only roll for new foals / NPC runners).
+export const COAT_COUNT = 24;
 
+// One coat not already in `taken`, so a field of eight (and
+// the foal trio) never repeats a colour.
+export function randomCoat(rng: Rng, taken: ReadonlySet<number>): number {
+  for (let i = 0; i < 40; i++) {
+    const coat = randInt(rng, 0, COAT_COUNT - 1);
+    if (!taken.has(coat)) return coat;
+  }
+  const offset = Math.floor(rng() * COAT_COUNT);
+  for (let i = 0; i < COAT_COUNT; i++) {
+    const coat = (offset + i) % COAT_COUNT;
+    if (!taken.has(coat)) return coat;
+  }
+  return randInt(rng, 0, COAT_COUNT - 1);
+}
+
+// Draw one name from the 300-name pool, avoiding `taken`
+// (the rest of the field / trio plus, via ensureHorseCards,
+// every horse already in the stable: own horse, retired
+// records, the other card's runners, pending foals). Random
+// tries first; the scan from a random offset guarantees a
+// fresh name while the pool outnumbers `taken`, which it
+// always does in practice (retired records cap at 10).
 export function randomHorseName(rng: Rng, taken: ReadonlySet<string>): string {
   for (let i = 0; i < 40; i++) {
-    const name = `${pick(rng, NAME_A)}${pick(rng, NAME_B)}`;
+    const name = pick(rng, HORSE_NAMES);
     if (!taken.has(name)) return name;
   }
-  return `${pick(rng, NAME_A)}${pick(rng, NAME_B)}${randInt(rng, 2, 99)}`;
+  const offset = Math.floor(rng() * HORSE_NAMES.length);
+  for (let i = 0; i < HORSE_NAMES.length; i++) {
+    const name = HORSE_NAMES[(offset + i) % HORSE_NAMES.length]!;
+    if (!taken.has(name)) return name;
+  }
+  return pick(rng, HORSE_NAMES);
 }
 
 // Potential grade shown on the foal/horse card, from the
@@ -406,7 +470,12 @@ export function potentialGrade(potential: HorseStats): string {
 
 // ---- foals --------------------------------------------------------
 
-function makeFoal(rng: Rng, tier: HorseTier, taken: Set<string>): Foal {
+function makeFoal(
+  rng: Rng,
+  tier: HorseTier,
+  taken: Set<string>,
+  takenCoats: Set<number>,
+): Foal {
   const def = HORSE_TIERS[tier];
   const stats: HorseStats = {
     stamina: randInt(rng, def.baseLo, def.baseHi),
@@ -421,10 +490,12 @@ function makeFoal(rng: Rng, tier: HorseTier, taken: Set<string>): Foal {
   const chase = randInt(rng, def.chaseLo, def.chaseHi);
   const name = randomHorseName(rng, taken);
   taken.add(name);
+  const coat = randomCoat(rng, takenCoats);
+  takenCoats.add(coat);
   return {
     id: `${Date.now().toString(36)}-${tier}-${Math.floor(rng() * 1e9).toString(36)}`,
     name,
-    coat: randInt(rng, 0, COAT_COUNT - 1),
+    coat,
     tier,
     price: def.price,
     stats,
@@ -442,10 +513,14 @@ function makeFoal(rng: Rng, tier: HorseTier, taken: Set<string>): Foal {
 // The three adoption candidates: one 弱， one 中， one 強， in that
 // order. Generated once and stored, so reopening the dialog (or
 // refreshing) never rerolls them.
-export function makeFoalTrio(rng: Rng = defaultRng): Foal[] {
-  const taken = new Set<string>();
+export function makeFoalTrio(
+  rng: Rng = defaultRng,
+  avoidNames?: ReadonlySet<string>,
+): Foal[] {
+  const taken = new Set<string>(avoidNames);
+  const takenCoats = new Set<number>();
   return (["weak", "mid", "strong"] as HorseTier[]).map((tier) =>
-    makeFoal(rng, tier, taken),
+    makeFoal(rng, tier, taken, takenCoats),
   );
 }
 
@@ -918,6 +993,7 @@ function makeCard(
   ownHorse: Horse | null,
   fieldMu: number,
   avoid?: CardConditions,
+  avoidNames?: ReadonlySet<string>,
 ): RaceCard {
   // Conditions refresh every race and never repeat the previous
   // race's distance+surface combo （換場地）, so 合拍 matchups
@@ -934,8 +1010,10 @@ function makeCard(
   }
   const condRoll = rng();
   const condition: TrackCondition = condRoll < 0.55 ? 0 : condRoll < 0.85 ? 1 : 2;
-  const taken = new Set<string>();
+  const taken = new Set<string>(avoidNames);
   if (ownHorse) taken.add(ownHorse.name);
+  const takenCoats = new Set<number>();
+  if (ownHorse) takenCoats.add(ownHorse.coat);
   const runners: Runner[] = [];
   if (kind === "own" && ownHorse) {
     runners.push({
@@ -954,9 +1032,11 @@ function makeCard(
   while (runners.length < FIELD_SIZE) {
     const name = randomHorseName(rng, taken);
     taken.add(name);
+    const coat = randomCoat(rng, takenCoats);
+    takenCoats.add(coat);
     runners.push({
       name,
-      coat: randInt(rng, 0, COAT_COUNT - 1),
+      coat,
       stats: npcStats(rng, fieldMu),
       own: false,
       distApt: pick(rng, ["short", "mid", "long"] as const),
@@ -1010,14 +1090,30 @@ export function makeOwnCard(
   rng: Rng,
   horse: Horse,
   avoid?: CardConditions,
+  avoidNames?: ReadonlySet<string>,
 ): RaceCard {
-  return makeCard(rng, "own", horse, ownFieldMu(horse), avoid);
+  return makeCard(rng, "own", horse, ownFieldMu(horse), avoid, avoidNames);
 }
 export function makeBetCard(
   rng: Rng = defaultRng,
   avoid?: CardConditions,
+  avoidNames?: ReadonlySet<string>,
 ): RaceCard {
-  return makeCard(rng, "bet", null, BET_FIELD_MU, avoid);
+  return makeCard(rng, "bet", null, BET_FIELD_MU, avoid, avoidNames);
+}
+
+// Every name already in use in the stable, so freshly drawn
+// foal / NPC names avoid repeating an existing horse (own
+// horse, retired records, pending foals, both cards' fields).
+function existingHorseNames(state: HorseState): Set<string> {
+  const names = new Set<string>();
+  if (state.horse) names.add(state.horse.name);
+  for (const f of state.foals) names.add(f.name);
+  for (const r of state.retired) names.add(r.name);
+  for (const card of [state.ownCard, state.betCard]) {
+    if (card) for (const r of card.runners) names.add(r.name);
+  }
+  return names;
 }
 
 // Re-price a persisted card whose odds were computed under an
@@ -1067,7 +1163,7 @@ export function ensureHorseCards(
           70,
     );
   if (!next.horse && (next.foals.length !== 3 || staleFoals)) {
-    next = { ...next, foals: makeFoalTrio(rng) };
+    next = { ...next, foals: makeFoalTrio(rng, existingHorseNames(next)) };
     changed = true;
   }
   // The own-race card is dealt as soon as a horse is adopted, so
@@ -1076,7 +1172,10 @@ export function ensureHorseCards(
   // field) after every race. Racing itself still requires the
   // 10 training rounds (enforced in runHorseRace).
   if (next.horse && next.horse.races < MAX_RACES && !next.ownCard) {
-    next = { ...next, ownCard: makeOwnCard(rng, next.horse, avoid?.own) };
+    next = {
+      ...next,
+      ownCard: makeOwnCard(rng, next.horse, avoid?.own, existingHorseNames(next)),
+    };
     changed = true;
   }
   // Keep the own runner's stats/合拍 in sync with the horse
@@ -1130,7 +1229,10 @@ export function ensureHorseCards(
     changed = true;
   }
   if (!next.betCard) {
-    next = { ...next, betCard: makeBetCard(rng, avoid?.bet) };
+    next = {
+      ...next,
+      betCard: makeBetCard(rng, avoid?.bet, existingHorseNames(next)),
+    };
     changed = true;
   } else if (next.betCard.oddsVersion !== ODDS_VERSION) {
     next = { ...next, betCard: repriceCard(next.betCard) };

@@ -7,10 +7,11 @@
 // and race cards persist until used, odds are Monte-Carlo
 // calibrated, settlement happens in runHorseRace; this file
 // stages the stable, the betting slip and the race animation.
-// The horse is a static Japanese Q版 circular badge SVG (big
-// head, tiny body, clean outlines, soft cel shading; one
-// drawing, eight coat palettes) so every horse shares one
-// style with no white edges; in a race only its position moves.
+// The horse is a static Q版 side-view SVG (2026-12-21, 主人's
+// reference: round head/body, thick black outline, flat
+// colour, transparent background — no badge disc; one drawing,
+// 24 coat palettes) so every horse shares one style with no
+// white edges; in a race only its position moves.
 // Lazy-loaded from App.tsx; the 賽馬場專屬輕快背景音樂
 // (horseBgm.ts, dynamically imported on entry, released on
 // exit) starts/stops with the dialog.
@@ -44,17 +45,38 @@ const TIER_STYLE: Record<string, { label: string; cls: string }> = {
   strong: { label: "強・即戰力", cls: "bg-[#fde8e8] text-[#c22f35]" },
 };
 
-// Coat palettes (server coat index 0-7): 栗毛/鹿毛/黑毛/蘆毛/
-// 栃栗/青毛/白毛/斑點.
+// Coat palettes (server coat index 0-23; 0-7 kinds unchanged
+// from the badge era so an existing horse keeps its colour
+// family, 8-23 added 2026-12-21 主人定案 24 種）:
+// 栗毛/鹿毛/黑毛/蘆毛/栃栗（參考圖黃）/青毛/白毛/斑點（粉底白斑）/
+// 橘/紅/紫/葡萄/藍/青綠/綠/深綠/抹茶/薄荷/天藍/櫻粉/桃/奶茶/酒紅/黑白斑.
+// Every field follows the coat — mane/tail, muzzle, hoof, ear,
+// belly, blush, nostril — so the eight read apart at race size.
 const COATS = [
-  { body: "#a15c33", mane: "#5d3418", muzzle: "#c98a5a", hoof: "#4a2c17" },
-  { body: "#7a4326", mane: "#2e1c10", muzzle: "#a06a42", hoof: "#38220f" },
-  { body: "#3d3d47", mane: "#17171c", muzzle: "#5a5a66", hoof: "#101014" },
-  { body: "#c9ccd4", mane: "#8a8f9c", muzzle: "#e3e6ec", hoof: "#6d7280" },
-  { body: "#e0aa5e", mane: "#f7e7bd", muzzle: "#f0c98c", hoof: "#8a5a24" },
-  { body: "#5d6b7d", mane: "#2c3542", muzzle: "#8593a5", hoof: "#232a35" },
-  { body: "#f2ede4", mane: "#d9c9a8", muzzle: "#fbf7ee", hoof: "#b3a284" },
-  { body: "#e8e0d2", mane: "#7a4a2a", muzzle: "#f4ecdd", hoof: "#6b4a30" },
+  { body: "#c06a2e", shade: "#9c5222", mane: "#6b3a1e", muzzle: "#f0c090", hoof: "#5d3418", ear: "#f2a65a", belly: "#f7dcbc", blush: "#e87a3c", nostril: "#b05a2a", spot: "" },
+  { body: "#6e3b22", shade: "#552b17", mane: "#241408", muzzle: "#c08a5e", hoof: "#2e1a0c", ear: "#d98a5a", belly: "#a8764e", blush: "#c96a3c", nostril: "#7a4526", spot: "" },
+  { body: "#3a3a44", shade: "#2b2b33", mane: "#141419", muzzle: "#9a8f98", hoof: "#101014", ear: "#8a7480", belly: "#5a5a66", blush: "#8a5a6e", nostril: "#4a3a44", spot: "" },
+  { body: "#c3c9d4", shade: "#9aa2b2", mane: "#6f7787", muzzle: "#eef1f6", hoof: "#596273", ear: "#f0b8c4", belly: "#f4f6fa", blush: "#f09ab0", nostril: "#8a7a86", spot: "" },
+  { body: "#f5b921", shade: "#d99a12", mane: "#a85a28", muzzle: "#ffe9d2", hoof: "#b06a2e", ear: "#f59a4e", belly: "#fff3da", blush: "#f28c3c", nostril: "#e88a4e", spot: "" },
+  { body: "#6f87a8", shade: "#546c8a", mane: "#2e4258", muzzle: "#c7d6e8", hoof: "#2c3a4c", ear: "#f0b8c4", belly: "#dbe7f4", blush: "#e88aa4", nostril: "#5a6e8a", spot: "" },
+  { body: "#fdf6ec", shade: "#e8dcc8", mane: "#e0b45e", muzzle: "#ffe3dc", hoof: "#c9a86a", ear: "#f7b8c4", belly: "#ffffff", blush: "#f49ac1", nostril: "#e88a9a", spot: "" },
+  { body: "#f6c6d4", shade: "#e2a4ba", mane: "#a83a5c", muzzle: "#fff0f2", hoof: "#8c3350", ear: "#f28cae", belly: "#fff6f8", blush: "#ef7fa4", nostril: "#d45a7e", spot: "#ffffff" },
+  { body: "#f07d1a", shade: "#cf6410", mane: "#7a3a12", muzzle: "#ffd9b8", hoof: "#8a4a1c", ear: "#ffb27a", belly: "#ffe8d2", blush: "#e85a2a", nostril: "#c25a24", spot: "" },
+  { body: "#d93a3a", shade: "#b82c2c", mane: "#6e1420", muzzle: "#ffc4b8", hoof: "#7a1c28", ear: "#f28a8a", belly: "#ffe0d8", blush: "#e85a6e", nostril: "#a83a44", spot: "" },
+  { body: "#9a6ee0", shade: "#7e54c4", mane: "#4a2a7a", muzzle: "#e2d4fb", hoof: "#3e2470", ear: "#f0b8e8", belly: "#efe6fd", blush: "#d47ee8", nostril: "#7a54b8", spot: "#e2d4fb" },
+  { body: "#6e4aa8", shade: "#573a8a", mane: "#2e1c4e", muzzle: "#c4b2e8", hoof: "#241640", ear: "#c49ae0", belly: "#d9cdf2", blush: "#a87ed4", nostril: "#573a8a", spot: "" },
+  { body: "#4a90d9", shade: "#3572b8", mane: "#1e3e6e", muzzle: "#cfe6fb", hoof: "#1c3a66", ear: "#f0b8c4", belly: "#e2f0fd", blush: "#e88aa4", nostril: "#3572b8", spot: "" },
+  { body: "#2ab8a6", shade: "#1e9688", mane: "#0f5a52", muzzle: "#c8f2ec", hoof: "#0c4a44", ear: "#f7c4a8", belly: "#dcf7f2", blush: "#f09a7a", nostril: "#1e7a6e", spot: "#ffffff" },
+  { body: "#6ec24a", shade: "#54a038", mane: "#2e5a1c", muzzle: "#dcf2c8", hoof: "#28501a", ear: "#f7d4a8", belly: "#eaf7dc", blush: "#f09a7a", nostril: "#4a8a34", spot: "" },
+  { body: "#3a7a4a", shade: "#2c623a", mane: "#16301e", muzzle: "#b8dcc0", hoof: "#12281a", ear: "#e8b89a", belly: "#cfe8d4", blush: "#d47a6e", nostril: "#2c5a3a", spot: "" },
+  { body: "#b8d47a", shade: "#9ab85c", mane: "#5a7a2e", muzzle: "#f0f7dc", hoof: "#4e6a28", ear: "#f7c4a8", belly: "#f7fbe8", blush: "#f0a47a", nostril: "#7a9a44", spot: "" },
+  { body: "#a8e6d4", shade: "#86cbb6", mane: "#2e8a76", muzzle: "#f2fbf7", hoof: "#24705e", ear: "#f7b8c4", belly: "#ffffff", blush: "#f49ac1", nostril: "#4aa88e", spot: "" },
+  { body: "#a8d8f0", shade: "#86bce0", mane: "#3a6ea8", muzzle: "#f2f9fd", hoof: "#2e5a8a", ear: "#f7b8c4", belly: "#ffffff", blush: "#f49ac1", nostril: "#5a94c4", spot: "" },
+  { body: "#fbd0dc", shade: "#f0aec2", mane: "#c45a7e", muzzle: "#fff5f7", hoof: "#a84468", ear: "#f28cae", belly: "#ffffff", blush: "#ef7fa4", nostril: "#d45a7e", spot: "" },
+  { body: "#fbc4a0", shade: "#f0a67c", mane: "#b85a34", muzzle: "#fff0e2", hoof: "#9a4a28", ear: "#f28c6e", belly: "#fff7ee", blush: "#f07a4e", nostril: "#d47a4e", spot: "" },
+  { body: "#d9b48a", shade: "#c29a6a", mane: "#8a5f36", muzzle: "#f7e8d2", hoof: "#75502e", ear: "#e8a87a", belly: "#fbf2e2", blush: "#e88a5a", nostril: "#a87a4e", spot: "" },
+  { body: "#8e2f45", shade: "#74243a", mane: "#42101f", muzzle: "#e8b0bc", hoof: "#380e1a", ear: "#d47a8e", belly: "#f2ccd4", blush: "#c44a66", nostril: "#74243a", spot: "" },
+  { body: "#f7f7f7", shade: "#e0e0e0", mane: "#2b2b2b", muzzle: "#ffe3dc", hoof: "#2b2b2b", ear: "#f7b8c4", belly: "#ffffff", blush: "#f49ac1", nostril: "#e88a9a", spot: "#2b2b2b" },
 ] as const;
 // Standard gate cloth colours 1-8.
 const GATE_CLOTH = [
@@ -72,16 +94,20 @@ const reducedMotion = () =>
   typeof window !== "undefined" &&
   window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-// Static Japanese Q版 horse circular badge (2026-12-20, 主人):
-// big head, tiny body, clean dark outlines, soft cel shading
-// (flat colour + one shadow tone + highlights) — the same
-// drawing in adoption, stable, runner list, retired record and
-// the race, where only the badge's position moves, no animation
-// frames. The circle fills the square viewBox edge to edge with
-// a coloured ring, so there is no white border on any side; the
-// gate number rides on the saddle cloth. Memoized: the race
-// clock re-renders the dialog ~30x/sec and the eight badges
-// must not repaint with it.
+// Static Q版 side-view horse (2026-12-21, 主人's reference
+// picture): facing right, round head and body, four short
+// legs, thick near-black outline, flat colour, big cream
+// muzzle with two nostrils, one round eye, wavy forelock and
+// neck mane, hanging tail. No background disc or ring — the
+// SVG is transparent, so the panel/track shows through with
+// no white border on any side (checked on checkerboard and
+// dark grounds, all 24 coats). The same drawing serves
+// adoption, stable, runner list, retired record and the race;
+// in a race only its position moves (transform only, no
+// animation frames). A gate number rides on a small saddle
+// cloth in the standard gate colour. Memoized: the race clock
+// re-renders the dialog ~30x/sec and the horses must not
+// repaint with it.
 export const HorseFigure = memo(function HorseFigure({
   coat,
   gate,
@@ -93,113 +119,77 @@ export const HorseFigure = memo(function HorseFigure({
 }) {
   const c = COATS[coat % COATS.length] ?? COATS[0];
   const cloth = gate ? GATE_CLOTH[(gate - 1) % GATE_CLOTH.length] : null;
-  // Ring is always the same red (gate 1's cloth is white and
-  // must not read as a white border); the saddle carries the
-  // gate colour and number instead.
-  const ring = "#e5484d";
-  const saddle = cloth?.bg ?? "#e5484d";
-  const saddleFg = cloth?.fg ?? "#ffffff";
-  const line = "#5b3a2e";
-  const clipId = useId().replace(/[^a-zA-Z0-9]/g, "");
+  const line = "#161616";
+  const sw = 4;
+  // Far legs first (shaded), then near legs; each leg is a
+  // rounded stub with the lower segment in the hoof colour.
+  const legs = [
+    { x: 30, fill: c.shade },
+    { x: 72, fill: c.shade },
+    { x: 44, fill: c.body },
+    { x: 86, fill: c.body },
+  ];
   return (
-    <svg viewBox="0 0 100 100" className={className} role="img"
+    <svg viewBox="0 0 124 100" className={className} role="img"
       aria-label="Q版小馬">
-      <defs>
-        <clipPath id={clipId}>
-          <circle cx={50} cy={50} r={46} />
-        </clipPath>
-      </defs>
-      {/* badge disc + ring, edge to edge (no white border) */}
-      <circle cx={50} cy={50} r={48.5} fill="#fff3d9" />
-      <g clipPath={`url(#${clipId})`}>
-        <rect x={0} y={0} width={100} height={100} fill="#ffe9c4" />
-        <circle cx={50} cy={122} r={54} fill="#bfe6a8" />
-        {/* tiny body under the big head */}
-        <path fill={c.body} stroke={line} strokeWidth={2}
-          strokeLinejoin="round"
-          d="M30 84 Q30 72 50 72 Q70 72 70 84 Q70 93 50 93 Q30 93 30 84 Z" />
-        <path fill="#000000" opacity={0.1}
-          d="M58 73 Q70 75 70 84 Q70 93 56 93 Q62 84 58 73 Z" />
-        {/* tiny legs + hooves */}
-        <rect x={37} y={90} width={6} height={8} rx={3} fill={c.body}
-          stroke={line} strokeWidth={1.8} />
-        <rect x={57} y={90} width={6} height={8} rx={3} fill={c.body}
-          stroke={line} strokeWidth={1.8} />
-        <rect x={36.4} y={95.5} width={7.2} height={4} rx={2} fill={c.hoof} />
-        <rect x={56.4} y={95.5} width={7.2} height={4} rx={2} fill={c.hoof} />
-        {/* saddle cloth (gate colour + number in a race) */}
-        <path fill={saddle} stroke={line} strokeWidth={2}
-          strokeLinejoin="round"
-          d="M40 74 L60 74 L62 88 Q50 92 38 88 Z" />
-        {gate ? (
-          <text x={50} y={87} textAnchor="middle" fontSize={11}
-            fontWeight={900} fill={saddleFg}
+      {/* tail */}
+      <path fill={c.mane} stroke={line} strokeWidth={sw}
+        strokeLinejoin="round"
+        d="M34 38 C20 32 8 42 8 58 C8 72 13 84 21 86 C27 87 30 82 27 74 C25 66 27 56 34 50 Z" />
+      {/* legs + hooves */}
+      {legs.map((leg) => (
+        <g key={leg.x}>
+          <rect x={leg.x} y={60} width={13} height={34} rx={6}
+            fill={leg.fill} stroke={line} strokeWidth={sw} />
+          <path fill={c.hoof} stroke={line} strokeWidth={sw}
+            strokeLinejoin="round"
+            d={`M${leg.x} 82 L${leg.x + 13} 82 L${leg.x + 13} 88 Q${leg.x + 13} 94 ${leg.x + 7} 94 L${leg.x + 6} 94 Q${leg.x} 94 ${leg.x} 88 Z`} />
+        </g>
+      ))}
+      {/* body + neck + head, one silhouette */}
+      <path fill={c.body} stroke={line} strokeWidth={sw}
+        strokeLinejoin="round"
+        d="M80 12 Q100 6 112 20 Q121 33 118 50 Q115 64 103 68 Q96 71 90 72 L42 72 Q26 72 25 56 Q24 40 38 36 Q54 32 67 32 Q73 22 80 12 Z" />
+      {c.spot ? (
+        <>
+          <ellipse cx={38} cy={52} rx={9} ry={11} fill={c.spot} opacity={0.85} />
+          <ellipse cx={60} cy={62} rx={8} ry={7} fill={c.spot} opacity={0.7} />
+        </>
+      ) : null}
+      {/* belly patch */}
+      <path fill={c.belly} d="M54 66 Q62 63 70 66 Q68 70 62 70 Q56 70 54 66 Z" />
+      {/* saddle cloth with the gate number (race / runner list) */}
+      {cloth && gate ? (
+        <>
+          <path fill={cloth.bg} stroke={line} strokeWidth={sw}
+            strokeLinejoin="round"
+            d="M46 38 L70 38 L73 57 Q58 62 43 57 Z" />
+          <text x={58} y={55} textAnchor="middle" fontSize={16}
+            fontWeight={900} fill={cloth.fg}
             fontFamily="system-ui, sans-serif">{gate}</text>
-        ) : (
-          <path fill="#ffffff" opacity={0.85}
-            d="M50 77.5 L52 82 L56.5 82.2 L53 85 L54.2 89.2 L50 86.6 L45.8 89.2 L47 85 L43.5 82.2 L48 82 Z" />
-        )}
-        {/* tail tuft */}
-        <path fill={c.mane} stroke={line} strokeWidth={2}
-          strokeLinejoin="round"
-          d="M31 78 Q20 80 19 90 Q26 92 31 87 Z" />
-        {/* ears */}
-        <path fill={c.body} stroke={line} strokeWidth={2}
-          strokeLinejoin="round" d="M29 30 Q20 8 31 5 Q41 9 41 27 Z" />
-        <path fill={c.body} stroke={line} strokeWidth={2}
-          strokeLinejoin="round" d="M71 30 Q80 8 69 5 Q59 9 59 27 Z" />
-        <path fill="#f7b8c4" d="M30 25 Q25 13 31 11 Q37 14 37 24 Z" />
-        <path fill="#f7b8c4" d="M70 25 Q75 13 69 11 Q63 14 63 24 Z" />
-        {/* mane sides */}
-        <path fill={c.mane} stroke={line} strokeWidth={2}
-          strokeLinejoin="round"
-          d="M25 26 Q14 46 19 68 Q25 76 31 70 Q26 48 30 34 Z" />
-        <path fill={c.mane} stroke={line} strokeWidth={2}
-          strokeLinejoin="round"
-          d="M75 26 Q86 46 81 68 Q75 76 69 70 Q74 48 70 34 Z" />
-        {/* big head */}
-        <path fill={c.body} stroke={line} strokeWidth={2.2}
-          strokeLinejoin="round"
-          d="M50 14 Q73 14 75 40 Q76 60 65 72 Q57 80 50 80 Q43 80 35 72 Q24 60 25 40 Q27 14 50 14 Z" />
-        {/* cel shadow, right side of the face */}
-        <path fill="#000000" opacity={0.09}
-          d="M63 17 Q74 22 75 40 Q76 60 65 72 Q61 77 56 79 Q66 62 66 40 Q66 26 63 17 Z" />
-        {coat === 7 && (
-          <ellipse cx={35} cy={42} rx={10} ry={12} fill="#8a5a33" opacity={0.8} />
-        )}
-        {/* forelock tuft */}
-        <path fill={c.mane} stroke={line} strokeWidth={2}
-          strokeLinejoin="round"
-          d="M33 21 Q37 7 50 9 Q63 7 67 21 Q61 15 55.5 21 Q50 13 44.5 21 Q39 15 33 21 Z" />
-        <path fill="#ffffff" opacity={0.25}
-          d="M40 13 Q46 10 52 11 Q46 13 42 17 Z" />
-        {/* muzzle */}
-        <ellipse cx={50} cy={66} rx={16.5} ry={12} fill={c.muzzle}
-          stroke={line} strokeWidth={2} />
-        <ellipse cx={43.5} cy={64} rx={2.3} ry={3.1} fill="#7a4a3a" />
-        <ellipse cx={56.5} cy={64} rx={2.3} ry={3.1} fill="#7a4a3a" />
-        <path d="M44.5 71.5 Q50 75.5 55.5 71.5" stroke="#7a4a3a"
-          strokeWidth={2.2} fill="none" strokeLinecap="round" />
-        {/* big anime eyes + lashes */}
-        <ellipse cx={38} cy={45} rx={5} ry={7} fill="#2a1a22" />
-        <ellipse cx={62} cy={45} rx={5} ry={7} fill="#2a1a22" />
-        <circle cx={40} cy={41.8} r={2.1} fill="#ffffff" />
-        <circle cx={64} cy={41.8} r={2.1} fill="#ffffff" />
-        <circle cx={36.3} cy={48.6} r={1.1} fill="#ffffff" opacity={0.9} />
-        <circle cx={60.3} cy={48.6} r={1.1} fill="#ffffff" opacity={0.9} />
-        <path d="M32.5 37 Q38 33.8 43.5 37" stroke={line}
-          strokeWidth={2.2} fill="none" strokeLinecap="round" />
-        <path d="M56.5 37 Q62 33.8 67.5 37" stroke={line}
-          strokeWidth={2.2} fill="none" strokeLinecap="round" />
-        <path d="M33 39.5 L30.5 37.5" stroke={line} strokeWidth={2}
-          strokeLinecap="round" />
-        <path d="M67 39.5 L69.5 37.5" stroke={line} strokeWidth={2}
-          strokeLinecap="round" />
-        {/* blush */}
-        <ellipse cx={30.5} cy={56} rx={5.2} ry={3.2} fill="#f49ac1" opacity={0.8} />
-        <ellipse cx={69.5} cy={56} rx={5.2} ry={3.2} fill="#f49ac1" opacity={0.8} />
-      </g>
-      <circle cx={50} cy={50} r={47} fill="none" stroke={ring} strokeWidth={5} />
+        </>
+      ) : null}
+      {/* neck mane */}
+      <path fill={c.mane} stroke={line} strokeWidth={sw}
+        strokeLinejoin="round"
+        d="M78 10 C67 14 60 25 61 37 C61 43 65 48 69 46 C67 41 68 37 70 33 C70 40 73 44 76 44 C75 32 78 19 84 13 Z" />
+      {/* ear + inner ear */}
+      <path fill={c.body} stroke={line} strokeWidth={sw}
+        strokeLinejoin="round"
+        d="M71 18 Q66 1 77 0 Q88 1 87 16 Q79 11 71 18 Z" />
+      <path fill={c.ear} d="M74 14 Q72 5 77 4 Q82 5 82 13 Q78 10 74 14 Z" />
+      {/* wavy forelock */}
+      <path fill={c.mane} stroke={line} strokeWidth={sw}
+        strokeLinejoin="round"
+        d="M74 22 Q76 8 92 7 Q107 7 111 19 Q105 14 101 21 Q97 12 91 20 Q86 11 81 20 Q77 14 74 22 Z" />
+      {/* muzzle + nostrils */}
+      <ellipse cx={104} cy={50} rx={16} ry={12.5} fill={c.muzzle}
+        stroke={line} strokeWidth={sw} />
+      <ellipse cx={108} cy={49} rx={1.9} ry={2.6} fill={c.nostril} />
+      <ellipse cx={115} cy={48} rx={1.9} ry={2.6} fill={c.nostril} />
+      {/* round eye + cheek mark */}
+      <circle cx={84} cy={38} r={5} fill={line} />
+      <path fill={c.blush} d="M80 56 Q86 53 89 57 Q85 61 80 60 Z" />
     </svg>
   );
 });
@@ -757,7 +747,7 @@ export function HorseDialog({
           >
             {index + 1}
           </span>
-          <div className="w-[52px] shrink-0">
+          <div className="w-[64px] shrink-0">
             <HorseFigure coat={runner.coat} gate={index + 1} className="h-auto w-full" />
           </div>
           <div className="min-w-0 flex-1">
@@ -1461,7 +1451,7 @@ export function HorseDialog({
                           </span>
                         )}
                       </span>
-                      <div className="absolute top-[3px] z-[6] w-[40px] will-change-transform"
+                      <div className="absolute top-[4px] z-[6] w-[48px] will-change-transform"
                         style={{ left: `calc(2% + ${progress * 76}%)` }}>
                         <span className="absolute -bottom-0.5 left-1/2 h-2 w-9 -translate-x-1/2 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(0,0,0,0.32),transparent_70%)]" aria-hidden />
                         <HorseFigure coat={lane.coat} gate={lane.cardIndex + 1}
