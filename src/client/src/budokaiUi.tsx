@@ -1474,7 +1474,7 @@ function ArenaTab({ data, apply, onError, goContract, voiceOn }: {
           {battle.roundLabel}・第 {battle.turn} 回合
           {battle.frenzyMult > 1 && (
             <span className="ml-1.5 inline-block rounded-full bg-gradient-to-b from-[#c22f35] to-[#7a1420] px-2 py-0.5 align-middle text-[11px] font-black text-white shadow-[0_2px_10px_rgba(194,47,53,0.55)]">
-              {battle.frenzyMult >= 4 ? "極限領域" : "狂暴領域"} ×{battle.frenzyMult}
+              {battle.frenzyMult >= 4 ? "極限領域" : "狂暴領域"}
             </span>
           )}
         </p>
