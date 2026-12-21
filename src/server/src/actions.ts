@@ -88,6 +88,15 @@ import {
 MATCH3_MOVES, MATCH3_REWARD, finishMatch3Game, match3ForRoom,
 parseMatch3State,
 } from "./match3";
+import {
+BUDOKAI_REWARDS, MAX_SKILLS, REFRESH_COST, ROUND_LABELS, SHOP_REFRESH_COST,
+TRAIN_POINTS as BUDOKAI_TRAIN_POINTS, TRAIN_ROUNDS as BUDOKAI_TRAIN_ROUNDS,
+battleTurn, budokaiForRoom, ensureCandidates, ensureShops, equipmentById,
+parseBudokaiState, rarityLabel, rollCandidates, rollEquipStock,
+rollSkillStock, skillById, startBattle, trainRound,
+type BudokaiState, type Guardian, type RetiredRecord,
+} from "./budokai";
+
 
 const FRIENDS = ["後藤一里", "伊地知虹夏", "山田涼"] as const;
 type Friend = (typeof FRIENDS)[number];
@@ -775,6 +784,82 @@ const roomResponse = z.object({
     rewardNote: z.enum(["paid", "cooldown", "too-fast"]),
     bestScore: z.number(), newBest: z.boolean(),
     rewardReadyAt: z.string().nullable(),
+  }).nullable(),
+  // 異界・武鬥大會 (2026-12-21): 契約護道者（300人像池隨機10人、
+  // 資質F~SSS、鑽石契約）→10回合培養（每回合10點自己分配＋400
+  // 劍與魔法事件）→入圍賽起單淘汰手動戰鬥（攻擊/技能/防禦），贏得
+  // 鑽石（入圍賽無獎勵/512強1/256強5/128強10/64強20/32強40/16強70/8強110/4強160/奪冠250）、輸落敗引退、奪冠榮譽引退。裝備/技能物理魔法各
+  // 100、同系限定、鑽石購買；稀有度普通/高級/稀有/史詩/傳奇/神話，貨架一次 20 件、5 鑽刷新。
+  // 見 server/src/budokai.ts。
+  budokai: z.object({
+    introSeen: z.boolean(), refreshCost: z.number(),
+    shopRefreshCost: z.number(),
+    equipStock: z.array(z.string()), skillStock: z.array(z.string()),
+    trainRounds: z.number(), trainPoints: z.number(), maxSkills: z.number(),
+    roundLabels: z.array(z.string()),
+    rewards: z.array(z.number()),
+    candidates: z.array(z.object({
+      charId: z.number(), name: z.string(), gender: z.string(),
+      cls: z.enum(["physical", "magic"]), grade: z.string(), price: z.number(),
+      personality: z.string(),
+      stats: z.object({ hp: z.number(), atk: z.number(), def: z.number(), hit: z.number(), eva: z.number(), crit: z.number() }),
+    })),
+    guardian: z.object({
+      charId: z.number(), name: z.string(), gender: z.string(),
+      cls: z.enum(["physical", "magic"]), grade: z.string(),
+      personality: z.string(),
+      stats: z.object({ hp: z.number(), atk: z.number(), def: z.number(), hit: z.number(), eva: z.number(), crit: z.number() }),
+      effective: z.object({ hp: z.number(), atk: z.number(), def: z.number(), hit: z.number(), eva: z.number(), crit: z.number() }),
+      trainRound: z.number(), weaponId: z.string().nullable(),
+      armorId: z.string().nullable(), skillIds: z.array(z.string()),
+      wins: z.number(), ready: z.boolean(),
+    }).nullable(),
+    battle: z.object({
+      round: z.number(), roundLabel: z.string(), turn: z.number(),
+      opponent: z.object({
+        charId: z.number(), name: z.string(), gender: z.string(),
+        cls: z.enum(["physical", "magic"]), grade: z.string(),
+        personality: z.string(),
+        stats: z.object({ hp: z.number(), atk: z.number(), def: z.number(), hit: z.number(), eva: z.number(), crit: z.number() }),
+        skillIds: z.array(z.string()),
+        weaponName: z.string().nullable(), armorName: z.string().nullable(),
+      }),
+      playerHp: z.number(), playerMaxHp: z.number(), playerShield: z.number(),
+      oppHp: z.number(), oppMaxHp: z.number(), oppShield: z.number(),
+      cooldowns: z.record(z.string(), z.number()),
+      playerEffects: z.array(z.object({ label: z.string(), turns: z.number() })),
+      oppEffects: z.array(z.object({ label: z.string(), turns: z.number() })),
+    }).nullable(),
+    retired: z.array(z.object({
+      charId: z.number(), name: z.string(), gender: z.string(),
+      cls: z.enum(["physical", "magic"]), grade: z.string(),
+      result: z.string(), wins: z.number(), retiredAt: z.string(),
+    })),
+    totalContracts: z.number(), totalWins: z.number(), championships: z.number(),
+  }),
+  budokaiTrainResult: z.object({
+    round: z.number(), done: z.boolean(),
+    event: z.object({
+      title: z.string(), text: z.string(), stat: z.string(), delta: z.number(),
+    }),
+  }).nullable(),
+  budokaiBattleResult: z.object({
+    entries: z.array(z.object({
+      side: z.enum(["player", "opp", "sys"]), text: z.string(),
+      dmg: z.number().nullable(), crit: z.boolean(), miss: z.boolean(),
+      heal: z.number().nullable(),
+    })),
+    // 每行動一句的戰鬥紀錄總結 (2026-12-21 玄音指示)，entries
+    // 逐擊保留給特效演出、logLines 給紀錄區顯示。
+    logLines: z.array(z.object({
+      side: z.enum(["player", "opp", "sys"]), text: z.string(),
+      dmg: z.number().nullable(), crit: z.boolean(), miss: z.boolean(),
+      heal: z.number().nullable(),
+    })),
+    finished: z.boolean(), won: z.boolean(),
+    rewardDiamonds: z.number(),
+    retired: z.enum(["lose", "champion"]).nullable(),
+    roundLabel: z.string(),
   }).nullable(),
   log: z.array(
     z.object({ kind: z.string(), line: z.string(), created_at: z.string() }),
@@ -1771,7 +1856,7 @@ function festivalDef(id: string): EventDef | undefined {
 function findEvent(id: string): EventDef | undefined {
   return ALL_EVENTS.find((e) => e.id === id) ?? festivalDef(id) ?? forcedDef(id);
 }
-type Extras = Partial<Pick<Room, "walkResult" | "visitResult" | "newAchievements" | "coinGain" | "signinReward" | "dream" | "groupChat" | "growth" | "battleResult" | "statDecay" | "affectionDecay" | "shopResult" | "tarotFresh" | "slotResult" | "scratchResult" | "cardResult" | "cardResults" | "giftResult" | "rhythmResult" | "mahjongStart" | "mahjongResult" | "horseResult" | "horseTrainResult" | "match3Start" | "match3Result">>;
+type Extras = Partial<Pick<Room, "walkResult" | "visitResult" | "newAchievements" | "coinGain" | "signinReward" | "dream" | "groupChat" | "growth" | "battleResult" | "statDecay" | "affectionDecay" | "shopResult" | "tarotFresh" | "slotResult" | "scratchResult" | "cardResult" | "cardResults" | "giftResult" | "rhythmResult" | "mahjongStart" | "mahjongResult" | "horseResult" | "horseTrainResult" | "match3Start" | "match3Result" | "budokaiTrainResult" | "budokaiBattleResult">>;
 
 // Casino mood/energy effect (2026-12-12, tuned same day per user):
 // a miss — slot spin with no payout, or a scratch ticket with no
@@ -2206,6 +2291,9 @@ async function toRoom(
     match3: match3ForRoom(parseMatch3State(state.match3State), new Date()),
     match3Start: extra?.match3Start ?? null,
     match3Result: extra?.match3Result ?? null,
+    budokai: budokaiForRoom(parseBudokaiState(state.budokaiState)),
+    budokaiTrainResult: extra?.budokaiTrainResult ?? null,
+    budokaiBattleResult: extra?.budokaiBattleResult ?? null,
     log: logRows.map((r) => ({
       kind: r.kind,
       line: r.line,
@@ -2297,6 +2385,17 @@ export const Actions = {
         const ensured = ensureHorseCards(parseHorseState(state.horseState));
         if (ensured.changed) {
           state = { ...state, horseState: JSON.stringify(ensured.state) };
+        }
+      }
+      // 異界・武鬥大會 (2026-12-21): 契約候選 10 人同樣持久化，
+      // 重新整理不會重抽（刷新要付 5 鑽石走 budokaiRefresh）。
+      // 裝備屋/技能屋貨架各 20 件同理持久化（刷新走
+      // budokaiRefreshShop，第一批/換系別免費）。
+      {
+        const bs = parseBudokaiState(state.budokaiState);
+        const ensured = ensureShops(ensureCandidates(bs));
+        if (ensured !== bs) {
+          state = { ...state, budokaiState: JSON.stringify(ensured) };
         }
       }
       // 打歌／打牌期間不自動觸發 (2026-12-16): while 練團室 or
@@ -4288,6 +4387,370 @@ export const Actions = {
           rewardReadyAt: match3ForRoom(done.state, new Date()).rewardReadyAt,
         },
       });
+    },
+  }),
+  budokaiIntroSeen: defineAction({
+    description:
+      "異界夢境・武鬥大會首次進入的開場說明看過了（只顯示一次，之後不再跳）。",
+    request: z.object({}),
+    response: roomResponse,
+    async handler(ctx): Promise<Room> {
+      let state = decayed(await ensureState(ctx), new Date());
+      const bs = parseBudokaiState(state.budokaiState);
+      state = {
+        ...state,
+        budokaiState: JSON.stringify(ensureCandidates({ ...bs, introSeen: true })),
+      };
+      state = await save(ctx, state);
+      ctx.invalidateQueries();
+      return toRoom(ctx, state);
+    },
+  }),
+  budokaiRefresh: defineAction({
+    description:
+      "武鬥大會契約頁刷新候選：付 5 鑽石重抽隨機 10 人（300 人像池、資質隨機、名字隨機）。已有護道者時不能刷新。",
+    request: z.object({}),
+    response: roomResponse,
+    async handler(ctx): Promise<Room> {
+      let state = decayed(await ensureState(ctx), new Date());
+      const bs = parseBudokaiState(state.budokaiState);
+      if (bs.guardian) throw new Error(`已經和「${bs.guardian.name}」契約了，先培養他打完武鬥大會吧！`);
+      if (state.diamonds < REFRESH_COST) {
+        throw new Error(`鑽石不夠啦（目前 ${state.diamonds} 顆），刷新候選要 ${REFRESH_COST} 顆鑽石。`);
+      }
+      state = {
+        ...state, diamonds: state.diamonds - REFRESH_COST,
+        budokaiState: JSON.stringify({ ...bs, candidates: rollCandidates() }),
+      };
+      state = await save(ctx, state);
+      ctx.invalidateQueries();
+      return toRoom(ctx, state);
+    },
+  }),
+  budokaiContract: defineAction({
+    description:
+      "武鬥大會契約一位護道者：依資質付鑽石（F10/E20/D40/C60/B80/A100/S120/SS140/SSS160），手拿物理武器為物理系、手拿法杖為魔法系。契約後進入 10 回合培養，同時只能持有一位。",
+    request: z.object({ charId: z.number().int().min(0).max(299) }),
+    response: roomResponse,
+    async handler(ctx, args): Promise<Room> {
+      let state = decayed(await ensureState(ctx), new Date());
+      const bs = ensureCandidates(parseBudokaiState(state.budokaiState));
+      if (bs.guardian) throw new Error(`已經和「${bs.guardian.name}」契約了，一次只能培養一位護道者喔！`);
+      const cand = bs.candidates.find((c) => c.charId === args.charId);
+      if (!cand) throw new Error("這位不在契約名單裡喔，重新打開武鬥大會看看。");
+      if (state.diamonds < cand.price) {
+        throw new Error(`鑽石不夠啦（目前 ${state.diamonds} 顆），和資質 ${cand.grade} 的「${cand.name}」契約要 ${cand.price} 顆鑽石。`);
+      }
+      const guardian: Guardian = {
+        charId: cand.charId, name: cand.name, gender: cand.gender,
+        cls: cand.cls, grade: cand.grade, stats: cand.stats,
+        personality: cand.personality,
+        trainRound: 0, usedEvents: [], weaponId: null, armorId: null,
+        skillIds: [], wins: 0, contractedAt: new Date().toISOString(),
+      };
+      // 貨架依新護道者系別上架（同系沿用舊貨架、換系免費重抽）
+      const next: BudokaiState = ensureShops({
+        ...bs, guardian, candidates: [], battle: null,
+        totalContracts: bs.totalContracts + 1,
+      });
+      state = say(
+        { ...state, diamonds: state.diamonds - cand.price, budokaiState: JSON.stringify(next) },
+        { key: "budokai", speaker: "喜多郁代", zh: `和「${cand.name}」契約了！資質 ${cand.grade}、${cand.cls === "magic" ? "魔法系" : "物理系"}，接下來十回合好好培養他吧⚔️`, ja: "" },
+      );
+      state = await save(ctx, state);
+      await addLog(ctx, "budokai", `武鬥大會契約護道者「${cand.name}」（資質${cand.grade}、${cand.cls === "magic" ? "魔法系" : "物理系"}，${cand.price} 鑽石）`);
+      ctx.invalidateQueries();
+      return toRoom(ctx, state);
+    },
+  }),
+  budokaiTrain: defineAction({
+    description:
+      "武鬥大會培養一回合：10 點由玩家自己分配到血量/攻擊/防禦/命中/閃避/爆擊（每點血+30、攻+2、防+1.5、命中+1、閃避+1、爆擊+0.8（命中/閃避以10為基準、資質F起始8、C起始10、SSS起始15，下限0不出現負數）），分配完觸發一則劍與魔法事件（400 則不重複、依物理/魔法系抽、單一數值增減）。共 10 回合，養完從入圍賽開始打。",
+    request: z.object({
+      alloc: z.object({
+        hp: z.number().int().min(0).max(10), atk: z.number().int().min(0).max(10),
+        def: z.number().int().min(0).max(10), hit: z.number().int().min(0).max(10),
+        eva: z.number().int().min(0).max(10), crit: z.number().int().min(0).max(10),
+      }),
+    }),
+    response: roomResponse,
+    async handler(ctx, args): Promise<Room> {
+      let state = decayed(await ensureState(ctx), new Date());
+      const bs = parseBudokaiState(state.budokaiState);
+      const g = bs.guardian;
+      if (!g) throw new Error("還沒有護道者喔，先去契約頁挑一位吧！");
+      if (g.trainRound >= BUDOKAI_TRAIN_ROUNDS) throw new Error(`「${g.name}」已經培養完成了，去武鬥大會打入圍賽吧！`);
+      const total = Object.values(args.alloc).reduce((a, b) => a + b, 0);
+      if (total !== BUDOKAI_TRAIN_POINTS) {
+        throw new Error(`每回合要把 ${BUDOKAI_TRAIN_POINTS} 點全部分配完喔（目前分配了 ${total} 點）。`);
+      }
+      const { guardian, event } = trainRound(g, args.alloc);
+      const done = guardian.trainRound >= BUDOKAI_TRAIN_ROUNDS;
+      state = {
+        ...state,
+        budokaiState: JSON.stringify({ ...bs, guardian }),
+      };
+      if (done) {
+        state = say(state, { key: "budokai", speaker: "喜多郁代", zh: `「${g.name}」培養完成了！可以去挑戰武鬥大會入圍賽了，記得先買裝備和技能喔⚔️`, ja: "" });
+      }
+      state = await save(ctx, state);
+      ctx.invalidateQueries();
+      return toRoom(ctx, state, {
+        budokaiTrainResult: { round: guardian.trainRound, done, event },
+      });
+    },
+  }),
+  budokaiBuyEquipment: defineAction({
+    description:
+      "武鬥大會裝備屋買裝備：物理/魔法各 100 件（武器 50＋衣裝 50），依弱到強分普通/高級/稀有/史詩/傳奇/神話，貨架一次上架 20 件（武器衣裝各 10、越稀有越少出現，刷新換一批走 budokaiRefreshShop），只能買貨架上護道者同系的。同一角色武器與衣裝各只能買一次、裝備後鎖定無法更換（已裝備的部位不可再買，另一部位未裝仍可買），價格鑽石，加成依敘述對應六數值。",
+    request: z.object({ equipmentId: z.string().min(1).max(40) }),
+    response: roomResponse,
+    async handler(ctx, args): Promise<Room> {
+      let state = decayed(await ensureState(ctx), new Date());
+      const bs = ensureShops(parseBudokaiState(state.budokaiState));
+      const g = bs.guardian;
+      if (!g) throw new Error("還沒有護道者喔，先去契約一位再買裝備吧！");
+      if (bs.battle) throw new Error("戰鬥進行中不能換裝備喔，打完這一場再來！");
+      const item = equipmentById(args.equipmentId);
+      if (!item) throw new Error("找不到這件裝備喔。");
+      if (!bs.equipStock.includes(item.id)) {
+        throw new Error(`「${item.name}」不在目前的貨架上喔，刷新貨架看看會不會出現！`);
+      }
+      if (item.cls !== g.cls) {
+        throw new Error(`「${g.name}」是${g.cls === "magic" ? "魔法系" : "物理系"}，不能裝${item.cls === "magic" ? "魔法系" : "物理系"}的「${item.name}」喔！`);
+      }
+      const currentId = item.slot === "weapon" ? g.weaponId : g.armorId;
+      // 裝備鎖定（2026-12-21 玩家定案）：武器/衣裝各只能買一次，
+      // 裝備後無法更換；已裝備的部位直接擋下（舊存檔同樣鎖定）。
+      if (currentId) {
+        const slotLabel = item.slot === "weapon" ? "武器" : "衣裝";
+        throw new Error(currentId === item.id
+          ? `「${g.name}」已經裝著「${item.name}」了！`
+          : `「${g.name}」的${slotLabel}已經裝備好了，裝備後無法更換喔！`);
+      }
+      if (state.diamonds < item.price) {
+        throw new Error(`鑽石不夠啦（目前 ${state.diamonds} 顆），「${item.name}」要 ${item.price} 顆鑽石。`);
+      }
+      const guardian: Guardian = item.slot === "weapon"
+        ? { ...g, weaponId: item.id }
+        : { ...g, armorId: item.id };
+      state = {
+        ...state, diamonds: state.diamonds - item.price,
+        budokaiState: JSON.stringify({ ...bs, guardian }),
+      };
+      state = await save(ctx, state);
+      await addLog(ctx, "budokai", `武鬥大會「${g.name}」裝備${rarityLabel("equipment", item.price)}「${item.name}」（${item.price} 鑽石）`);
+      ctx.invalidateQueries();
+      return toRoom(ctx, state);
+    },
+  }),
+  budokaiBuySkill: defineAction({
+    description:
+      "武鬥大會技能屋買技能：物理/魔法各 100 招，依弱到強分普通/高級/稀有/史詩/傳奇/神話，貨架一次上架 20 招（越稀有越少出現，刷新換一批走 budokaiRefreshShop），只能買貨架上護道者同系的，每位最多學 4 招裝上使用，每招有回合冷卻（倍率傷害/連擊/補血/護盾/增益/弱化/持續傷害/斬殺/反擊/暈眩等），價格鑽石。",
+    request: z.object({ skillId: z.string().min(1).max(40) }),
+    response: roomResponse,
+    async handler(ctx, args): Promise<Room> {
+      let state = decayed(await ensureState(ctx), new Date());
+      const bs = ensureShops(parseBudokaiState(state.budokaiState));
+      const g = bs.guardian;
+      if (!g) throw new Error("還沒有護道者喔，先去契約一位再買技能吧！");
+      if (bs.battle) throw new Error("戰鬥進行中不能學技能喔，打完這一場再來！");
+      const skill = skillById(args.skillId);
+      if (!skill) throw new Error("找不到這招技能喔。");
+      if (!bs.skillStock.includes(skill.id)) {
+        throw new Error(`「${skill.name}」不在目前的貨架上喔，刷新貨架看看會不會出現！`);
+      }
+      if (skill.cls !== g.cls) {
+        throw new Error(`「${g.name}」是${g.cls === "magic" ? "魔法系" : "物理系"}，不能學${skill.cls === "magic" ? "魔法系" : "物理系"}的「${skill.name}」喔！`);
+      }
+      if (g.skillIds.includes(skill.id)) throw new Error(`「${g.name}」已經學會「${skill.name}」了！`);
+      if (g.skillIds.length >= MAX_SKILLS) {
+        throw new Error(`每位護道者最多學 ${MAX_SKILLS} 招，先遺忘一招再學新的吧！`);
+      }
+      if (state.diamonds < skill.price) {
+        throw new Error(`鑽石不夠啦（目前 ${state.diamonds} 顆），「${skill.name}」要 ${skill.price} 顆鑽石。`);
+      }
+      const guardian: Guardian = { ...g, skillIds: [...g.skillIds, skill.id] };
+      state = {
+        ...state, diamonds: state.diamonds - skill.price,
+        budokaiState: JSON.stringify({ ...bs, guardian }),
+      };
+      state = await save(ctx, state);
+      await addLog(ctx, "budokai", `武鬥大會「${g.name}」學會${rarityLabel("skill", skill.price)}技能「${skill.name}」（${skill.price} 鑽石）`);
+      ctx.invalidateQueries();
+      return toRoom(ctx, state);
+    },
+  }),
+  budokaiForgetSkill: defineAction({
+    description:
+      "武鬥大會遺忘一招已學技能（不退款），空出位置學別招；每位護道者最多同時裝 4 招。",
+    request: z.object({ skillId: z.string().min(1).max(40) }),
+    response: roomResponse,
+    async handler(ctx, args): Promise<Room> {
+      let state = decayed(await ensureState(ctx), new Date());
+      const bs = parseBudokaiState(state.budokaiState);
+      const g = bs.guardian;
+      if (!g) throw new Error("還沒有護道者喔。");
+      if (bs.battle) throw new Error("戰鬥進行中不能遺忘技能喔！");
+      if (!g.skillIds.includes(args.skillId)) throw new Error("沒有學這招喔。");
+      const guardian: Guardian = {
+        ...g, skillIds: g.skillIds.filter((id) => id !== args.skillId),
+      };
+      state = { ...state, budokaiState: JSON.stringify({ ...bs, guardian }) };
+      state = await save(ctx, state);
+      ctx.invalidateQueries();
+      return toRoom(ctx, state);
+    },
+  }),
+  budokaiRefreshShop: defineAction({
+    description:
+      "武鬥大會刷新裝備屋/技能屋貨架：付 5 鑽石把該店 20 件換一批（護道者同系、越稀有越少出現、已裝備/已學的不上架）。shop=equipment 刷裝備屋、skills 刷技能屋；第一批貨架免費。",
+    request: z.object({ shop: z.enum(["equipment", "skills"]) }),
+    response: roomResponse,
+    async handler(ctx, args): Promise<Room> {
+      let state = decayed(await ensureState(ctx), new Date());
+      const bs = ensureShops(parseBudokaiState(state.budokaiState));
+      const g = bs.guardian;
+      if (!g) throw new Error("還沒有護道者喔，先去契約一位，貨架會依他的系別上架！");
+      if (state.diamonds < SHOP_REFRESH_COST) {
+        throw new Error(`鑽石不夠啦（目前 ${state.diamonds} 顆），刷新貨架要 ${SHOP_REFRESH_COST} 顆鑽石。`);
+      }
+      const next: BudokaiState = args.shop === "equipment"
+        ? { ...bs, equipStock: rollEquipStock(g) }
+        : { ...bs, skillStock: rollSkillStock(g) };
+      state = {
+        ...state, diamonds: state.diamonds - SHOP_REFRESH_COST,
+        budokaiState: JSON.stringify(next),
+      };
+      state = await save(ctx, state);
+      ctx.invalidateQueries();
+      return toRoom(ctx, state);
+    },
+  }),
+  budokaiStartBattle: defineAction({
+    description:
+      "武鬥大會開打下一輪：培養完成的護道者從入圍賽單淘汰往冠軍打（入圍賽/512/256/128/64/32/16/8/4強/決賽共 10 輪），對手隨機產生、資質與裝備技能隨輪次漸強（對手技能入圍賽0~1招階梯上移、決賽4招）。手動戰鬥用 budokaiBattleMove 出招。",
+    request: z.object({}),
+    response: roomResponse,
+    async handler(ctx): Promise<Room> {
+      let state = decayed(await ensureState(ctx), new Date());
+      const bs = parseBudokaiState(state.budokaiState);
+      const g = bs.guardian;
+      if (!g) throw new Error("還沒有護道者喔，先去契約頁挑一位吧！");
+      if (g.trainRound < BUDOKAI_TRAIN_ROUNDS) {
+        throw new Error(`「${g.name}」還在培養中（第 ${g.trainRound}/${BUDOKAI_TRAIN_ROUNDS} 回合），養完才能參賽喔！`);
+      }
+      if (bs.battle) throw new Error("已經有一場戰鬥進行中了，先打完吧！");
+      const battle = startBattle(g, g.wins);
+      state = { ...state, budokaiState: JSON.stringify({ ...bs, battle }) };
+      state = await save(ctx, state);
+      ctx.invalidateQueries();
+      return toRoom(ctx, state);
+    },
+  }),
+  budokaiBattleMove: defineAction({
+    description:
+      "武鬥大會手動戰鬥出招一回合：move=attack 普通攻擊、defend 防禦（本回合受傷減半＋回復 1.5% 生命）、或已學技能 id（有冷卻）。對手 AI 隨後行動。每贏一場獎勵只有鑽石（入圍賽無獎勵、512強1鑽、256強5鑽、128強10鑽、64強20鑽、32強40鑽、16強70鑽、8強110鑽、4強160鑽、決賽奪冠250鑽）；輸任一場（含入圍賽）落敗引退、奪冠榮譽引退，之後可再契約新護道者。",
+    request: z.object({ move: z.string().min(1).max(40) }),
+    response: roomResponse,
+    async handler(ctx, args): Promise<Room> {
+      let state = decayed(await ensureState(ctx), new Date());
+      const bs = parseBudokaiState(state.budokaiState);
+      const g = bs.guardian;
+      const battle = bs.battle;
+      if (!g || !battle) throw new Error("目前沒有進行中的戰鬥喔，先按參賽開打吧！");
+      if (args.move !== "attack" && args.move !== "defend") {
+        if (!g.skillIds.includes(args.move)) throw new Error("這招還沒學喔，只能用已裝上的技能！");
+        const cd = battle.player.cooldowns[args.move] ?? 0;
+        if (cd > 0) throw new Error(`這招冷卻中，還要 ${cd} 回合才能再用！`);
+      }
+      const roundLabel = ROUND_LABELS[battle.round] ?? "";
+      const result = battleTurn(g, battle, args.move);
+      let next: BudokaiState = { ...bs, battle: result.battle };
+      let rewardDiamonds = 0;
+      let retired: "lose" | "champion" | null = null;
+      if (result.finished) {
+        if (result.won) {
+          rewardDiamonds = BUDOKAI_REWARDS[battle.round] ?? BUDOKAI_REWARDS[0]!;
+          state = { ...state, diamonds: state.diamonds + rewardDiamonds };
+          const wins = g.wins + 1;
+          if (battle.round >= ROUND_LABELS.length - 1) {
+            retired = "champion";
+            const record: RetiredRecord = {
+              charId: g.charId, name: g.name, cls: g.cls, grade: g.grade,
+              result: "榮譽引退", wins, retiredAt: new Date().toISOString(),
+            };
+            next = {
+              ...bs, guardian: null, battle: null,
+              candidates: rollCandidates(),
+              retired: [record, ...bs.retired].slice(0, 10),
+              totalWins: bs.totalWins + 1,
+              championships: bs.championships + 1,
+            };
+            state = say(state, { key: "budokai", speaker: "喜多郁代", zh: `冠軍！「${g.name}」拿下武鬥大會優勝，榮譽引退！獎勵 ${rewardDiamonds} 鑽石🏆`, ja: "" });
+            await addLog(ctx, "budokai", `武鬥大會「${g.name}」決賽獲勝奪冠，榮譽引退（+${rewardDiamonds} 鑽石）`);
+          } else {
+            next = {
+              ...bs, battle: null,
+              guardian: { ...g, wins },
+              totalWins: bs.totalWins + 1,
+            };
+            state = say(state, { key: "budokai", speaker: "喜多郁代", zh: rewardDiamonds > 0
+              ? `${roundLabel}贏了！「${g.name}」晉級${ROUND_LABELS[battle.round + 1]}，獎勵 ${rewardDiamonds} 鑽石⚔️`
+              : `${roundLabel}贏了！「${g.name}」晉級${ROUND_LABELS[battle.round + 1]}⚔️`, ja: "" });
+            await addLog(ctx, "budokai", `武鬥大會「${g.name}」${roundLabel}獲勝晉級（+${rewardDiamonds} 鑽石）`);
+          }
+        } else {
+          retired = "lose";
+          const record: RetiredRecord = {
+            charId: g.charId, name: g.name, cls: g.cls, grade: g.grade,
+            result: "落敗引退", wins: g.wins, retiredAt: new Date().toISOString(),
+          };
+          next = {
+            ...bs, guardian: null, battle: null,
+            candidates: rollCandidates(),
+            retired: [record, ...bs.retired].slice(0, 10),
+          };
+          state = say(state, { key: "budokai", speaker: "喜多郁代", zh: `「${g.name}」在${roundLabel}落敗了……辛苦了，落敗引退。可以再契約新的護道者重新挑戰喔。`, ja: "" });
+          await addLog(ctx, "budokai", `武鬥大會「${g.name}」${roundLabel}落敗引退（本屆 ${g.wins} 勝）`);
+        }
+      }
+      state = { ...state, budokaiState: JSON.stringify(next) };
+      state = await save(ctx, state);
+      ctx.invalidateQueries();
+      return toRoom(ctx, state, {
+        budokaiBattleResult: {
+          entries: result.entries, logLines: result.logLines,
+          finished: result.finished, won: result.won,
+          rewardDiamonds, retired, roundLabel,
+        },
+      });
+    },
+  }),
+  budokaiAbandon: defineAction({
+    description:
+      "武鬥大會解除契約：放棄目前的護道者（培養/裝備/技能投入不退款，記錄進引退名單），之後可重新契約。戰鬥進行中不能解除。",
+    request: z.object({}),
+    response: roomResponse,
+    async handler(ctx): Promise<Room> {
+      let state = decayed(await ensureState(ctx), new Date());
+      const bs = parseBudokaiState(state.budokaiState);
+      const g = bs.guardian;
+      if (!g) throw new Error("還沒有護道者喔。");
+      if (bs.battle) throw new Error("戰鬥進行中不能解除契約喔，先打完這一場！");
+      const record: RetiredRecord = {
+        charId: g.charId, name: g.name, cls: g.cls, grade: g.grade,
+        result: "解除契約", wins: g.wins, retiredAt: new Date().toISOString(),
+      };
+      const next: BudokaiState = {
+        ...bs, guardian: null, battle: null, candidates: rollCandidates(),
+        retired: [record, ...bs.retired].slice(0, 10),
+      };
+      state = { ...state, budokaiState: JSON.stringify(next) };
+      state = await save(ctx, state);
+      await addLog(ctx, "budokai", `武鬥大會解除與「${g.name}」的契約`);
+      ctx.invalidateQueries();
+      return toRoom(ctx, state);
     },
   }),
   refreshRoom: defineAction({

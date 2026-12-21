@@ -93,6 +93,15 @@ export const GIFT_CODES: GiftCodeDef[] = [
     message: "聖誕快樂，玩家！禮物包拆開啦，金幣和鑽石都閃閃發亮，今年也謝謝你陪著我！",
     reward: { coins: 2000, diamonds: 1000 },
   },
+  {
+    // Fourth code, designated by 玩家 on 2026-12-21 for the 異界
+    // 武鬥大會 launch: 1,000 diamonds only, claimable once
+    // (repeatable omitted = once).
+    code: "20261221",
+    title: "異界夢境大禮包",
+    message: "{name}{name}，異界的夢境大門打開啦！護道者們都在等你，這包鑽石拿去契約最強的那位吧！",
+    reward: { diamonds: 1000 },
+  },
 ];
 
 // Codes are matched forgivingly: full-width characters fold to
