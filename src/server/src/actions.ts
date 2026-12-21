@@ -4502,7 +4502,7 @@ export const Actions = {
   }),
   budokaiBuyEquipment: defineAction({
     description:
-      "武鬥大會裝備屋買裝備：物理/魔法各 100 件（武器 50＋衣裝 50），依弱到強分普通/高級/稀有/史詩/傳奇/神話，貨架一次上架 20 件（武器衣裝各 10、越稀有越少出現，刷新換一批走 budokaiRefreshShop），只能買貨架上護道者同系的。同一角色武器與衣裝各只能買一次、裝備後鎖定無法更換（已裝備的部位不可再買，另一部位未裝仍可買），價格鑽石，加成依敘述對應六數值。",
+      "武鬥大會裝備屋買裝備：物理/魔法各 200 件（武器 100＋衣裝 100），依弱到強分普通/高級/稀有/史詩/傳奇/神話，貨架一次上架 20 件（武器衣裝各 10、越稀有越少出現，刷新換一批走 budokaiRefreshShop），只能買貨架上護道者同系的。同一角色武器與衣裝各只能買一次、裝備後鎖定無法更換（已裝備的部位不可再買，另一部位未裝仍可買），價格鑽石，加成依敘述對應六數值。",
     request: z.object({ equipmentId: z.string().min(1).max(40) }),
     response: roomResponse,
     async handler(ctx, args): Promise<Room> {
@@ -4546,7 +4546,7 @@ export const Actions = {
   }),
   budokaiBuySkill: defineAction({
     description:
-      "武鬥大會技能屋買技能：物理/魔法各 100 招，依弱到強分普通/高級/稀有/史詩/傳奇/神話，貨架一次上架 20 招（越稀有越少出現，刷新換一批走 budokaiRefreshShop），只能買貨架上護道者同系的，每位最多學 4 招裝上使用，每招有回合冷卻（倍率傷害/連擊/補血/護盾/增益/弱化/持續傷害/斬殺/反擊/暈眩等），價格鑽石。",
+      "武鬥大會技能屋買技能：物理/魔法各 200 招，依弱到強分普通/高級/稀有/史詩/傳奇/神話，貨架一次上架 20 招（越稀有越少出現，刷新換一批走 budokaiRefreshShop），只能買貨架上護道者同系的，每位最多學 4 招裝上使用，每招有回合冷卻（倍率傷害/連擊/補血/護盾/增益/弱化/持續傷害/斬殺/反擊/暈眩等），價格鑽石。",
     request: z.object({ skillId: z.string().min(1).max(40) }),
     response: roomResponse,
     async handler(ctx, args): Promise<Room> {

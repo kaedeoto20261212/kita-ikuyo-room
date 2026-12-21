@@ -46,69 +46,110 @@ export interface SkillFxInfo {
   form?: PhysicalForm;
 }
 
-// 200 招逐招元素對照（2026-12-21 盤點名稱敘述分類；測試覆蓋
-// 全 200 招皆有分類、不重複）。改技能名要回來核對這張表。
+// 400 招逐招元素對照（2026-12-21 盤點名稱敘述分類；同日技能
+// 擴充 v2 物理/魔法各加 100 招＋舊稀有招改名，特效分類同步；
+// 測試覆蓋全 400 招皆有分類、不重複）。改技能名要回來核對這張表。
 const ELEMENT_SKILL_IDS: Record<SkillElement, string[]> = {
   light: [
-    "phys_010", "phys_049", "phys_079",
-    "mag_008", "mag_022", "mag_025", "mag_027", "mag_031", "mag_041",
+    "mag_008", "mag_022", "mag_025", "mag_027", "mag_029", "mag_031",
     "mag_049", "mag_052", "mag_056", "mag_061", "mag_075", "mag_093",
+    "mag_108", "mag_125", "mag_128", "mag_130", "mag_143", "mag_156",
+    "mag_161", "mag_164", "mag_186", "phys_010", "phys_075", "phys_079",
+    "phys_130", "phys_162", "phys_166", "phys_185",
   ],
   dark: [
-    "phys_009", "phys_015", "phys_024", "phys_033", "phys_036", "phys_037",
-    "phys_039", "phys_042", "phys_057", "phys_059", "phys_089", "phys_090",
-    "phys_091",
     "mag_006", "mag_007", "mag_009", "mag_010", "mag_013", "mag_020",
     "mag_024", "mag_035", "mag_038", "mag_048", "mag_059", "mag_060",
     "mag_063", "mag_064", "mag_066", "mag_069", "mag_071", "mag_073",
     "mag_078", "mag_083", "mag_087", "mag_088", "mag_089", "mag_090",
-    "mag_091",
+    "mag_091", "mag_107", "mag_112", "mag_120", "mag_136", "mag_144",
+    "mag_166", "mag_168", "mag_170", "mag_174", "mag_176", "mag_178",
+    "mag_179", "mag_187", "mag_188", "mag_190", "mag_191", "phys_009",
+    "phys_015", "phys_024", "phys_033", "phys_036", "phys_037", "phys_039",
+    "phys_042", "phys_057", "phys_059", "phys_061", "phys_087", "phys_089",
+    "phys_090", "phys_091", "phys_109", "phys_114", "phys_122", "phys_137",
+    "phys_144", "phys_149", "phys_156", "phys_165", "phys_168", "phys_188",
+    "phys_190", "phys_191", "phys_195",
   ],
   fire: [
-    "phys_047", "phys_072",
-    "mag_001", "mag_017", "mag_046", "mag_080", "mag_085",
+    "mag_001", "mag_017", "mag_046", "mag_080", "mag_085", "mag_101",
+    "mag_109", "mag_113", "mag_115", "mag_122", "mag_132", "mag_137",
+    "mag_152", "mag_184", "phys_026", "phys_047", "phys_072", "phys_106",
+    "phys_113", "phys_120", "phys_134", "phys_152", "phys_155",
   ],
-  ice: ["mag_002", "mag_018", "mag_053", "mag_076", "mag_081", "mag_098"],
-  lightning: ["phys_022", "mag_003", "mag_014", "mag_019", "mag_084", "mag_099"],
+  ice: [
+    "mag_002", "mag_018", "mag_053", "mag_076", "mag_081", "mag_098",
+    "mag_102", "mag_110", "mag_116", "mag_123", "mag_160", "mag_173",
+    "mag_198", "phys_107", "phys_119", "phys_135", "phys_150", "phys_161",
+  ],
+  lightning: [
+    "mag_003", "mag_014", "mag_019", "mag_084", "mag_099", "mag_106",
+    "mag_118", "mag_142", "mag_153", "mag_194", "mag_199", "phys_022",
+    "phys_099", "phys_108", "phys_121", "phys_142", "phys_173", "phys_194",
+    "phys_198", "phys_200",
+  ],
   wind: [
-    "phys_002", "phys_003", "phys_004", "phys_006", "phys_017", "phys_018",
-    "phys_023", "phys_026", "phys_038", "phys_040", "phys_058", "phys_094",
-    "mag_029", "mag_040",
+    "mag_040", "mag_103", "mag_117", "mag_129", "mag_146", "mag_159",
+    "mag_183", "phys_002", "phys_003", "phys_004", "phys_006", "phys_011",
+    "phys_017", "phys_018", "phys_023", "phys_032", "phys_038", "phys_040",
+    "phys_058", "phys_094", "phys_096", "phys_104", "phys_112", "phys_118",
+    "phys_145", "phys_146", "phys_148", "phys_193",
   ],
-  water: ["phys_020", "phys_095", "mag_026", "mag_039", "mag_042", "mag_057"],
+  water: [
+    "mag_026", "mag_039", "mag_042", "mag_057", "mag_104", "mag_119",
+    "mag_126", "mag_145", "mag_148", "mag_158", "mag_163", "mag_181",
+    "phys_020", "phys_034", "phys_095", "phys_123", "phys_127", "phys_147",
+    "phys_184",
+  ],
   earth: [
-    "phys_005", "phys_008", "phys_012", "phys_052", "phys_056", "phys_065",
-    "phys_067", "phys_076", "phys_097", "phys_100",
-    "mag_051", "mag_054", "mag_058",
+    "mag_051", "mag_054", "mag_058", "mag_105", "mag_157", "mag_167",
+    "mag_182", "phys_005", "phys_008", "phys_012", "phys_052", "phys_054",
+    "phys_056", "phys_065", "phys_067", "phys_076", "phys_097", "phys_100",
+    "phys_103", "phys_110", "phys_158", "phys_160", "phys_163", "phys_171",
+    "phys_174", "phys_186", "phys_197", "phys_199",
   ],
-  poison: ["phys_081", "phys_084", "mag_062", "mag_065", "mag_082", "mag_086"],
+  poison: [
+    "mag_062", "mag_065", "mag_082", "mag_086", "mag_133", "mag_134",
+    "mag_138", "mag_169", "mag_172", "phys_081", "phys_084", "phys_133",
+    "phys_136", "phys_138", "phys_167", "phys_172",
+  ],
   blood: [
-    "phys_028", "phys_031", "phys_044", "phys_046", "phys_064", "phys_068",
-    "phys_069", "phys_070", "phys_071", "phys_073", "phys_080", "phys_082",
-    "phys_083", "phys_085", "phys_086", "phys_087",
-    "mag_068", "mag_070",
+    "mag_068", "mag_070", "mag_135", "mag_175", "mag_177", "mag_180",
+    "phys_028", "phys_029", "phys_031", "phys_044", "phys_046", "phys_049",
+    "phys_064", "phys_068", "phys_069", "phys_070", "phys_071", "phys_073",
+    "phys_080", "phys_082", "phys_083", "phys_085", "phys_086", "phys_111",
+    "phys_132", "phys_154", "phys_175", "phys_176", "phys_177", "phys_178",
+    "phys_179", "phys_180", "phys_189",
   ],
   star: [
     "mag_004", "mag_016", "mag_030", "mag_032", "mag_033", "mag_036",
-    "mag_037", "mag_043", "mag_047", "mag_055", "mag_077", "mag_096",
+    "mag_037", "mag_041", "mag_043", "mag_047", "mag_050", "mag_055",
+    "mag_074", "mag_077", "mag_096", "mag_111", "mag_121", "mag_124",
+    "mag_139", "mag_141", "mag_149", "mag_155", "mag_185", "mag_195",
+    "phys_143",
   ],
   nature: [
-    "phys_007", "phys_011", "phys_013", "phys_014", "phys_025", "phys_030",
-    "phys_032", "phys_035", "phys_043", "phys_054",
-    "mag_028", "mag_095",
+    "mag_028", "mag_095", "mag_127", "mag_131", "mag_162", "mag_192",
+    "phys_007", "phys_013", "phys_014", "phys_025", "phys_030", "phys_035",
+    "phys_043", "phys_125", "phys_126", "phys_128", "phys_129", "phys_131",
+    "phys_141", "phys_181",
   ],
   arcane: [
     "mag_005", "mag_011", "mag_012", "mag_015", "mag_023", "mag_034",
-    "mag_044", "mag_045", "mag_050", "mag_067", "mag_072", "mag_074",
-    "mag_079", "mag_092", "mag_094", "mag_097", "mag_100",
+    "mag_044", "mag_045", "mag_067", "mag_072", "mag_079", "mag_092",
+    "mag_094", "mag_097", "mag_100", "mag_114", "mag_140", "mag_147",
+    "mag_150", "mag_151", "mag_154", "mag_165", "mag_171", "mag_189",
+    "mag_193", "mag_196", "mag_197", "mag_200", "phys_196",
   ],
   steel: [
-    "phys_001", "phys_016", "phys_019", "phys_021", "phys_027", "phys_029",
-    "phys_034", "phys_041", "phys_045", "phys_048", "phys_050", "phys_051",
-    "phys_053", "phys_055", "phys_060", "phys_061", "phys_062", "phys_063",
-    "phys_066", "phys_074", "phys_075", "phys_077", "phys_078", "phys_088",
-    "phys_092", "phys_093", "phys_096", "phys_098", "phys_099",
-    "mag_021",
+    "mag_021", "phys_001", "phys_016", "phys_019", "phys_021", "phys_027",
+    "phys_041", "phys_045", "phys_048", "phys_050", "phys_051", "phys_053",
+    "phys_055", "phys_060", "phys_062", "phys_063", "phys_066", "phys_074",
+    "phys_077", "phys_078", "phys_088", "phys_092", "phys_093", "phys_098",
+    "phys_101", "phys_102", "phys_105", "phys_115", "phys_116", "phys_117",
+    "phys_124", "phys_139", "phys_140", "phys_151", "phys_153", "phys_157",
+    "phys_159", "phys_164", "phys_169", "phys_170", "phys_182", "phys_183",
+    "phys_187", "phys_192",
   ],
 };
 export const SKILL_ELEMENT_BY_ID = new Map<string, SkillElement>(
@@ -119,43 +160,66 @@ export function skillElementOf(id: string, cls: "physical" | "magic"): SkillElem
   return SKILL_ELEMENT_BY_ID.get(id) ?? (cls === "magic" ? "arcane" : "steel");
 }
 
-// 物理 100 招逐招造型對照（2026-12-21 盤點名稱敘述分類；
-// 測試覆蓋全 100 招皆有造型、不重複）。
+// 物理 200 招逐招造型對照（2026-12-21 盤點名稱敘述分類；
+// 技能擴充 v2 後測試覆蓋全 200 招皆有造型、不重複）。
 const FORM_SKILL_IDS: Record<PhysicalForm, string[]> = {
   thrust: [
     "phys_003", "phys_006", "phys_009", "phys_010", "phys_011", "phys_063",
     "phys_064", "phys_070", "phys_082", "phys_083", "phys_084", "phys_086",
-    "phys_089", "phys_100",
+    "phys_089", "phys_100", "phys_101", "phys_107", "phys_108", "phys_135",
+    "phys_136", "phys_138", "phys_169", "phys_175", "phys_177", "phys_187",
+    "phys_188", "phys_191",
   ],
   slash: [
     "phys_013", "phys_061", "phys_062", "phys_066", "phys_068", "phys_069",
     "phys_071", "phys_072", "phys_073", "phys_080", "phys_081", "phys_085",
-    "phys_087",
+    "phys_087", "phys_102", "phys_106", "phys_111", "phys_113", "phys_132",
+    "phys_133", "phys_134", "phys_137", "phys_170", "phys_172", "phys_176",
+    "phys_178", "phys_179", "phys_189", "phys_190",
   ],
-  cross: ["phys_019"],
-  spin: ["phys_004", "phys_007", "phys_016", "phys_018", "phys_023", "phys_090"],
-  multi: ["phys_015", "phys_017", "phys_020", "phys_021", "phys_022", "phys_024"],
+  cross: ["phys_019", "phys_115"],
+  spin: [
+    "phys_004", "phys_007", "phys_016", "phys_018", "phys_023", "phys_090",
+    "phys_105", "phys_117",
+  ],
+  multi: [
+    "phys_015", "phys_017", "phys_020", "phys_021", "phys_022", "phys_024",
+    "phys_116", "phys_118", "phys_119", "phys_120", "phys_121", "phys_122",
+    "phys_123", "phys_124",
+  ],
   heavy: [
     "phys_001", "phys_005", "phys_008", "phys_012", "phys_014", "phys_065",
-    "phys_067", "phys_088", "phys_097", "phys_099",
+    "phys_067", "phys_088", "phys_097", "phys_099", "phys_103", "phys_110",
+    "phys_114", "phys_171", "phys_173", "phys_174", "phys_197", "phys_198",
+    "phys_199", "phys_200",
   ],
-  wave: ["phys_002", "phys_091"],
+  wave: ["phys_002", "phys_091", "phys_109", "phys_112", "phys_180"],
   guard: [
     "phys_050", "phys_051", "phys_052", "phys_053", "phys_054", "phys_055",
     "phys_074", "phys_075", "phys_076", "phys_077", "phys_078", "phys_079",
-    "phys_092", "phys_093", "phys_095", "phys_096", "phys_098",
+    "phys_092", "phys_093", "phys_095", "phys_096", "phys_098", "phys_131",
+    "phys_157", "phys_158", "phys_159", "phys_160", "phys_161", "phys_162",
+    "phys_181", "phys_182", "phys_183", "phys_184", "phys_185", "phys_186",
+    "phys_192", "phys_193", "phys_194", "phys_195", "phys_196",
   ],
   stance: [
     "phys_025", "phys_026", "phys_027", "phys_028", "phys_029", "phys_030",
     "phys_031", "phys_032", "phys_033", "phys_034", "phys_035", "phys_036",
     "phys_037", "phys_044", "phys_045", "phys_046", "phys_047", "phys_048",
-    "phys_049",
+    "phys_049", "phys_125", "phys_126", "phys_127", "phys_128", "phys_129",
+    "phys_130", "phys_139", "phys_140", "phys_141", "phys_142", "phys_143",
+    "phys_144", "phys_151", "phys_152", "phys_153", "phys_154", "phys_155",
+    "phys_156",
   ],
   dash: [
     "phys_038", "phys_039", "phys_040", "phys_041", "phys_042", "phys_043",
-    "phys_057", "phys_058", "phys_060", "phys_094",
+    "phys_057", "phys_058", "phys_060", "phys_094", "phys_104", "phys_145",
+    "phys_146", "phys_147", "phys_148", "phys_149", "phys_150", "phys_168",
   ],
-  scatter: ["phys_056", "phys_059"],
+  scatter: [
+    "phys_056", "phys_059", "phys_163", "phys_164", "phys_165", "phys_166",
+    "phys_167",
+  ],
 };
 export const PHYSICAL_FORM_BY_ID = new Map<string, PhysicalForm>(
   (Object.entries(FORM_SKILL_IDS) as [PhysicalForm, string[]][])
