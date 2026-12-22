@@ -92,7 +92,7 @@ parseMatch3State,
 import {
 BUDOKAI_REWARDS, MAX_SKILLS, REFRESH_COST, ROUND_LABELS, SHOP_REFRESH_COST,
 TRAIN_POINTS as BUDOKAI_TRAIN_POINTS, TRAIN_ROUNDS as BUDOKAI_TRAIN_ROUNDS,
-battleTurn, budokaiForRoom, ensureCandidates, ensureShops, equipmentById,
+battleTurn, budokaiForRoom, bumpGradeUsage, ensureCandidates, ensureShops, equipmentById,
 parseBudokaiState, rarityLabel, rollCandidates, rollEquipStock,
 rollSkillStock, skillById, startBattle, trainRound,
 type BudokaiState, type Guardian, type RetiredRecord,
@@ -833,9 +833,15 @@ const roomResponse = z.object({
       oppEffects: z.array(z.object({ label: z.string(), turns: z.number() })),
     }).nullable(),
     retired: z.array(z.object({
-      charId: z.number(), name: z.string(), gender: z.string(),
+      charId: z.number(), name: z.string(),
       cls: z.enum(["physical", "magic"]), grade: z.string(),
       result: z.string(), wins: z.number(), retiredAt: z.string(),
+    })),
+    // 各資質使用紀錄累計（2026-12-22）：F→SSS，uses=契約次數、
+    // wins=勝場、battles=出戰場次；使用率/勝率 client 計算。
+    gradeUsage: z.array(z.object({
+      grade: z.string(), uses: z.number(),
+      wins: z.number(), battles: z.number(),
     })),
     totalContracts: z.number(), totalWins: z.number(), championships: z.number(),
   }),
@@ -4459,6 +4465,8 @@ export const Actions = {
       // 貨架依新護道者系別上架（同系沿用舊貨架、換系免費重抽）
       const next: BudokaiState = ensureShops({
         ...bs, guardian, candidates: [], battle: null,
+        // 各資質使用紀錄：契約即使用 +1（2026-12-22）
+        gradeUsage: bumpGradeUsage(bs.gradeUsage, cand.grade, { uses: 1 }),
         totalContracts: bs.totalContracts + 1,
       });
       state = say(
@@ -4678,6 +4686,11 @@ export const Actions = {
       let rewardDiamonds = 0;
       let retired: "lose" | "champion" | null = null;
       if (result.finished) {
+        // 各資質使用紀錄：每場結算出戰 +1、贏再勝場 +1（2026-12-22）
+        const gradeUsage = bumpGradeUsage(
+          bs.gradeUsage, g.grade,
+          result.won ? { wins: 1, battles: 1 } : { battles: 1 },
+        );
         if (result.won) {
           rewardDiamonds = BUDOKAI_REWARDS[battle.round] ?? BUDOKAI_REWARDS[0]!;
           state = { ...state, diamonds: state.diamonds + rewardDiamonds };
@@ -4692,6 +4705,7 @@ export const Actions = {
               ...bs, guardian: null, battle: null,
               candidates: rollCandidates(),
               retired: [record, ...bs.retired].slice(0, 10),
+              gradeUsage,
               totalWins: bs.totalWins + 1,
               championships: bs.championships + 1,
             };
@@ -4701,6 +4715,7 @@ export const Actions = {
             next = {
               ...bs, battle: null,
               guardian: { ...g, wins },
+              gradeUsage,
               totalWins: bs.totalWins + 1,
             };
             state = say(state, { key: "budokai", speaker: "喜多郁代", zh: rewardDiamonds > 0
@@ -4718,6 +4733,7 @@ export const Actions = {
             ...bs, guardian: null, battle: null,
             candidates: rollCandidates(),
             retired: [record, ...bs.retired].slice(0, 10),
+            gradeUsage,
           };
           state = say(state, { key: "budokai", speaker: "喜多郁代", zh: `「${g.name}」在${roundLabel}落敗了……辛苦了，落敗引退。可以再契約新的護道者重新挑戰喔。`, ja: "" });
           await addLog(ctx, "budokai", `武鬥大會「${g.name}」${roundLabel}落敗引退（本屆 ${g.wins} 勝）`);

@@ -80,6 +80,15 @@
 // 勝），紀錄一句說明，獎勵/引退流程照常。超過 99 回合的
 // 舊進行中戰鬥下一回合先補上領域翻倍、結算後即強制判定，
 // 不必重開。第 49 回合前數值與改版前完全一致。
+//
+// 各資質使用紀錄 (2026-12-22 玩家指示)：引退紀錄只顯示角色名＋
+// 資質（系別/性別標籤隱藏），最下方加各資質使用率/勝率。
+// gradeUsage 累計各資質使用次數（契約一位 +1）/勝場/出戰場次
+// （每場戰鬥結算 +1 場、贏再 +1 勝），使用率=該資質使用次數/
+// 總使用次數、勝率=勝場/出戰場次。引退紀錄只留最新 10 筆，
+// 故累計另存不隨引退截斷；舊存檔無 gradeUsage 時由現有引退
+// 紀錄＋目前護道者推算（落敗引退出戰=勝場+1、榮譽/解除=勝場），
+// 之後契約/戰鬥結算即時累計並隨存檔持久化，不壞舊檔。
 
 import {
 BUDOKAI_CHARS,
@@ -191,6 +200,76 @@ export interface RetiredRecord {
   wins: number; retiredAt: string;
 }
 
+// 各資質使用紀錄累計（2026-12-22）：uses=契約次數、
+// wins=累計勝場、battles=累計出戰場次（勝+敗）。
+export interface GradeUsage { uses: number; wins: number; battles: number }
+export type GradeUsageMap = Record<string, GradeUsage>;
+
+export const emptyGradeUsage = (): GradeUsageMap =>
+  Object.fromEntries(GRADES.map((g) => [g.grade, { uses: 0, wins: 0, battles: 0 }]));
+
+const saneCount = (v: unknown): number =>
+  typeof v === "number" && Number.isFinite(v) ? Math.max(0, Math.floor(v)) : 0;
+
+/** 已存 gradeUsage 正規化：只認 F~SSS、缺漏補 0、負數/非數夾 0。 */
+export function normalizeGradeUsage(raw: unknown): GradeUsageMap {
+  const out = emptyGradeUsage();
+  if (raw && typeof raw === "object") {
+    for (const g of GRADES) {
+      const v = (raw as Record<string, Partial<GradeUsage> | undefined>)[g.grade];
+      if (v && typeof v === "object") {
+        out[g.grade] = {
+          uses: saneCount(v.uses), wins: saneCount(v.wins),
+          battles: Math.max(saneCount(v.battles), saneCount(v.wins)),
+        };
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * 舊存檔無 gradeUsage 時推算：現有引退紀錄（最新 10 筆）每筆
+ * 使用 +1、勝場 += wins、出戰 += wins +（落敗引退再 +1 敗場）；
+ * 目前護道者使用 +1、勝場/出戰 += 目前勝場（尚未落敗）。
+ * guardianWins 傳轉換前原值，避免前期輪次 +4 對齊灌水勝場。
+ */
+export function seedGradeUsage(
+  retired: RetiredRecord[],
+  guardian: { grade: string; wins: number } | null,
+): GradeUsageMap {
+  const out = emptyGradeUsage();
+  const add = (grade: string, uses: number, wins: number, battles: number) => {
+    const cur = out[grade];
+    if (!cur) return;
+    cur.uses += uses; cur.wins += wins; cur.battles += battles;
+  };
+  for (const r of retired) {
+    const wins = saneCount(r.wins);
+    add(r.grade, 1, wins, wins + (r.result === "落敗引退" ? 1 : 0));
+  }
+  if (guardian) {
+    const wins = saneCount(guardian.wins);
+    add(guardian.grade, 1, wins, wins);
+  }
+  return out;
+}
+
+/** 累計一筆（契約 uses+1／戰鬥結算 battles+1、贏再 wins+1），回傳新 map。 */
+export function bumpGradeUsage(
+  usage: GradeUsageMap, grade: string, delta: Partial<GradeUsage>,
+): GradeUsageMap {
+  const cur = usage[grade] ?? { uses: 0, wins: 0, battles: 0 };
+  return {
+    ...emptyGradeUsage(), ...usage,
+    [grade]: {
+      uses: cur.uses + (delta.uses ?? 0),
+      wins: cur.wins + (delta.wins ?? 0),
+      battles: cur.battles + (delta.battles ?? 0),
+    },
+  };
+}
+
 type EffectKind =
   | "atkPct" | "defPct" | "critBonus" | "evaBonus" | "hitBonus"
   | "dmgRed" | "counter" | "hitPen" | "critPen" | "defPen"
@@ -220,6 +299,9 @@ export interface BudokaiState {
   guardian: Guardian | null;
   battle: BattleState | null;
   retired: RetiredRecord[];
+  // 各資質使用紀錄累計（2026-12-22）：契約/戰鬥結算即時累計，
+  // 不隨引退紀錄最新 10 筆截斷；舊存檔 parse 時推算補齊。
+  gradeUsage: GradeUsageMap;
   totalContracts: number; totalWins: number; championships: number;
   // 裝備屋/技能屋貨架（2026-12-21）：各 20 件 id，依 stockCls
   // 系別上架；護道者換系別時免費重抽、刷新付鑽石換一批。
@@ -243,7 +325,8 @@ export interface BudokaiState {
 export function parseBudokaiState(raw: string | null): BudokaiState {
   const empty: BudokaiState = {
     introSeen: false, candidates: [], guardian: null, battle: null,
-    retired: [], totalContracts: 0, totalWins: 0, championships: 0,
+    retired: [], gradeUsage: emptyGradeUsage(),
+    totalContracts: 0, totalWins: 0, championships: 0,
     equipStock: [], skillStock: [], stockCls: null,
     hitEvaBase10: true, hpScale2: true, earlyRoundsV2: true,
   };
@@ -297,6 +380,16 @@ export function parseBudokaiState(raw: string | null): BudokaiState {
       // 玩家定案）：新增時 actions 已 slice(0,10)，舊存檔超過
       // 10 筆在載入時截斷保留最新 10（清單新→舊排序）。
       ...empty, ...p, retired: (p.retired ?? []).slice(0, 10),
+      // 各資質使用紀錄（2026-12-22）：有累計欄位就正規化沿用；
+      // 舊存檔無此欄位由現有引退紀錄＋目前護道者推算（護道者
+      // 勝場用前期輪次 +4 對齊前的原值），隨下一次存檔持久化，
+      // 未持久化前每次 parse 推算結果一致、不疊加。
+      gradeUsage: p.gradeUsage
+        ? normalizeGradeUsage(p.gradeUsage)
+        : seedGradeUsage(
+            (p.retired ?? []).slice(0, 10),
+            p.guardian ? { grade: p.guardian.grade, wins: p.guardian.wins } : null,
+          ),
       candidates: (p.candidates ?? []).map((c) => hpShift(shift(fill(c)))),
       guardian: p.guardian
         ? {
@@ -1223,9 +1316,14 @@ export function budokaiForRoom(state: BudokaiState) {
           })),
         }
       : null,
-    // 引退紀錄性別由 charId 回查（舊存檔紀錄無 gender 欄位）
-    retired: s.retired.map((r) => ({
-      ...r, gender: BUDOKAI_CHARS[r.charId]?.gender ?? "female",
+    // 引退紀錄只顯示角色名＋資質（2026-12-22 玩家指示隱藏
+    // 系別/性別標籤）；cls 仍隨資料送出供人像元件型別使用。
+    retired: s.retired,
+    // 各資質使用紀錄（2026-12-22）：F→SSS 順序，使用率/勝率
+    // 由 client 以 uses/總 uses、wins/battles 計算顯示。
+    gradeUsage: GRADES.map((g) => ({
+      grade: g.grade,
+      ...(s.gradeUsage[g.grade] ?? { uses: 0, wins: 0, battles: 0 }),
     })),
     totalContracts: s.totalContracts,
     totalWins: s.totalWins,

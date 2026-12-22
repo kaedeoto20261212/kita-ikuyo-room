@@ -496,7 +496,7 @@ function ContractTab({ data, apply, onError, goArena }: {
             </div>
           ))}
         </div>
-        {bd.retired.length > 0 && <RetiredList bd={bd} />}
+        {(bd.retired.length > 0 || bd.gradeUsage.some((u) => u.uses > 0)) && <RetiredList bd={bd} />}
       </div>
     );
   }
@@ -602,30 +602,76 @@ function ContractTab({ data, apply, onError, goArena }: {
           </button>
         )
       )}
-      {bd.retired.length > 0 && <RetiredList bd={bd} />}
+      {(bd.retired.length > 0 || bd.gradeUsage.some((u) => u.uses > 0)) && <RetiredList bd={bd} />}
     </div>
   );
 }
 
+// 引退紀錄（2026-12-22 玩家指示）：角色只顯示名字＋資質
+// （物理系/魔法系與性別標籤隱藏），最下面加各資質使用紀錄：
+// 使用率=該資質使用次數/總使用次數、勝率=勝場/出戰場次，
+// 累計由伺服器 gradeUsage 提供（舊存檔推算補齊）。
+const fmtPct = (num: number, den: number): string => {
+  if (den <= 0) return "—";
+  const v = Math.round((num / den) * 1000) / 10;
+  return `${Number.isInteger(v) ? v : v.toFixed(1)}%`;
+};
+
 function RetiredList({ bd }: { bd: Budokai }) {
+  const totalUses = bd.gradeUsage.reduce((a, u) => a + u.uses, 0);
   return (
     <div className={PANEL}>
       <p className="text-sm font-black text-[#c9c9cf]">引退紀錄</p>
+      {bd.retired.length > 0 && (
+        <div className="mt-2 space-y-1.5">
+          {bd.retired.map((r, i) => (
+            <div key={`${r.retiredAt}-${i}`} className="flex items-center gap-2 rounded-xl bg-white/[0.04] px-2.5 py-1.5">
+              <FighterPortrait
+                charId={r.charId} cls={r.cls} alt={r.name} lazy
+                className="aspect-[1/2] h-12 w-6 shrink-0 rounded-lg"
+              />
+              <span className="font-black">{r.name}</span>
+              <GradeBadge grade={r.grade} />
+              <span className="flex-1 text-right text-xs font-bold text-[#9d9da6]">
+                {r.wins} 勝・{r.result}
+              </span>
+              {r.result === "榮譽引退" && <Crown size={15} className="text-[#e8c476]" aria-hidden />}
+            </div>
+          ))}
+        </div>
+      )}
+      <p className="mt-3.5 text-sm font-black text-[#c9c9cf]">使用紀錄</p>
       <div className="mt-2 space-y-1.5">
-        {bd.retired.map((r, i) => (
-          <div key={`${r.retiredAt}-${i}`} className="flex items-center gap-2 rounded-xl bg-white/[0.04] px-2.5 py-1.5">
-            <FighterPortrait
-              charId={r.charId} cls={r.cls} alt={r.name} lazy
-              className="aspect-[1/2] h-12 w-6 shrink-0 rounded-lg"
-            />
-            <span className="font-black">{r.name}</span>
-            <GradeBadge grade={r.grade} />
-            <ClsBadge cls={r.cls} />
-            <GenderBadge gender={r.gender} />
-            <span className="flex-1 text-right text-xs font-bold text-[#9d9da6]">
-              {r.wins} 勝・{r.result}
+        <div className="grid grid-cols-[2.75rem_1fr_3.25rem_3.25rem] items-center gap-2 px-2.5 text-[11px] font-black text-[#7c7c85]">
+          <span>資質</span>
+          <span className="text-right">使用率</span>
+          <span className="text-right">次數</span>
+          <span className="text-right">勝率</span>
+        </div>
+        {bd.gradeUsage.map((u) => (
+          <div
+            key={u.grade}
+            className={`grid grid-cols-[2.75rem_1fr_3.25rem_3.25rem] items-center gap-2 rounded-xl bg-white/[0.04] px-2.5 py-1.5 ${
+              u.uses === 0 ? "opacity-45" : ""}`}
+          >
+            <span><GradeBadge grade={u.grade} /></span>
+            <span className="flex items-center gap-1.5">
+              <span className="h-2 flex-1 overflow-hidden rounded-full bg-black/50">
+                <span
+                  className="block h-full rounded-full bg-gradient-to-r from-[#8a6a2a] to-[#e8c476]"
+                  style={{ width: `${totalUses > 0 ? (u.uses / totalUses) * 100 : 0}%` }}
+                />
+              </span>
+              <span className="w-11 shrink-0 text-right text-xs font-black tabular-nums text-[#f2f2f4]">
+                {fmtPct(u.uses, totalUses)}
+              </span>
             </span>
-            {r.result === "榮譽引退" && <Crown size={15} className="text-[#e8c476]" aria-hidden />}
+            <span className="text-right text-xs font-bold tabular-nums text-[#9d9da6]">
+              {u.uses} 次
+            </span>
+            <span className="text-right text-xs font-black tabular-nums text-[#f2f2f4]">
+              {fmtPct(u.wins, u.battles)}
+            </span>
           </div>
         ))}
       </div>
@@ -1456,7 +1502,7 @@ function ArenaTab({ data, apply, onError, goContract, voiceOn }: {
             還沒有護道者，先去契約一位
           </button>
         )}
-        {bd.retired.length > 0 && <RetiredList bd={bd} />}
+        {(bd.retired.length > 0 || bd.gradeUsage.some((u) => u.uses > 0)) && <RetiredList bd={bd} />}
       </div>
     );
   }
