@@ -89,6 +89,15 @@
 // 故累計另存不隨引退截斷；舊存檔無 gradeUsage 時由現有引退
 // 紀錄＋目前護道者推算（落敗引退出戰=勝場+1、榮譽/解除=勝場），
 // 之後契約/戰鬥結算即時累計並隨存檔持久化，不壞舊檔。
+//
+// 同資質數值隨機分配 (2026-12-22 玩家指示)：同資質不再人人
+// 同一組起始數值。總預算以加點換算 POINT_VALUE 正規化（血30/
+// 攻2/防1.5/命1/閃1/爆0.8 每點，不把原始數字直接相加），
+// 每項先抽基準 0.8~1.2 倍、再等比縮放回該資質原總預算、
+// 單項夾在基準 ±25% 內（殘差再分配），平均值與改版前基準
+// 相同、總預算固定（僅四捨五入小誤差），不整體變強/變弱。
+// 適用新生成的契約候選人（刷新重抽）與新對手；已契約/養成
+// 中/引退與已出現的候選人數值不改寫，舊存檔相容。
 
 import {
 BUDOKAI_CHARS,
@@ -429,6 +438,63 @@ function rollGrade(weights?: number[]): GradeDef {
   return GRADES[GRADES.length - 1]!;
 }
 
+/**
+ * 數值總預算（加點等值點數）：六項各除以 POINT_VALUE 再相加。
+ * 血量尺度與其他項不同，必須這樣正規化才可比較/守恆，
+ * 不可把原始數字直接相加。
+ */
+export const statPointBudget = (s: BudokaiStats): number =>
+  STAT_KEYS.reduce((a, k) => a + s[k] / POINT_VALUE[k], 0);
+
+// 同資質隨機分配範圍 (2026-12-22 玩家指示)：每項先抽基準的
+// 0.8~1.2 倍，再等比縮放回該資質原總預算；縮放後單項硬夾在
+// 基準 ±25% 內（避免極端爆擊/命中/閃避或單項歸零），夾掉的
+// 殘差依基準比例再分配給還有空間的項目，總預算守恆、平均
+// 與原基準相同。命中/閃避仍以 10 為基準顯示、無負數（下限
+// 基準×0.75 > 0），爆擊顯示不帶 % 的既有規則不變。
+export const STAT_ROLL_MIN = 0.8;
+export const STAT_ROLL_MAX = 1.2;
+export const STAT_ROLL_CAP = 0.25;
+
+/** 新生成角色的起始數值：同資質總預算固定、六項分配隨機。 */
+export function rollGradeStats(
+  grade: GradeDef | string,
+  rng: () => number = Math.random,
+): BudokaiStats {
+  const base = (typeof grade === "string" ? gradeDef(grade) : grade).stats;
+  const baseP = {} as Record<StatKey, number>;
+  for (const k of STAT_KEYS) baseP[k] = base[k] / POINT_VALUE[k];
+  const budget = STAT_KEYS.reduce((a, k) => a + baseP[k], 0);
+  const p = {} as Record<StatKey, number>;
+  for (const k of STAT_KEYS) {
+    p[k] = baseP[k] * (STAT_ROLL_MIN + rng() * (STAT_ROLL_MAX - STAT_ROLL_MIN));
+  }
+  const scale = budget / STAT_KEYS.reduce((a, k) => a + p[k], 0);
+  for (const k of STAT_KEYS) p[k] *= scale;
+  // 夾 ±25% 後把殘差再分配，迭代到總預算守恆（通常 1~2 輪）。
+  for (let iter = 0; iter < 12; iter++) {
+    for (const k of STAT_KEYS) {
+      p[k] = Math.min(
+        baseP[k] * (1 + STAT_ROLL_CAP),
+        Math.max(baseP[k] * (1 - STAT_ROLL_CAP), p[k]),
+      );
+    }
+    const residual = budget - STAT_KEYS.reduce((a, k) => a + p[k], 0);
+    if (Math.abs(residual) < 1e-9) break;
+    const eligible = STAT_KEYS.filter((k) =>
+      residual > 0
+        ? p[k] < baseP[k] * (1 + STAT_ROLL_CAP) - 1e-9
+        : p[k] > baseP[k] * (1 - STAT_ROLL_CAP) + 1e-9,
+    );
+    if (eligible.length === 0) break;
+    const denom = eligible.reduce((a, k) => a + baseP[k], 0);
+    for (const k of eligible) p[k] += (residual * baseP[k]) / denom;
+  }
+  const out = {} as BudokaiStats;
+  for (const k of STAT_KEYS) out[k] = round1(p[k] * POINT_VALUE[k]);
+  return out;
+}
+
 /** S/SS/SSS 名字固定只用 1~2 個字（2026-12-21 玩家指定）；F~A 維持 1~4 字隨機。 */
 const isTopGrade = (grade: string) => grade === "S" || grade === "SS" || grade === "SSS";
 
@@ -461,7 +527,7 @@ export function rollCandidates(): Candidate[] {
     return {
       charId: ch.id, name: names[i] ?? "無名", gender: ch.gender,
       cls: ch.cls as BudokaiCls, grade: g.grade, price: g.price,
-      stats: { ...g.stats }, personality: ch.personality,
+      stats: rollGradeStats(g), personality: ch.personality,
     };
   });
 }
@@ -665,7 +731,7 @@ export function rollOpponent(round: number, excludeName: string): Opponent {
   const ch = pick(BUDOKAI_CHARS);
   const cls = ch.cls as BudokaiCls;
   const g = rollGrade(OPP_GRADE_WEIGHTS[round]);
-  const stats = { ...g.stats };
+  const stats = rollGradeStats(g);
   // 隨機加點（點數隨輪次增加，後段超過玩家培養滿的 100 點）
   const trainPoints = OPP_TRAIN_POINTS[round] ?? 100;
   const weights = STAT_KEYS.map(() => 0.3 + Math.random());

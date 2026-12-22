@@ -49,6 +49,12 @@ const STAT_ROWS: { key: StatKey; label: string; per: string }[] = [
   { key: "eva", label: "閃避", per: "+1" },
   { key: "crit", label: "爆擊", per: "+0.8" },
 ];
+// 資質高低（2026-12-22 玩家指示）：契約候選由上往下高資質到
+// 低資質（SSS 最上、F 最下）；裝備屋/技能屋同理由上往下高稀有
+// 到低稀有（稀有度依價格分階，價格高→低即稀有度高→低）。
+const GRADE_RANK: Record<string, number> = {
+  F: 0, E: 1, D: 2, C: 3, B: 4, A: 5, S: 6, SS: 7, SSS: 8,
+};
 const GRADE_STYLE: Record<string, string> = {
   F: "bg-[#4a4458] text-[#cfc8de]", E: "bg-[#3f5a4a] text-[#b8e6cc]",
   D: "bg-[#2f5a6e] text-[#b8e2f2]", C: "bg-[#3a4a8a] text-[#c4d2ff]",
@@ -458,6 +464,11 @@ function ContractTab({ data, apply, onError, goArena }: {
   });
   const spent = Object.values(alloc).reduce((a, b) => a + b, 0);
   const busy = contract.isPending || refresh.isPending || train.isPending || abandon.isPending;
+  // 契約候選高資質到低資質（2026-12-22 玩家指示）；同資質維持
+  // 原隨機順序（sort 穩定）。契約以 charId 識別，排序不影響結算。
+  const sortedCandidates = [...bd.candidates].sort(
+    (a, b) => (GRADE_RANK[b.grade] ?? -1) - (GRADE_RANK[a.grade] ?? -1),
+  );
 
   if (!g) {
     return (
@@ -473,7 +484,7 @@ function ContractTab({ data, apply, onError, goArena }: {
           </button>
         </div>
         <div className="grid grid-cols-2 gap-2.5">
-          {bd.candidates.map((c) => (
+          {sortedCandidates.map((c) => (
             <div key={c.charId} className={`${PANEL} flex h-full flex-col`}>
               <FighterPortrait
                 charId={c.charId} cls={c.cls} alt={`候選人${c.name}`} lazy
@@ -1136,21 +1147,45 @@ function preloadPortrait(charId: number) {
  * 是整張卡片），置中位移放內層避免被動畫 transform 覆蓋跳位；
  * 特效覆蓋層定位在卡片上（children 為卡片的同層、與卡片同
  * 尺寸，傷害數字不被卡片 overflow 裁掉）。 */
-function StageFighter({ charId, name, flip, side, wrapRef, children }: {
+function StageFighter({ charId, name, flip, side, wrapRef, pose = "normal", instant = false, children }: {
   charId: number; name: string; flip?: boolean; side: "left" | "right";
-  wrapRef: RefObject<HTMLDivElement | null>; children?: ReactNode;
+  wrapRef: RefObject<HTMLDivElement | null>;
+  // 奪冠演出 (2026-12-22 玩家指示)：champion 滑至舞台中央置中
+  // 放大（高 62%→86%）、vanished 敗者原地消散消失；instant 為
+  // 點按跳過演出時直接跳到最終姿態不跑過渡。
+  pose?: "normal" | "champion" | "vanished"; instant?: boolean;
+  children?: ReactNode;
 }) {
+  const poseClass = pose === "champion"
+    ? "bottom-[4%] left-1/2 z-10 h-[86%] opacity-100"
+    : pose === "vanished"
+      ? `bottom-[6%] h-[62%] opacity-0 ${side === "left" ? "left-[23%]" : "left-[77%]"}`
+      : `bottom-[6%] h-[62%] opacity-100 ${side === "left" ? "left-[23%]" : "left-[77%]"}`;
   return (
     <div
       ref={wrapRef}
-      className={`absolute bottom-[6%] aspect-[1/2] h-[62%] ${side === "left" ? "left-[23%]" : "left-[77%]"}`}
+      aria-hidden={pose === "vanished" || undefined}
+      className={`absolute aspect-[1/2] ${poseClass} ${pose === "vanished" ? "pointer-events-none" : ""}`}
+      style={{
+        transition: instant
+          ? "none"
+          : "left .95s cubic-bezier(.22,1,.36,1), height .95s cubic-bezier(.22,1,.36,1), bottom .95s cubic-bezier(.22,1,.36,1), opacity .65s ease-out, filter .8s ease-out",
+        ...(pose === "champion"
+          ? { filter: "drop-shadow(0 0 22px rgba(245,197,66,.55))" }
+          : pose === "vanished"
+            ? { filter: "blur(6px) saturate(.3) brightness(1.6)" }
+            : {}),
+      }}
     >
       <div className="absolute inset-0 -translate-x-1/2">
         <div
           aria-hidden
           className="absolute -bottom-1 left-1/2 h-3 w-[88%] -translate-x-1/2 rounded-[100%] bg-black/45 blur-[3px]"
         />
-        <div className="relative h-full w-full overflow-hidden rounded-xl border border-[#9c9ca4]/40 bg-[#303030] shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_10px_24px_rgba(0,0,0,0.55)]">
+        <div className={`relative h-full w-full overflow-hidden rounded-xl border bg-[#303030] ${
+          pose === "champion"
+            ? "border-[#e8c476]/90 shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_0_0_1px_rgba(232,196,118,.45),0_14px_34px_rgba(0,0,0,0.6),0_0_34px_rgba(245,197,66,.45)]"
+            : "border-[#9c9ca4]/40 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_10px_24px_rgba(0,0,0,0.55)]"}`}>
           <img
             src={BUDOKAI_PORTRAITS[charId]} alt={name} draggable={false}
             className={`relative h-full w-full select-none object-contain ${flip ? "-scale-x-100" : ""}`}
@@ -1162,15 +1197,98 @@ function StageFighter({ charId, name, flip, side, wrapRef, children }: {
   );
 }
 
+/** 奪冠皇冠加身演出 (2026-12-22 玩家指示)：決賽獲勝、終局
+ * 命中特效演完後啟動，約 5 秒——敗者卡片消散、冠軍滑至舞台
+ * 中央置中放大（StageFighter pose），金色光芒旋轉＋上升星屑
+ * ＋金箔飄落，皇冠自上方降下加身（約 1.7 秒落定＋閃光衝擊
+ * 波＋震動），右側直行「最強者！」逐字浮現。演出結束後冠軍
+ * tableau（置中大卡＋皇冠＋直行字＋光芒餘暉）保留到離開，
+ * 結算面板按鈕才解鎖；點按舞台可跳過（skipped 時所有動畫
+ * 直接跳到最終狀態）。粒子位置以固定公式生成、每次相同，
+ * 只動 transform/opacity，手機效能優先；reduced-motion 時
+ * 靜態呈現最終 tableau、演出時間縮短（ArenaTab 控制）。 */
+const CHAMP_SPARKS = Array.from({ length: 30 }, (_, i) => ({
+  left: 6 + ((i * 37) % 88),
+  size: 4 + ((i * 29) % 6),
+  delay: ((i * 53) % 34) / 10,
+  dur: 1.7 + ((i * 31) % 12) / 10,
+  dx: ((i * 41) % 61) - 30,
+}));
+const CHAMP_CONFETTI = Array.from({ length: 20 }, (_, i) => ({
+  left: 4 + ((i * 47) % 92),
+  w: 5 + ((i * 17) % 5),
+  delay: 0.4 + ((i * 43) % 30) / 10,
+  dur: 2.3 + ((i * 23) % 12) / 10,
+  sway: 14 + ((i * 19) % 26),
+  color: ["#f6c453", "#ffe9a8", "#e8a33d", "#fff6d8", "#d97706"][i % 5] ?? "#f6c453",
+}));
+function ChampionCelebration({ skipped }: { skipped: boolean }) {
+  return (
+    <div aria-hidden className={skipped ? "bdk-champ-skip" : undefined}>
+      {/* 後層：暗角＋旋轉金色光芒＋冠軍背後光暈＋衝擊波（在人物卡之下） */}
+      <div className="pointer-events-none absolute inset-0 z-[5]">
+        <div className="bdk-champ-vignette" />
+        <div className="bdk-champ-rays" />
+        <div className="bdk-champ-halo" />
+        <div className="bdk-champ-ring" style={{ animationDelay: ".15s" }} />
+        <div className="bdk-champ-ring" style={{ animationDelay: "1.62s" }} />
+        <div className="bdk-champ-flash" />
+      </div>
+      {/* 前層：星屑、金箔、皇冠、直行字（在人物卡之上） */}
+      <div className="pointer-events-none absolute inset-0 z-20">
+        {CHAMP_SPARKS.map((p, i) => (
+          <span
+            key={`s${i}`} className="bdk-champ-spark"
+            style={{
+              left: `${p.left}%`, width: p.size, height: p.size,
+              animationDelay: `${p.delay}s`, animationDuration: `${p.dur}s`,
+              "--dx": `${p.dx}px`,
+            } as CSSProperties}
+          />
+        ))}
+        {CHAMP_CONFETTI.map((p, i) => (
+          <span
+            key={`c${i}`} className="bdk-champ-confetti"
+            style={{
+              left: `${p.left}%`, width: p.w, height: p.w * 1.7,
+              background: p.color,
+              animationDelay: `${p.delay}s`, animationDuration: `${p.dur}s`,
+              "--sway": `${p.sway}px`,
+            } as CSSProperties}
+          />
+        ))}
+        <div className="bdk-champ-crown">
+          <div className="bdk-champ-crown-bob">
+            <Crown
+              size={60} strokeWidth={1.7} aria-hidden
+              className="fill-[#f6c453] text-[#92400e]"
+            />
+          </div>
+          <span className="bdk-champ-crown-star" style={{ left: "-16%", top: "6%", animationDelay: "1.7s" }} />
+          <span className="bdk-champ-crown-star" style={{ right: "-18%", top: "18%", animationDelay: "1.95s", width: 13, height: 13 }} />
+          <span className="bdk-champ-crown-star" style={{ left: "42%", top: "-14%", animationDelay: "2.2s", width: 11, height: 11 }} />
+        </div>
+        <div className="bdk-champ-side-line" />
+        <p className="bdk-champ-vertical">
+          {["最", "強", "者", "！"].map((ch, i) => (
+            <span key={ch} style={{ animationDelay: `${1.85 + i * 0.32}s` }}>{ch}</span>
+          ))}
+        </p>
+      </div>
+    </div>
+  );
+}
+
 /** 舞台下方固定資訊區：名字/資質、系別/性別/個性、血條、效果
  * 列皆固定高度，左右等高、手機不溢出（效果列空著也占高）。 */
-function FighterInfo({ name, grade, cls, gender, personality, hp, max, shield, effects, effectClass }: {
+function FighterInfo({ name, grade, cls, gender, personality, hp, max, shield, effects, effectClass, className = "" }: {
   name: string; grade: string; cls: Cls; gender?: string; personality?: string;
   hp: number; max: number; shield: number;
   effects: { label: string; turns: number }[]; effectClass: string;
+  className?: string;
 }) {
   return (
-    <div className={PANEL}>
+    <div className={`${PANEL} transition-[opacity,filter] duration-700 ${className}`}>
       <NameBadges name={name} grade={grade} cls={cls} gender={gender} personality={personality} />
       <div className="mt-1.5">
         <HpBar hp={hp} max={max} shield={shield} />
@@ -1207,6 +1325,34 @@ function ArenaTab({ data, apply, onError, goContract, voiceOn }: {
   // 只第一擊全套。逐擊演出但總長壓在約 1.6 秒內不拖節奏。
   const [fx, setFx] = useState<(HitFx & { key: number; durMs: number }) | null>(null);
   const [fxBusy, setFxBusy] = useState(false);
+  // 奪冠皇冠加身演出 (2026-12-22 玩家指示)：決賽獲勝後先等
+  // 終局命中特效演完（championReady 由特效序列結束時點亮），
+  // 再播約 5 秒演出（敗者消散、冠軍置中放大、皇冠加身、
+  // 直行「最強者！」）；演完或點按舞台跳過（celebrationDone）
+  // 後結算按鈕才解鎖，冠軍 tableau 保留。換場/出招時重置。
+  const [championReady, setChampionReady] = useState(false);
+  const [celebrationDone, setCelebrationDone] = useState(false);
+  const [celebrationSkipped, setCelebrationSkipped] = useState(false);
+  const resetCelebration = () => {
+    setChampionReady(false); setCelebrationDone(false); setCelebrationSkipped(false);
+  };
+  const voiceOnRef = useRef(voiceOn);
+  voiceOnRef.current = voiceOn;
+  const championResult = !!lastResult?.finished && lastResult.retired === "champion";
+  const celebrationActive = championResult && championReady;
+  const celebrationPlaying = celebrationActive && !celebrationDone;
+  const skipCelebration = () => { setCelebrationSkipped(true); setCelebrationDone(true); };
+  // 演出約 5 秒（reduced-motion 縮為 1.2 秒靜態 tableau）；
+  // 皇冠落定（約 1.65 秒）時小震動，跟大聲音開關。
+  useEffect(() => {
+    if (!celebrationActive || celebrationDone) return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const doneTimer = setTimeout(() => setCelebrationDone(true), reduced ? 1200 : 5000);
+    const vibTimer = setTimeout(() => {
+      if (voiceOnRef.current && "vibrate" in navigator) navigator.vibrate([70, 40, 140]);
+    }, reduced ? 0 : 1650);
+    return () => { clearTimeout(doneTimer); clearTimeout(vibTimer); };
+  }, [celebrationActive, celebrationDone]);
   const [autoBattle, setAutoBattle] = useState<boolean>(() => {
     try { return localStorage.getItem("budokai-auto-battle") === "1"; } catch { return false; }
   });
@@ -1266,7 +1412,7 @@ function ArenaTab({ data, apply, onError, goContract, voiceOn }: {
   useEffect(() => {
     if (!lastResult) return;
     const hits = battleHitFx(lastResult.entries, (name) => SKILL_FX_BY_NAME.get(name));
-    if (hits.length === 0) return;
+    if (hits.length === 0) { setChampionReady(true); return; }
     const baseDurations = hitFxDurations(hits);
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let cancelled = false;
@@ -1281,7 +1427,8 @@ function ArenaTab({ data, apply, onError, goContract, voiceOn }: {
       const hit = hits[i];
       if (!hit) {
         timers.push(setTimeout(() => {
-          if (!cancelled) { setFx(null); setFxBusy(false); }
+          // 終局特效演完：若這場是奪冠，接著播皇冠加身演出
+          if (!cancelled) { setFx(null); setFxBusy(false); setChampionReady(true); }
         }, 120 / speedRef.current));
         return;
       }
@@ -1366,6 +1513,7 @@ function ArenaTab({ data, apply, onError, goContract, voiceOn }: {
     mutationFn: () => api.budokaiStartBattle({}),
     onSuccess: (next) => {
       apply(next); setLastResult(null); setBattleLog([]); setFinishedBattle(null);
+      resetCelebration();
       // 新的一場重抽場地（不與上一場重複）
       const nb = next.budokai.battle;
       const ng = next.budokai.guardian;
@@ -1384,6 +1532,7 @@ function ArenaTab({ data, apply, onError, goContract, voiceOn }: {
         setFinishedBattle(bd.battle);
         setFinishedGuardian(g);
       }
+      resetCelebration();
       apply(next);
       setLastResult(result);
       if (result?.logLines.length) {
@@ -1399,7 +1548,7 @@ function ArenaTab({ data, apply, onError, goContract, voiceOn }: {
 
   const battle = bd.battle ?? finishedBattle;
   const fighter = g ?? finishedGuardian;
-  const busy = start.isPending || move.isPending || fxBusy;
+  const busy = start.isPending || move.isPending || fxBusy || celebrationPlaying;
 
   // 場地選定：同場固定（localStorage 記戰鬥鍵），換場才重抽；
   // 護道者與對手人像原圖先預載，開打不閃爍。
@@ -1558,17 +1707,31 @@ function ArenaTab({ data, apply, onError, goContract, voiceOn }: {
           className="absolute inset-0 h-full w-full select-none object-cover object-[center_62%]"
         />
         <div aria-hidden className="absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-black/35 to-transparent" />
+        {/* 奪冠演出：敗者卡片消散、冠軍移至中央置中放大＋皇冠加身 */}
+        {celebrationActive && <ChampionCelebration skipped={celebrationSkipped} />}
         <StageFighter
           charId={fighter.charId} name={fighter.name} side="left" wrapRef={playerImgRef}
+          pose={celebrationActive ? "champion" : "normal"} instant={celebrationSkipped}
         >
           {fx?.target === "player" && <BattleFxOverlay key={fx.key} fx={fx} speed={battleSpeed} durMs={fx.durMs} />}
         </StageFighter>
         <StageFighter
           charId={opp.charId} name={opp.name} side="right" flip wrapRef={oppImgRef}
+          pose={celebrationActive ? "vanished" : "normal"} instant={celebrationSkipped}
         >
           {fx?.target === "opp" && <BattleFxOverlay key={fx.key} fx={fx} speed={battleSpeed} durMs={fx.durMs} />}
         </StageFighter>
         {fx && <SkillNameBanner key={fx.key} fx={fx} durMs={fx.durMs} />}
+        {celebrationPlaying && (
+          <button
+            type="button" aria-label="跳過奪冠特效" onClick={skipCelebration}
+            className="absolute inset-0 z-30 cursor-pointer"
+          >
+            <span aria-hidden className="absolute bottom-2 right-2.5 rounded-full bg-black/45 px-2.5 py-1 text-[11px] font-black text-[#ffe9a8]">
+              點按跳過
+            </span>
+          </button>
+        )}
       </div>
       <div className="grid grid-cols-2 gap-2.5">
         <FighterInfo
@@ -1576,12 +1739,14 @@ function ArenaTab({ data, apply, onError, goContract, voiceOn }: {
           gender={fighter.gender} personality={fighter.personality}
           hp={playerHp} max={battle.playerMaxHp} shield={battle.playerShield}
           effects={battle.playerEffects} effectClass="bg-[#33343a] text-[#d6d6dc]"
+          className={celebrationActive ? "border-[#e8c476]/70 shadow-[0_0_22px_rgba(245,197,66,.35)]" : ""}
         />
         <FighterInfo
           name={opp.name} grade={opp.grade} cls={opp.cls}
           gender={opp.gender} personality={opp.personality}
           hp={oppHp} max={battle.oppMaxHp} shield={battle.oppShield}
           effects={battle.oppEffects} effectClass="bg-[#5a1a2e] text-[#ffb8cc]"
+          className={celebrationActive ? "opacity-45 saturate-50" : ""}
         />
       </div>
 
@@ -1638,10 +1803,13 @@ function ArenaTab({ data, apply, onError, goContract, voiceOn }: {
           ) : (
             <button
               type="button" aria-label="回契約頁"
-              onClick={() => { setLastResult(null); setFinishedBattle(null); goContract(); }}
-              className={`${GOLD_BTN} mt-3 w-full py-3`}
+              disabled={championResult && !celebrationDone}
+              onClick={() => { setLastResult(null); setFinishedBattle(null); resetCelebration(); goContract(); }}
+              className={`${GOLD_BTN} mt-3 w-full py-3 disabled:opacity-60`}
             >
-              契約新的護道者
+              {championResult && !celebrationDone
+                ? (celebrationActive ? "👑 皇冠加身中…" : "結算中…")
+                : "契約新的護道者"}
             </button>
           )}
         </div>
@@ -1738,7 +1906,9 @@ function EquipmentTab({ data, apply, onError }: {
       .filter((e): e is NonNullable<typeof e> => e !== undefined)
       .filter((e) => slot === "all" || e.slot === slot)
       .slice()
-      .sort((a, b) => a.price - b.price),
+      // 高稀有到低稀有（2026-12-22 玩家指示）：稀有度依價格分階，
+      // 價格高→低排序；購買以 id 識別，排序不影響結算。
+      .sort((a, b) => b.price - a.price),
     [bd.equipStock, slot],
   );
   if (!g) {
@@ -1868,7 +2038,9 @@ function SkillsTab({ data, apply, onError }: {
       .map((id) => BUDOKAI_SKILLS.find((s) => s.id === id))
       .filter((s): s is NonNullable<typeof s> => s !== undefined)
       .slice()
-      .sort((a, b) => a.price - b.price),
+      // 高稀有到低稀有（2026-12-22 玩家指示）：稀有度依價格分階，
+      // 價格高→低排序；購買以 id 識別，排序不影響結算。
+      .sort((a, b) => b.price - a.price),
     [bd.skillStock],
   );
   if (!g) {
