@@ -102,6 +102,15 @@ export const GIFT_CODES: GiftCodeDef[] = [
     message: "{name}{name}，異界的夢境大門打開啦！護道者們都在等你，這包鑽石拿去契約最強的那位吧！",
     reward: { diamonds: 1000 },
   },
+  {
+    // Fifth code, designated by 玩家 on 2026-12-22 for 冬至:
+    // 2,000 coins + 500 diamonds, claimable once
+    // (repeatable omitted = once).
+    code: "26Dongzhi",
+    title: "2026年冬至禮品",
+    message: "冬至快樂，{name}！湯圓要吃甜甜的，禮品也送到啦，金幣和鑽石都閃閃發亮，謝謝你陪我過冬至！",
+    reward: { coins: 2000, diamonds: 500 },
+  },
 ];
 
 // Codes are matched forgivingly: full-width characters fold to

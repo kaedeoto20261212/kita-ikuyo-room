@@ -50,6 +50,7 @@ DEFAULT_ROOM_DECO, OUTFITS, OUTFIT_CATEGORY_LABEL, RANKS, RECIPES, RIVAL_BANDS, 
 rankIndexOf, type Category,
 } from "./features";
 import { drawTarotReading, type TarotReading } from "./tarot";
+import { settleSignin } from "./signin";
 import { GROUP_CHATS } from "./groupChats";
 import {
 CARDS, CARD_CHARACTERS, CARD_DRAW_COST, CARD_DRAW_TEN_COST, CARD_PITY_FRAGMENTS,
@@ -513,6 +514,7 @@ const roomResponse = z.object({
   newAchievements: z.array(z.string()),
   coinGain: z.number(),
   signinReward: z.number(),
+  signinDiamonds: z.number(),
   dream: z.object({ title: z.string(), text: z.string(), image: z.string() }).nullable(),
   groupChat: z.object({
     topic: z.string(),
@@ -788,7 +790,7 @@ const roomResponse = z.object({
   // 異界・武鬥大會 (2026-12-21): 契約護道者（300人像池隨機10人、
   // 資質F~SSS、鑽石契約）→10回合培養（每回合10點自己分配＋400
   // 劍與魔法事件）→入圍賽起單淘汰手動戰鬥（攻擊/技能/防禦），贏得
-  // 鑽石（入圍賽無獎勵/512強1/256強5/128強10/64強20/32強40/16強70/8強110/4強160/奪冠250）、輸落敗引退、奪冠榮譽引退。裝備/技能物理魔法各
+  // 鑽石（入圍賽無獎勵/512強1/256強5/128強10/64強20/32強40/16強70/8強150/4強250/奪冠500）、輸落敗引退、奪冠榮譽引退。裝備/技能物理魔法各
   // 100、同系限定、鑽石購買；稀有度普通/高級/稀有/史詩/傳奇/神話，貨架一次 20 件、5 鑽刷新。
   // 見 server/src/budokai.ts。
   budokai: z.object({
@@ -1481,8 +1483,8 @@ function rollAffectionDrop(points: number): {
 }
 function ensureDaily(
   state: State,
-): [State, number, StatDecay | null, AffectionDecay | null] {
-  const day = taipeiDay(); let reward = 0; let next = state;
+): [State, number, StatDecay | null, AffectionDecay | null, number] {
+  const day = taipeiDay(); let reward = 0; let diamondReward = 0; let next = state;
   let decay: StatDecay | null = null;
   let affDecay: AffectionDecay | null = null;
   if (next.statDecayDay == null) {
@@ -1534,15 +1536,19 @@ function ensureDaily(
   }
   if (next.coinsDay !== day) next = { ...next, coinsToday: 0, coinsDay: day };
   if (next.tasksDay !== day) next = { ...next, tasksDay: day, tasksProgress: "{}", tasksClaimed: "[]" };
-  if (next.signinDay !== day) {
-    const streak = next.signinDay === yesterday(day) ? next.signinStreak + 1 : 1;
-    next = { ...next, signinDay: day, signinStreak: streak };
-    // 每日簽到 50 金幣 (2026-12-13 使用者要求按比例提升，原 5 枚）,
-    // plus a small streak bonus.
-    const bonus = Math.min(10, Math.floor(streak / 3)); // streak bonus
-    [next, reward] = earnCoins(next, 50 + bonus);
+  // 每日簽到 (2026-12-22 玩家定案): +100 金幣 +100 鑽石，連續
+  // 天數每多 1 天各 +3，連續 30 天起各 190 封頂，斷簽重置
+  // 第 1 天；同日不重領、舊存檔無欄位視為未簽到（signin.ts）。
+  const signin = settleSignin(next.signinDay, next.signinStreak, day);
+  if (signin.claimed) {
+    next = { ...next, signinDay: day, signinStreak: signin.streak };
+    [next, reward] = earnCoins(next, signin.coins);
+    diamondReward = signin.diamonds;
+    next = { ...next, diamonds: next.diamonds + diamondReward };
+  } else if (next.signinStreak !== signin.streak) {
+    next = { ...next, signinStreak: signin.streak };
   }
-  return [next, reward, decay, affDecay];
+  return [next, reward, decay, affDecay, diamondReward];
 }
 function bumpTask(state: State, kind: string): State {
   const day = taipeiDay();
@@ -1856,7 +1862,7 @@ function festivalDef(id: string): EventDef | undefined {
 function findEvent(id: string): EventDef | undefined {
   return ALL_EVENTS.find((e) => e.id === id) ?? festivalDef(id) ?? forcedDef(id);
 }
-type Extras = Partial<Pick<Room, "walkResult" | "visitResult" | "newAchievements" | "coinGain" | "signinReward" | "dream" | "groupChat" | "growth" | "battleResult" | "statDecay" | "affectionDecay" | "shopResult" | "tarotFresh" | "slotResult" | "scratchResult" | "cardResult" | "cardResults" | "giftResult" | "rhythmResult" | "mahjongStart" | "mahjongResult" | "horseResult" | "horseTrainResult" | "match3Start" | "match3Result" | "budokaiTrainResult" | "budokaiBattleResult">>;
+type Extras = Partial<Pick<Room, "walkResult" | "visitResult" | "newAchievements" | "coinGain" | "signinReward" | "signinDiamonds" | "dream" | "groupChat" | "growth" | "battleResult" | "statDecay" | "affectionDecay" | "shopResult" | "tarotFresh" | "slotResult" | "scratchResult" | "cardResult" | "cardResults" | "giftResult" | "rhythmResult" | "mahjongStart" | "mahjongResult" | "horseResult" | "horseTrainResult" | "match3Start" | "match3Result" | "budokaiTrainResult" | "budokaiBattleResult">>;
 
 // Casino mood/energy effect (2026-12-12, tuned same day per user):
 // a miss — slot spin with no payout, or a scratch ticket with no
@@ -2262,6 +2268,7 @@ async function toRoom(
     newAchievements: extra?.newAchievements ?? [],
     coinGain: extra?.coinGain ?? 0,
     signinReward: extra?.signinReward ?? 0,
+    signinDiamonds: extra?.signinDiamonds ?? 0,
     dream: extra?.dream ?? null,
     groupChat: extra?.groupChat ?? null,
     walkResult: extra?.walkResult ?? null,
@@ -2373,9 +2380,10 @@ export const Actions = {
         state = say(state, GREETING_LINES[visitor] ?? GREETING_LINES["伊地知虹夏"]!);
       }
       let signinReward = 0;
+      let signinDiamonds = 0;
       let statDecay: StatDecay | null = null;
       let affectionDecay: AffectionDecay | null = null;
-      [state, signinReward, statDecay, affectionDecay] = ensureDaily(state);
+      [state, signinReward, statDecay, affectionDecay, signinDiamonds] = ensureDaily(state);
       // Fold offline-accrued battle charges into the saved balance.
       state = settleBattleCharges(state);
       // 賽馬場 (2026-12-20): keep the adoption trio / race cards
@@ -2424,7 +2432,7 @@ export const Actions = {
         await addLog(ctx, "affection_decay",
           `今日好感度衰減：喜多 LV${affectionDecay.kita.from}→LV${affectionDecay.kita.to}（-${affectionDecay.kita.drop}）、小孤獨 LV${affectionDecay.bocchi.from}→LV${affectionDecay.bocchi.to}（-${affectionDecay.bocchi.drop}）、虹夏 LV${affectionDecay.nijika.from}→LV${affectionDecay.nijika.to}（-${affectionDecay.nijika.drop}）、涼 LV${affectionDecay.ryo.from}→LV${affectionDecay.ryo.to}（-${affectionDecay.ryo.drop}）；已解鎖換裝保留`);
       }
-      return toRoom(ctx, state, { signinReward, statDecay, affectionDecay });
+      return toRoom(ctx, state, { signinReward, signinDiamonds, statDecay, affectionDecay });
     },
   }),
 
@@ -4650,7 +4658,7 @@ export const Actions = {
   }),
   budokaiBattleMove: defineAction({
     description:
-      "武鬥大會手動戰鬥出招一回合：move=attack 普通攻擊、defend 防禦（本回合受傷減半＋回復 1.5% 生命）、或已學技能 id（有冷卻）。對手 AI 隨後行動。防拖局領域效果：第50回合狂暴領域雙方攻擊與爆擊傷害翻倍、第80回合極限領域再翻倍（累計攻擊×4、爆傷×4，防禦/血量/命中/閃避/爆擊率不動），第99回合仍未分勝負依剩餘血量比例強制判定（相同判玩家勝）；自動戰鬥任何回合可開關。每贏一場獎勵只有鑽石（入圍賽無獎勵、512強1鑽、256強5鑽、128強10鑽、64強20鑽、32強40鑽、16強70鑽、8強110鑽、4強160鑽、決賽奪冠250鑽）；輸任一場（含入圍賽）落敗引退、奪冠榮譽引退，之後可再契約新護道者。",
+      "武鬥大會手動戰鬥出招一回合：move=attack 普通攻擊、defend 防禦（本回合受傷減半＋回復 1.5% 生命）、或已學技能 id（有冷卻）。對手 AI 隨後行動。防拖局領域效果：第50回合狂暴領域雙方攻擊與爆擊傷害翻倍、第80回合極限領域再翻倍（累計攻擊×4、爆傷×4，防禦/血量/命中/閃避/爆擊率不動），第99回合仍未分勝負依剩餘血量比例強制判定（相同判玩家勝）；自動戰鬥任何回合可開關。每贏一場獎勵只有鑽石（入圍賽無獎勵、512強1鑽、256強5鑽、128強10鑽、64強20鑽、32強40鑽、16強70鑽、8強150鑽、4強250鑽、決賽奪冠500鑽）；輸任一場（含入圍賽）落敗引退、奪冠榮譽引退，之後可再契約新護道者。",
     request: z.object({ move: z.string().min(1).max(40) }),
     response: roomResponse,
     async handler(ctx, args): Promise<Room> {
