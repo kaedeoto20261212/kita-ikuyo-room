@@ -18,6 +18,7 @@ import { WORLD_EVENTS } from "./events-world";
 import { FESTIVAL_EVENTS } from "./events-festival";
 import { ADVENTURE_EVENTS } from "./events-adventure";
 import { BAIYUE_EVENTS } from "./events-baiyue";
+import { WEEKLY1_EVENTS } from "./events-weekly1";
 
 export type Speaker =
   | "喜多郁代"
@@ -789,6 +790,7 @@ export const EVENTS: EventDef[] = [
   ...FESTIVAL_EVENTS.map(fromTuple),
   ...ADVENTURE_EVENTS.map(fromTuple),
   ...BAIYUE_EVENTS.map(fromTuple),
+  ...WEEKLY1_EVENTS.map(fromTuple),
 ];
 
 export const COAST_EVENT_DEFS: EventDef[] = COAST_EVENTS.map(fromTuple);

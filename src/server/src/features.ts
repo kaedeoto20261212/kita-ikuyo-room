@@ -29,7 +29,11 @@ export type Category =
   | "mall"
   | "club"
   | "joint"
-  | "baiyue";
+  | "baiyue"
+  | "craft"
+  | "pet"
+  | "trad"
+  | "sci";
 export const CATEGORY_LABEL: Record<Category, string> = {
   story: "劇情日常",
   taiwan: "台灣旅遊",
@@ -48,6 +52,10 @@ export const CATEGORY_LABEL: Record<Category, string> = {
   club: "夜店駐唱",
   joint: "聯合演出",
   baiyue: "台灣百岳",
+  craft: "手作工坊",
+  pet: "寵物照顧",
+  trad: "傳統工藝",
+  sci: "科學實驗",
 };
 
 export function categoryOf(def: EventDef): Category {
@@ -73,6 +81,10 @@ export function categoryOf(def: EventDef): Category {
   if (/^club_.+_\d$/.test(def.id)) return "club";
   if (/^joint_.+_\d$/.test(def.id)) return "joint";
   if (/^baiyue_.+_\d$/.test(def.id)) return "baiyue";
+  if (def.id.startsWith("craft_")) return "craft";
+  if (def.id.startsWith("pet_")) return "pet";
+  if (def.id.startsWith("trad_")) return "trad";
+  if (def.id.startsWith("sci_")) return "sci";
   if (def.id.startsWith("coast_")) return "coast";
   if (def.id.startsWith("walkold_")) return "taiwan";
   if (def.id === "concert") return "concert";
@@ -428,6 +440,15 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: "baiyue25", name: "百岳登山家", desc: "收集 25 個台灣百岳事件" },
   { id: "baiyue50", name: "百岳達人", desc: "收集 50 個台灣百岳事件" },
   { id: "collect1800", name: "收藏家・1800", desc: "圖鑑收集 1800 個事件" },
+  { id: "craft10", name: "手作新手", desc: "收集 10 個手作工坊事件" },
+  { id: "craft20", name: "手作工坊制霸", desc: "收集全部 20 個手作工坊事件" },
+  { id: "pet10", name: "寵物照顧員", desc: "收集 10 個寵物照顧事件" },
+  { id: "pet20", name: "毛孩守護者", desc: "收集全部 20 個寵物照顧事件" },
+  { id: "trad10", name: "傳統工藝學徒", desc: "收集 10 個傳統工藝事件" },
+  { id: "trad20", name: "職人之路", desc: "收集全部 20 個傳統工藝事件" },
+  { id: "sci10", name: "小小科學家", desc: "收集 10 個科學實驗事件" },
+  { id: "sci20", name: "實驗室制霸", desc: "收集全部 20 個科學實驗事件" },
+  { id: "collect1900", name: "收藏家・1900", desc: "圖鑑收集 1900 個事件" },
   // 鑽石抽卡收藏 (2026-12-13): the 直播 tab became the 卡片
   // collection; live5 above was repurposed in place.
   { id: "card_draw1", name: "第一次抽卡", desc: "用鑽石抽一次卡" },

@@ -28,6 +28,11 @@
 // gear against detailed semi-realistic painted mountain-forest
 // scenery with each peak's own landmark; member counts and hair
 // checked per panel, white-border scan clean on all 27.
+// 2026-12-23 weekly batch: 80 panels (craft_/pet_/trad_/sci_<slug>,
+// 880x550) for the 80 new gacha events — 手作工坊/寵物照顧/傳統工藝/
+// 科學實驗各20, each event its own scene matching narration and
+// members, cropped from generated 3x3 sheets (4 panels redrawn for
+// member/eye-color/background errors), white-border scan clean.
 // 2026-12-13 festival expansion: 18 world-festival panels
 // (fest_<slug>) and 18 special-activity panels (act_<slug>), members,
 // festival clothing, actions and scenery matching each narration
@@ -702,6 +707,86 @@ import img663 from "./assets/ev/baiyue_dabajian.webp";
 import img664 from "./assets/ev/baiyue_xiaobajian.webp";
 import img665 from "./assets/ev/baiyue_qilai_south.webp";
 import img666 from "./assets/ev/baiyue_junda.webp";
+import img667 from "./assets/ev/craft_resin.webp";
+import img668 from "./assets/ev/craft_candle.webp";
+import img669 from "./assets/ev/craft_soap.webp";
+import img670 from "./assets/ev/craft_wool_felt.webp";
+import img671 from "./assets/ev/craft_leather.webp";
+import img672 from "./assets/ev/craft_wood_stool.webp";
+import img673 from "./assets/ev/craft_bead.webp";
+import img674 from "./assets/ev/craft_embroidery.webp";
+import img675 from "./assets/ev/craft_knit.webp";
+import img676 from "./assets/ev/craft_crochet.webp";
+import img677 from "./assets/ev/craft_shrink.webp";
+import img678 from "./assets/ev/craft_mosaic.webp";
+import img679 from "./assets/ev/craft_terrarium.webp";
+import img680 from "./assets/ev/craft_macrame.webp";
+import img681 from "./assets/ev/craft_stamp.webp";
+import img682 from "./assets/ev/craft_paper_quill.webp";
+import img683 from "./assets/ev/craft_origami.webp";
+import img684 from "./assets/ev/craft_snow_globe.webp";
+import img685 from "./assets/ev/craft_tufting.webp";
+import img686 from "./assets/ev/craft_perfume.webp";
+import img687 from "./assets/ev/pet_dog_walk.webp";
+import img688 from "./assets/ev/pet_dog_bath.webp";
+import img689 from "./assets/ev/pet_cat_groom.webp";
+import img690 from "./assets/ev/pet_rabbit.webp";
+import img691 from "./assets/ev/pet_hamster.webp";
+import img692 from "./assets/ev/pet_parrot.webp";
+import img693 from "./assets/ev/pet_goldfish.webp";
+import img694 from "./assets/ev/pet_turtle.webp";
+import img695 from "./assets/ev/pet_hedgehog.webp";
+import img696 from "./assets/ev/pet_gecko.webp";
+import img697 from "./assets/ev/pet_ferret.webp";
+import img698 from "./assets/ev/pet_guinea_pig.webp";
+import img699 from "./assets/ev/pet_chinchilla.webp";
+import img700 from "./assets/ev/pet_axolotl.webp";
+import img701 from "./assets/ev/pet_betta.webp";
+import img702 from "./assets/ev/pet_hermit_crab.webp";
+import img703 from "./assets/ev/pet_finch.webp";
+import img704 from "./assets/ev/pet_sugar_glider.webp";
+import img705 from "./assets/ev/pet_mini_pig.webp";
+import img706 from "./assets/ev/pet_goat_kid.webp";
+import img707 from "./assets/ev/trad_indigo.webp";
+import img708 from "./assets/ev/trad_lacquer.webp";
+import img709 from "./assets/ev/trad_bamboo_basket.webp";
+import img710 from "./assets/ev/trad_rush_hat.webp";
+import img711 from "./assets/ev/trad_paper_cut.webp";
+import img712 from "./assets/ev/trad_calligraphy.webp";
+import img713 from "./assets/ev/trad_seal_carve.webp";
+import img714 from "./assets/ev/trad_dough_figure.webp";
+import img715 from "./assets/ev/trad_sugar_paint.webp";
+import img716 from "./assets/ev/trad_shadow_puppet.webp";
+import img717 from "./assets/ev/trad_lantern_frame.webp";
+import img718 from "./assets/ev/trad_folding_fan.webp";
+import img719 from "./assets/ev/trad_loom.webp";
+import img720 from "./assets/ev/trad_gilding.webp";
+import img721 from "./assets/ev/trad_cloisonne.webp";
+import img722 from "./assets/ev/trad_wood_carve.webp";
+import img723 from "./assets/ev/trad_porcelain_paint.webp";
+import img724 from "./assets/ev/trad_rattan_chair.webp";
+import img725 from "./assets/ev/trad_ink_making.webp";
+import img726 from "./assets/ev/trad_paper_making.webp";
+import img727 from "./assets/ev/sci_microscope.webp";
+import img728 from "./assets/ev/sci_volcano.webp";
+import img729 from "./assets/ev/sci_crystal.webp";
+import img730 from "./assets/ev/sci_ph_indicator.webp";
+import img731 from "./assets/ev/sci_circuit.webp";
+import img732 from "./assets/ev/sci_magnet.webp";
+import img733 from "./assets/ev/sci_buoyancy.webp";
+import img734 from "./assets/ev/sci_pendulum.webp";
+import img735 from "./assets/ev/sci_pulley.webp";
+import img736 from "./assets/ev/sci_paper_bridge.webp";
+import img737 from "./assets/ev/sci_water_rocket.webp";
+import img738 from "./assets/ev/sci_solar_car.webp";
+import img739 from "./assets/ev/sci_wind_turbine.webp";
+import img740 from "./assets/ev/sci_rain_gauge.webp";
+import img741 from "./assets/ev/sci_plant_light.webp";
+import img742 from "./assets/ev/sci_butterfly.webp";
+import img743 from "./assets/ev/sci_fossil.webp";
+import img744 from "./assets/ev/sci_rock_hardness.webp";
+import img745 from "./assets/ev/sci_sound_wave.webp";
+import img746 from "./assets/ev/sci_strawberry_dna.webp";
 
 export const EV_IMAGES: Record<string, string> = {
   battlel_01: img0,
@@ -1371,4 +1456,84 @@ export const EV_IMAGES: Record<string, string> = {
   baiyue_xiaobajian: img664,
   baiyue_qilai_south: img665,
   baiyue_junda: img666,
+  craft_resin: img667,
+  craft_candle: img668,
+  craft_soap: img669,
+  craft_wool_felt: img670,
+  craft_leather: img671,
+  craft_wood_stool: img672,
+  craft_bead: img673,
+  craft_embroidery: img674,
+  craft_knit: img675,
+  craft_crochet: img676,
+  craft_shrink: img677,
+  craft_mosaic: img678,
+  craft_terrarium: img679,
+  craft_macrame: img680,
+  craft_stamp: img681,
+  craft_paper_quill: img682,
+  craft_origami: img683,
+  craft_snow_globe: img684,
+  craft_tufting: img685,
+  craft_perfume: img686,
+  pet_dog_walk: img687,
+  pet_dog_bath: img688,
+  pet_cat_groom: img689,
+  pet_rabbit: img690,
+  pet_hamster: img691,
+  pet_parrot: img692,
+  pet_goldfish: img693,
+  pet_turtle: img694,
+  pet_hedgehog: img695,
+  pet_gecko: img696,
+  pet_ferret: img697,
+  pet_guinea_pig: img698,
+  pet_chinchilla: img699,
+  pet_axolotl: img700,
+  pet_betta: img701,
+  pet_hermit_crab: img702,
+  pet_finch: img703,
+  pet_sugar_glider: img704,
+  pet_mini_pig: img705,
+  pet_goat_kid: img706,
+  trad_indigo: img707,
+  trad_lacquer: img708,
+  trad_bamboo_basket: img709,
+  trad_rush_hat: img710,
+  trad_paper_cut: img711,
+  trad_calligraphy: img712,
+  trad_seal_carve: img713,
+  trad_dough_figure: img714,
+  trad_sugar_paint: img715,
+  trad_shadow_puppet: img716,
+  trad_lantern_frame: img717,
+  trad_folding_fan: img718,
+  trad_loom: img719,
+  trad_gilding: img720,
+  trad_cloisonne: img721,
+  trad_wood_carve: img722,
+  trad_porcelain_paint: img723,
+  trad_rattan_chair: img724,
+  trad_ink_making: img725,
+  trad_paper_making: img726,
+  sci_microscope: img727,
+  sci_volcano: img728,
+  sci_crystal: img729,
+  sci_ph_indicator: img730,
+  sci_circuit: img731,
+  sci_magnet: img732,
+  sci_buoyancy: img733,
+  sci_pendulum: img734,
+  sci_pulley: img735,
+  sci_paper_bridge: img736,
+  sci_water_rocket: img737,
+  sci_solar_car: img738,
+  sci_wind_turbine: img739,
+  sci_rain_gauge: img740,
+  sci_plant_light: img741,
+  sci_butterfly: img742,
+  sci_fossil: img743,
+  sci_rock_hardness: img744,
+  sci_sound_wave: img745,
+  sci_strawberry_dna: img746,
 };
