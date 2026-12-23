@@ -107,7 +107,7 @@ export function rhythmNoteCount(
 // recording 玩家 supplied (durationSec rounded; the Las Vegas /
 // 聯合公園 files are silence-trimmed and three Las Vegas songs
 // change tempo mid-song — see rhythmChart.ts); the song list
-// itself only shows title + band. All 35 songs sit on the
+// itself only shows title + band. All 42 songs sit on the
 // quarter+eighth+16th grid since 2026-12-21 (no 32nds; counts
 // below are the re-charted ones — slow songs are back to
 // ~250/minute on 困難 thanks to the 16ths).
@@ -178,7 +178,60 @@ export const RHYTHM_SONGS: RhythmSong[] = [
   // (173 BPM offset 0.554s, 182s, already -8.40 LUFS so
   // global_gain 0 steps, no re-encode), both difficulties as above.
   { id: "snow_halation", title: "雪色光暈", band: "μ's+Awoki", bpm: 173, noteCount: 758, normalNoteCount: 303, durationSec: 182 },
+  // YOASOBI pair added 2026-12-23 from files 玩家 supplied,
+  // charted at both difficulties in one go per the standing rule
+  // (怪物 170 BPM offset 0.308s, 208s, global_gain -1 step to
+  // -8.35 LUFS; 祝福 170 BPM offset 0.052s, 198s, global_gain
+  // -1 step to -7.90 LUFS; no re-encode either).
+  { id: "kaibutsu", title: "怪物", band: "YOASOBI", bpm: 170, noteCount: 867, normalNoteCount: 347, durationSec: 208 },
+  { id: "shukufuku", title: "祝福", band: "YOASOBI", bpm: 170, noteCount: 825, normalNoteCount: 330, durationSec: 198 },
+  // 群青 + 三原色 added the same day from files 玩家 supplied,
+  // both difficulties as above (群青 135 BPM offset 0.02s, 262s,
+  // -7.99 LUFS; 三原色 200 BPM offset 0.28s, 226s, -8.33 LUFS;
+  // global_gain steps, no re-encode).
+  { id: "gunjou", title: "群青", band: "YOASOBI", bpm: 135, noteCount: 1092, normalNoteCount: 437, durationSec: 262 },
+  { id: "sangenshoku", title: "三原色", band: "YOASOBI", bpm: 200, noteCount: 942, normalNoteCount: 377, durationSec: 226 },
+  // 勇者 + 或許 + 亡靈 added the same day from files 玩家 supplied,
+  // both difficulties as above (勇者 210 BPM offset 0.16s, 204s,
+  // -9.21 LUFS; 或許 182 BPM offset 0.086s, 263s, -8.78 LUFS
+  // unadjusted; 亡靈 145 BPM offset 0.01s, 186s, -8.43 LUFS;
+  // global_gain steps, no re-encode).
+  { id: "yuusha", title: "勇者", band: "YOASOBI", bpm: 210, noteCount: 850, normalNoteCount: 340, durationSec: 204 },
+  { id: "tabun", title: "或許", band: "YOASOBI", bpm: 182, noteCount: 1096, normalNoteCount: 438, durationSec: 263 },
+  { id: "undead", title: "亡靈", band: "YOASOBI", bpm: 145, noteCount: 775, normalNoteCount: 310, durationSec: 186 },
+  // 偶像 + 幽靈東京 added the same day from files 玩家 supplied
+  // (幽靈東京's singer shown as YOASOBI per 玩家), both
+  // difficulties as above (偶像 166 BPM offset 0.04s, 226s,
+  // -8.53 LUFS; 幽靈東京 124 BPM offset 0.12s, 209s, -8.52 LUFS;
+  // global_gain steps, no re-encode). Catalog now 44 songs,
+  // YOASOBI nine, grouped together by sortedRhythmSongs below.
+  { id: "idol", title: "偶像", band: "YOASOBI", bpm: 166, noteCount: 942, normalNoteCount: 377, durationSec: 226 },
+  { id: "yurei_tokyo", title: "幽靈東京", band: "YOASOBI", bpm: 124, noteCount: 871, normalNoteCount: 348, durationSec: 209 },
+  // 飛天 added the same day from a file 玩家 supplied, both
+  // difficulties as above (130 BPM offset 0.07s, 184s, -7.70 LUFS
+  // via global_gain steps, no re-encode). Catalog now 45 songs,
+  // YOASOBI ten, grouped together by sortedRhythmSongs below.
+  { id: "hiten", title: "飛天", band: "YOASOBI", bpm: 130, noteCount: 767, normalNoteCount: 307, durationSec: 184 },
 ];
+
+/**
+ * Song-list order （玩家 2026-12-23): 結束樂團 always on top,
+ * every other band's songs grouped together (bands in
+ * first-appearance order in the catalog, original order kept
+ * inside each band), so future additions never scatter a band
+ * across the list. Stable sort on (band rank, catalog index).
+ */
+export function sortedRhythmSongs(): RhythmSong[] {
+  const bandRank = new Map<string, number>();
+  for (const song of RHYTHM_SONGS) {
+    if (!bandRank.has(song.band)) bandRank.set(song.band, bandRank.size);
+  }
+  const rank = (song: RhythmSong) =>
+    song.band === "結束樂團" ? -1 : (bandRank.get(song.band) ?? 0);
+  return RHYTHM_SONGS.map((song, index) => ({ song, index }))
+    .sort((a, b) => rank(a.song) - rank(b.song) || a.index - b.index)
+    .map(({ song }) => song);
+}
 
 export const RHYTHM_FIRST_CLEAR_COINS = 100;
 export const RHYTHM_FIRST_CLEAR_DIAMONDS = 100;
@@ -273,7 +326,7 @@ export function rhythmForRoom(raw: string | null) {
   return {
     firstClearCoins: RHYTHM_FIRST_CLEAR_COINS,
     firstClearDiamonds: RHYTHM_FIRST_CLEAR_DIAMONDS,
-    songs: RHYTHM_SONGS.map((song) => ({
+    songs: sortedRhythmSongs().map((song) => ({
       id: song.id,
       title: song.title,
       band: song.band,

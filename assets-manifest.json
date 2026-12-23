@@ -3225,6 +3225,16 @@
   "sha256": "4881255dbee21d4d41d4e125c3de0c7a0d1b79fb24cd1060c896635984041cbc"
  },
  {
+  "name": "gunjou-1sma197a.chart",
+  "bytes": 9449,
+  "sha256": "ba402b2a601c49b341a2b4ca4a8c9ddb424e064e1e2c906fa6797a4b4f98eea3"
+ },
+ {
+  "name": "gunjou_normal-t4e3032e.chart",
+  "bytes": 3806,
+  "sha256": "d11099b866705a5feb89486d2cb3bf74f87a7d348e96a5f7e152e6533db4f700"
+ },
+ {
   "name": "headbangeeeeerrrrr-wzsnbnf1.chart",
   "bytes": 9469,
   "sha256": "4b8f63bbb3d5a13d75f6eb8c99742836346cca02b3b8fd39a339124a25dcfb86"
@@ -3255,6 +3265,16 @@
   "sha256": "aae5bd9b679d80116837cc879e015e0cdc1e1d22d8834b2678ae495f0c14380a"
  },
  {
+  "name": "hiten-r9jba8ym.chart",
+  "bytes": 6467,
+  "sha256": "93f598eaf912a63efffe37edb373312b63ded0dc09cc116db09a36fc58d71f38"
+ },
+ {
+  "name": "hiten_normal-8kxx1j9n.chart",
+  "bytes": 2618,
+  "sha256": "cba4649a7e7b90cecc31b57afc27e7d4fb06900b97846b58fb6b5b732b86dea6"
+ },
+ {
   "name": "hitoribocchi_tokyo-twwm7kgx.chart",
   "bytes": 8074,
   "sha256": "7d2e1491f0f2249202c8961ace2a8c415c40b49181c3d0e5eecefc0d0dca8892"
@@ -3263,6 +3283,16 @@
   "name": "hitoribocchi_tokyo_normal-p5t19bek.chart",
   "bytes": 3269,
   "sha256": "559fa2d8aa0deef6a88c74032d63ccdcc886d5e285d5676079fcdca169e0e192"
+ },
+ {
+  "name": "idol-hkjf6xkt.chart",
+  "bytes": 8105,
+  "sha256": "ab0936e5d992919a3ef981888f76310056917ef0a85b5e791b3315a246f12c6c"
+ },
+ {
+  "name": "idol_normal-5xzjdx5a.chart",
+  "bytes": 3279,
+  "sha256": "2c585c200b5522bf0e4f5570f97c88657661594be08e0578e4afc61f7ea1d9fe"
  },
  {
   "name": "inmu_king-bxby9hq3.chart",
@@ -4038,6 +4068,16 @@
   "name": "just_awake_normal-cmf2kshn.chart",
   "bytes": 3259,
   "sha256": "82cf6963bcc16dffaf1f9a8fd75bded662ac32d333f7e35e4ae2883c82f0c83a"
+ },
+ {
+  "name": "kaibutsu-1jfw41jq.chart",
+  "bytes": 7450,
+  "sha256": "0624c458873e97f8cdf45a304441a5f0dec9b16674e1218f022d871e275a572f"
+ },
+ {
+  "name": "kaibutsu_normal-dmd7vgcj.chart",
+  "bytes": 3010,
+  "sha256": "4362cb29d8091ae0a0dd179513088cca8c1044b1b3f32b0a85cb9341a36bdfed"
  },
  {
   "name": "kikuri_lr_1-zrm8npgm.webp",
@@ -6770,6 +6810,16 @@
   "sha256": "7626a5c60e7f3060feac23b390a52d8aa26ac7156899bf1ee559328c34824465"
  },
  {
+  "name": "sangenshoku-t8j8ecr1.chart",
+  "bytes": 8216,
+  "sha256": "4bb0c6944caff742a3f4d7c8062b4782df2752470fff638feb204529afe6cca2"
+ },
+ {
+  "name": "sangenshoku_normal-p95y90s3.chart",
+  "bytes": 3313,
+  "sha256": "1f396178d15662968e8717c912ec8760a644bfd215c6479fa751fa93b7a4d7e3"
+ },
+ {
   "name": "scene_after_live-v60np5ky.webp",
   "bytes": 65810,
   "sha256": "0750a419797289e6770a32686a25387154fb8f6e34a403a8969c591d54f6f71a"
@@ -7495,6 +7545,16 @@
   "sha256": "865a9d6e2abab08d09dd9c689fbc671f386d826ccd24497193b2f21c7d9b3ceb"
  },
  {
+  "name": "shukufuku-62yyh8vh.chart",
+  "bytes": 7071,
+  "sha256": "dcf20613b90734487c6bf9791d330618f2dea82a4c02044765856dfde81ea46c"
+ },
+ {
+  "name": "shukufuku_normal-w42cghrs.chart",
+  "bytes": 2868,
+  "sha256": "2294f73da580348fd864e59d8ce020a17ec90957b6f9d56a0eca43ea4c8eda7c"
+ },
+ {
   "name": "signin-4w9m1m3y.mp3",
   "bytes": 65709,
   "sha256": "5d9605eac0fd7341aee8e13ce55dc18b7148147b8602409a0a6173b035562b10"
@@ -7560,6 +7620,11 @@
   "sha256": "e0e2d09bb98d1567bd8b70387eb317b55e3a0cbf3ad46f20e7ec03f061a665b8"
  },
  {
+  "name": "song-gunjou-13z9h7fw.mp3",
+  "bytes": 6353080,
+  "sha256": "5f6eb2ef903f74cfdf522433c3b6c5d4f6c5e3add23468732f286e2ae329fd26"
+ },
+ {
   "name": "song-headbangeeeeerrrrr-4zqcvb7y.mp3",
   "bytes": 6054931,
   "sha256": "3a2e958988b0ee55b7f7e1a1bca6b2f4b09e94ea572bac039b5df84e6bf2f225"
@@ -7575,9 +7640,19 @@
   "sha256": "d71d0789cde256f6676ae4ded3baf914a27f6201d5f9fdf5208c8eb6a8874966"
  },
  {
+  "name": "song-hiten-062mqb11.mp3",
+  "bytes": 4409932,
+  "sha256": "d40500e58edddc0f9579192f41595f5d213c41e4f9bccca89e454c905e08940b"
+ },
+ {
   "name": "song-hitoribocchi-tokyo-a2yjw447.mp3",
   "bytes": 5575411,
   "sha256": "5968941bff26cc873287eebc60f47a1970814a73f3c99a89610e93db7ef9b86d"
+ },
+ {
+  "name": "song-idol-1zsr50mz.mp3",
+  "bytes": 5479791,
+  "sha256": "8e6a80cc981f7d2f6cbc593746690b6bd089c8db21ad31b960be61e6556e63b9"
  },
  {
   "name": "song-inmu-king-paf1k589.mp3",
@@ -7593,6 +7668,11 @@
   "name": "song-just-awake-cy7aky94.mp3",
   "bytes": 5258806,
   "sha256": "ed1996eddfb8a479fbf55b6dd5cd6266dfdbdbe1f6ffc0e09700e1c53734544e"
+ },
+ {
+  "name": "song-kaibutsu-9ng7ttcd.mp3",
+  "bytes": 5069354,
+  "sha256": "4d5d7d47d2b3fad7f65aa6075df7db2afeef629c35f73dac753f3f56f51eddbe"
  },
  {
   "name": "song-korogaru-iwa-tsan12r0.mp3",
@@ -7655,6 +7735,11 @@
   "sha256": "33bdb28805b0bf4705046fdaaff1b62e2e3eda83200f5473baf18d3fce089bf7"
  },
  {
+  "name": "song-sangenshoku-8mb87dj2.mp3",
+  "bytes": 5431842,
+  "sha256": "7d2ef110cd232468ebaf8a0d8da9e52ba34bbf7eb8e8f99f0e963446603a70cf"
+ },
+ {
   "name": "song-seisyun-complex-da4yrptr.mp3",
   "bytes": 4995923,
   "sha256": "c9d128008496dfc21ea2c37ad8a9c900a182fc2789052fe1f0db77c36842cc8e"
@@ -7663,6 +7748,11 @@
   "name": "song-seiza-ni-naretara-sme8xtdv.mp3",
   "bytes": 6197334,
   "sha256": "6c409eac1ee24f70ba3929185ae1855ba0d052afc0efac859bf0022341da4bab"
+ },
+ {
+  "name": "song-shukufuku-2vtasnta.mp3",
+  "bytes": 4803833,
+  "sha256": "312a9845a98adc54853bc9c9ddc41496950fbc7e5f44d3b097aaacbe0ee23a73"
  },
  {
   "name": "song-snow-halation-2pyd22ts.mp3",
@@ -7675,6 +7765,16 @@
   "sha256": "dedad03a68e3a7095085149d0baa09372611282c58bf242e6947745b8cf8cb13"
  },
  {
+  "name": "song-tabun-v1czh56m.mp3",
+  "bytes": 6362660,
+  "sha256": "b6c094e8e538a0b9fee491be4916f66eda9a337b74c273aa708645b325a0625c"
+ },
+ {
+  "name": "song-undead-y10ak3b0.mp3",
+  "bytes": 4571284,
+  "sha256": "d13649413863ccd31b5728108a380be2ffca2a75f2e991f3a8a9d85ada9f463e"
+ },
+ {
   "name": "song-wasurete-yaranai-hmsy89hy.mp3",
   "bytes": 5361625,
   "sha256": "caa5c25909a9277ceee2357e0b814788a7cecec2466de0ae7f7ee587543618a4"
@@ -7683,6 +7783,16 @@
   "name": "song-wonderful-rush-x31w70hk.mp3",
   "bytes": 7060002,
   "sha256": "77f885dd4ba469bb7dd65e3ba77f273f3b5058b1b0c98df8f9a104cf083f69c7"
+ },
+ {
+  "name": "song-yurei-tokyo-wkwh03ym.mp3",
+  "bytes": 5009912,
+  "sha256": "faea59f93a0e9f06ed210bb510d05819340ee9cbb653ff5503204481754c0a37"
+ },
+ {
+  "name": "song-yuusha-r4n8zw6f.mp3",
+  "bytes": 4950234,
+  "sha256": "31d67858f50969cd315a81b819fb4316503e73650267e10884726ce37c3ed8a1"
  },
  {
   "name": "soyo_lr_1-ycq033nt.webp",
@@ -7958,6 +8068,16 @@
   "name": "subaru_ur_4-ppjj726y.webp",
   "bytes": 99122,
   "sha256": "0d8737316f29587237d4e6029dcde036fc9a7b8ba441cb3b5820538b27dea108"
+ },
+ {
+  "name": "tabun-famc4x10.chart",
+  "bytes": 9650,
+  "sha256": "aabdee5ab49a38f13ffc3fd0b03285a3de09da7efa82e2ee2408142bd849732f"
+ },
+ {
+  "name": "tabun_normal-ehw7qbqt.chart",
+  "bytes": 3886,
+  "sha256": "bb0e27a7f1ed050d8212e536d2298cfe9efd69d4ad7f1a13f1d209dd9169eb1a"
  },
  {
   "name": "taki_lr_1-t84jtxpm.webp",
@@ -9315,6 +9435,16 @@
   "sha256": "f86a44528141bb1f14f3a3b314f4b8a48e77726ca24f6fdc06005c822a179334"
  },
  {
+  "name": "undead-extzyz62.chart",
+  "bytes": 6555,
+  "sha256": "2b9c6c4005a140a5d7106f8f9375b7cdfaf7f7cf1e734c82bd4348d1b6eac939"
+ },
+ {
+  "name": "undead_normal-ww3nwbnq.chart",
+  "bytes": 2661,
+  "sha256": "33eb410b2845d7b9d76ca0363304c28c8388ff95490bbf7f17faf14608b7b074"
+ },
+ {
   "name": "visit_bocchi_10_reply-jqr23gkd.mp3",
   "bytes": 38925,
   "sha256": "86238eccd607f2037b33b200018abc1fb73fee96c1fb9d83d7b963fe88ce5271"
@@ -9763,5 +9893,25 @@
   "name": "world_vienna-0eqbv22g.webp",
   "bytes": 84016,
   "sha256": "ec24a7c565609bdbf5105653f258cbba72f288a054f0389cda85a6f520f7a983"
+ },
+ {
+  "name": "yurei_tokyo-cwevnx26.chart",
+  "bytes": 7386,
+  "sha256": "aec9e2d7350bcd0a2d8b29f55272ae02d784a042c57f49c8c310d4843e9ad6b5"
+ },
+ {
+  "name": "yurei_tokyo_normal-81hd86gh.chart",
+  "bytes": 2987,
+  "sha256": "fdd566bc100c256a4fb905205ca0dcad140e42a740099d9c34e11e06ca44c16b"
+ },
+ {
+  "name": "yuusha-s8sb1fap.chart",
+  "bytes": 7398,
+  "sha256": "44364ca29dd30eabc3fb35161559c901c5c4999b2031670c10320ab2b8bc050b"
+ },
+ {
+  "name": "yuusha_normal-g77r93zd.chart",
+  "bytes": 2993,
+  "sha256": "1c47e05fe8c33c3e7bf2cb4cfa7c0adf84ecaec66c6890f33992175056da78f6"
  }
 ]

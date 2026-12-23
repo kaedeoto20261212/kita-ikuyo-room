@@ -197,22 +197,22 @@ Coins, Gem, Guitar, Pause, Play, RotateCcw, X,
 } from "lucide-react";
 import { api, type ApiResponse } from "./api";
 import {
-  cachedRhythmChart,
-  loadRhythmChart,
-  type ChartNote,
-  type RhythmChart,
-  type RhythmDifficulty,
+cachedRhythmChart,
+loadRhythmChart,
+type ChartNote,
+type RhythmChart,
+type RhythmDifficulty,
 } from "./rhythmChart";
 import {
-  fetchSongBytes,
-  type SongBytesResult,
-  type SongLoadProgress,
+fetchSongBytes,
+type SongBytesResult,
+type SongLoadProgress,
 } from "./rhythmSongLoader";
 import {
-  beginRhythmRun,
-  setRhythmRunSongSource,
-  updateRhythmRun,
-  type RhythmSongSource,
+beginRhythmRun,
+setRhythmRunSongSource,
+updateRhythmRun,
+type RhythmSongSource,
 } from "./rhythmRunLog";
 import { stopVoice } from "./voice";
 import seisyunAudio from "./assets/song-seisyun-complex.mp3";
@@ -250,6 +250,16 @@ import wonderfulRushAudio from "./assets/song-wonderful-rush.mp3";
 import bokuraNoLiveAudio from "./assets/song-bokura-no-live.mp3";
 import heavenAudio from "./assets/song-heaven.mp3";
 import snowHalationAudio from "./assets/song-snow-halation.mp3";
+import kaibutsuAudio from "./assets/song-kaibutsu.mp3";
+import shukufukuAudio from "./assets/song-shukufuku.mp3";
+import gunjouAudio from "./assets/song-gunjou.mp3";
+import sangenshokuAudio from "./assets/song-sangenshoku.mp3";
+import yuushaAudio from "./assets/song-yuusha.mp3";
+import tabunAudio from "./assets/song-tabun.mp3";
+import undeadAudio from "./assets/song-undead.mp3";
+import idolAudio from "./assets/song-idol.mp3";
+import yureiTokyoAudio from "./assets/song-yurei-tokyo.mp3";
+import hitenAudio from "./assets/song-hiten.mp3";
 
 // Audio file per song id (server/src/rhythm.ts catalog order:
 // 青春情結 plus the 13 songs 玩家 supplied 2026-12-15, then
@@ -291,6 +301,16 @@ const SONG_AUDIO: Record<string, string> = {
   bokura_no_live: bokuraNoLiveAudio,
   heaven: heavenAudio,
   snow_halation: snowHalationAudio,
+  kaibutsu: kaibutsuAudio,
+  shukufuku: shukufukuAudio,
+  gunjou: gunjouAudio,
+  sangenshoku: sangenshokuAudio,
+  yuusha: yuushaAudio,
+  tabun: tabunAudio,
+  undead: undeadAudio,
+  idol: idolAudio,
+  yurei_tokyo: yureiTokyoAudio,
+  hiten: hitenAudio,
 };
 
 type Room = ApiResponse<typeof api, "getRoom">;

@@ -259,6 +259,26 @@ import heavenChart from "./assets/charts/heaven.chart";
 import heavenChartNormal from "./assets/charts/heaven_normal.chart";
 import snowHalationChart from "./assets/charts/snow_halation.chart";
 import snowHalationChartNormal from "./assets/charts/snow_halation_normal.chart";
+import kaibutsuChart from "./assets/charts/kaibutsu.chart";
+import kaibutsuChartNormal from "./assets/charts/kaibutsu_normal.chart";
+import shukufukuChart from "./assets/charts/shukufuku.chart";
+import shukufukuChartNormal from "./assets/charts/shukufuku_normal.chart";
+import gunjouChart from "./assets/charts/gunjou.chart";
+import gunjouChartNormal from "./assets/charts/gunjou_normal.chart";
+import sangenshokuChart from "./assets/charts/sangenshoku.chart";
+import sangenshokuChartNormal from "./assets/charts/sangenshoku_normal.chart";
+import yuushaChart from "./assets/charts/yuusha.chart";
+import yuushaChartNormal from "./assets/charts/yuusha_normal.chart";
+import tabunChart from "./assets/charts/tabun.chart";
+import tabunChartNormal from "./assets/charts/tabun_normal.chart";
+import undeadChart from "./assets/charts/undead.chart";
+import undeadChartNormal from "./assets/charts/undead_normal.chart";
+import idolChart from "./assets/charts/idol.chart";
+import idolChartNormal from "./assets/charts/idol_normal.chart";
+import yureiTokyoChart from "./assets/charts/yurei_tokyo.chart";
+import yureiTokyoChartNormal from "./assets/charts/yurei_tokyo_normal.chart";
+import hitenChart from "./assets/charts/hiten.chart";
+import hitenChartNormal from "./assets/charts/hiten_normal.chart";
 
 /** Chart data file per song id + difficulty (server/src/rhythm.ts
  * catalog order). 困難 = <songId>.chart, 普通 = <songId>_normal.chart. */
@@ -299,6 +319,16 @@ const CHART_URLS: Record<RhythmDifficulty, Record<string, string>> = {
     bokura_no_live: bokuraNoLiveChart,
     heaven: heavenChart,
     snow_halation: snowHalationChart,
+    kaibutsu: kaibutsuChart,
+    shukufuku: shukufukuChart,
+    gunjou: gunjouChart,
+    sangenshoku: sangenshokuChart,
+    yuusha: yuushaChart,
+    tabun: tabunChart,
+    undead: undeadChart,
+    idol: idolChart,
+    yurei_tokyo: yureiTokyoChart,
+    hiten: hitenChart,
   },
   normal: {
     seisyun_complex: seisyunChartNormal,
@@ -336,6 +366,16 @@ const CHART_URLS: Record<RhythmDifficulty, Record<string, string>> = {
     bokura_no_live: bokuraNoLiveChartNormal,
     heaven: heavenChartNormal,
     snow_halation: snowHalationChartNormal,
+    kaibutsu: kaibutsuChartNormal,
+    shukufuku: shukufukuChartNormal,
+    gunjou: gunjouChartNormal,
+    sangenshoku: sangenshokuChartNormal,
+    yuusha: yuushaChartNormal,
+    tabun: tabunChartNormal,
+    undead: undeadChartNormal,
+    idol: idolChartNormal,
+    yurei_tokyo: yureiTokyoChartNormal,
+    hiten: hitenChartNormal,
   },
 };
 
