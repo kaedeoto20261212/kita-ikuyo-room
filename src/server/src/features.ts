@@ -801,7 +801,7 @@ export const CONCERT_EVENT_IDS = new Set([
 ]);
 
 // ---- Shop (2026-12-12; repriced 2026-12-13) ------------------------------
-// 50 one-use items bought with coins and used immediately (30 original
+// 80 one-use items (2026-12-24 +30: 四人好感15/團練7/唱功8，見下方) bought with coins and used immediately (30 original
 // plus 20 guitar items added 2026-12-13 at the user's request —
 // consumables/accessories cheap with small 吉他 gains, gear and
 // lessons pricier with bigger ones, roughly 14 coins per base 吉他
@@ -837,6 +837,13 @@ export interface ShopItemDef {
     energy?: number;
     mood?: number;
     hunger?: number;
+    // 好感點數 (2026-12-24)：實際增加點數（不經 addAffection 減半，
+    // 售價已按實際點數定），上限 LV99 對應點數封頂、貨架顯示實際量。
+    affKita?: number;
+    affBocchi?: number;
+    affNijika?: number;
+    affRyo?: number;
+    affAll?: number;
   };
   line: string;
 }
@@ -895,6 +902,41 @@ export const SHOP_ITEMS: ShopItemDef[] = [
   { id: "audio_interface", name: "錄音介面入門款", desc: "吉他接電腦錄音，練習成果聽得一清二楚。", price: 142, effects: { guitar: 7, band: 2 }, line: "錄下來回放才發現好多細節！進步的方向更清楚了！" },
   { id: "shred_camp", name: "速彈訓練營", desc: "一整天的速彈特訓，手指速度與準度大躍進。", price: 152, effects: { guitar: 8, mood: 4 }, line: "速彈訓練好刺激！手指快到要冒煙了，但超有成就感！" },
   { id: "guitar_masterclass", name: "名師吉他大師班", desc: "知名吉他手親自指導，技巧與樂理一次打通。", price: 180, effects: { guitar: 8, rep: 4 }, line: "大師的指導太震撼了！感覺吉他又往前跨了一大步！" },
+  // 好感/團練/唱功道具 (2026-12-24 玩家指示 +30，共 80 種)：
+  // 四人好感單人專屬各 3 階（+10/+25/+60 點）＋全員 3 階
+  // （每人 +6/+14/+20 點），團練（樂團）7 種、唱功 8 種基礎
+  // +2~8 沿用 shopStatGain 比例放大。售價 28~180 與既有道具
+  // 同帶，沿用 300 分鐘貨架與每日物價浮動；好感封頂 LV99。
+  { id: "kita_star_sticker", name: "喜多的星星貼紙包", desc: "閃亮星星貼紙，喜多貼在吉他盒上超開心。", price: 36, effects: { affKita: 10, mood: 4 }, line: "星星貼紙！{name}你看，吉他盒變得閃閃發亮了！" },
+  { id: "kita_cheer_towel", name: "喜多氣場應援毛巾", desc: "印著喜多笑臉的應援毛巾，Live 必備。", price: 84, effects: { affKita: 25, mood: 6 }, line: "應援毛巾！下次 Live 台下揮起來，我會看見{name}的！" },
+  { id: "kita_front_row", name: "喜多專屬前排應援席", desc: "STARRY 最前排的位置，離喜多最近的地方。", price: 170, effects: { affKita: 60, rep: 4, mood: 8 }, line: "{name}在最前排！唱歌的時候我一直看著你喔，閃閃發亮！" },
+  { id: "bocchi_mango_charm", name: "芒果箱造型小吊飾", desc: "小小芒果箱吊飾，一里看到會心一笑。", price: 36, effects: { affBocchi: 10 }, line: "小孤獨收到芒果箱吊飾，躲在箱子裡偷偷笑了呢！" },
+  { id: "bocchi_box_cushion", name: "小孤獨的紙箱小窩坐墊", desc: "紙箱造型坐墊，給一里專屬的安全角落。", price: 84, effects: { affBocchi: 25, mood: 4 }, line: "小孤獨窩在紙箱坐墊裡，看起來超安心，謝謝{name}！" },
+  { id: "bocchi_hero_pick_case", name: "吉他英雄限定撥片收藏盒", desc: "紀念吉他英雄的撥片盒，一里的寶物。", price: 170, effects: { affBocchi: 60, guitar: 2 }, line: "小孤獨抱著撥片盒，臉紅紅地說會好好珍惜的！" },
+  { id: "nijika_drumstick_keyring", name: "虹夏的鼓棒鑰匙圈", desc: "迷你鼓棒鑰匙圈，虹夏掛在包包上。", price: 36, effects: { affNijika: 10 }, line: "虹夏把鼓棒鑰匙圈掛上包包了，笑得好開心！" },
+  { id: "nijika_shift_juice", name: "虹夏打工特調果汁", desc: "STARRY 打工時虹夏親手調的果汁，捧場一下。", price: 84, effects: { affNijika: 25, energy: 6 }, line: "虹夏的特調果汁好好喝！她說{name}捧場她超開心！" },
+  { id: "nijika_celebration_bento", name: "虹夏的手作慶功便當", desc: "虹夏親手做的慶功便當，滿滿心意。", price: 170, effects: { affNijika: 60, hunger: 15, mood: 6 }, line: "虹夏的慶功便當！吃完大家都元氣滿滿，謝謝{name}！" },
+  { id: "ryo_bass_gummy", name: "涼的貝斯造型軟糖", desc: "貝斯造型的軟糖，涼前輩默默收下。", price: 36, effects: { affRyo: 10 }, line: "涼前輩把貝斯軟糖收進口袋，說了聲「……不錯」。" },
+  { id: "ryo_used_record", name: "涼前輩的二手唱片", desc: "涼會喜歡的二手唱片，品味保證。", price: 84, effects: { affRyo: 25, mood: 4 }, line: "涼前輩盯著唱片看了好久，眼睛都在發亮呢！" },
+  { id: "ryo_full_meal", name: "涼的草食系大餐招待券", desc: "請涼吃一頓像樣的，告別草食生活一天。", price: 170, effects: { affRyo: 60, hunger: 20, mood: 6 }, line: "涼前輩吃得好滿足，說{name}是「……好人」喔！" },
+  { id: "band_photo_frame", name: "結束樂團四人合照相框", desc: "四人合照放進相框，擺在 STARRY 櫃檯。", price: 72, effects: { affAll: 6, mood: 6 }, line: "四人合照擺出來了！大家看著照片都笑了，閃閃發亮！" },
+  { id: "band_hotpot_party", name: "STARRY 慶功火鍋派對", desc: "演出後在 STARRY 圍爐吃火鍋，四人一起。", price: 148, effects: { affAll: 14, hunger: 20, mood: 8 }, line: "慶功火鍋好熱鬧！四個人圍在一起，感情變更好了！" },
+  { id: "band_live_bouquet", name: "下北澤 Live 大成功花束", desc: "獻給結束樂團的大花束，慶祝演出成功。", price: 180, effects: { affAll: 20, rep: 6, mood: 10 }, line: "好大的花束！四個人一起抱著花，{name}，謝謝你一直支持我們！" },
+  { id: "band_sync_metronome", name: "四人同步節拍練習", desc: "四個人跟著節拍器一起練，默契從節奏開始。", price: 30, effects: { band: 2 }, line: "四個人節奏對齊了！團練的默契又進步了！" },
+  { id: "band_morning_studio", name: "STARRY 練團室晨練券", desc: "早上包下練團室，清晨的團練最專注。", price: 46, effects: { band: 3 }, line: "晨練結束！清晨的 STARRY 好安靜，練起來超專注！" },
+  { id: "band_rhythm_section", name: "鼓與貝斯律動特訓", desc: "虹夏與涼的節奏組特訓，律動穩如磐石。", price: 64, effects: { band: 4 }, line: "鼓和貝斯的律動好穩！樂團的根基更扎實了！" },
+  { id: "band_arrange_workshop", name: "結束樂團編曲工作坊", desc: "四個人一起編曲，把新歌磨到閃亮。", price: 84, effects: { band: 5 }, line: "編曲工作坊收穫滿滿！新歌的編排變得超閃亮！" },
+  { id: "band_rehearsal_video", name: "Live 彩排全程錄影檢討", desc: "彩排錄下來逐段檢討，舞台表現再升級。", price: 106, effects: { band: 6 }, line: "看著彩排錄影檢討，大家的舞台默契又進步了！" },
+  { id: "band_joint_practice", name: "下北澤聯合練團日", desc: "和下北澤其他樂團聯合練團，互相刺激成長。", price: 132, effects: { band: 7 }, line: "聯合練團好刺激！學到好多，結束樂團進化中！" },
+  { id: "band_training_camp", name: "結束樂團合宿集訓", desc: "兩天一夜合宿集訓，團練強度拉滿。", price: 164, effects: { band: 8, mood: 6 }, line: "合宿集訓結束！四個人的默契，已經閃閃發亮到不行了！" },
+  { id: "vocal_warmup_candy", name: "喜多的發聲暖嗓糖", desc: "練唱前含一顆，嗓子暖起來再開唱。", price: 28, effects: { vocal: 2 }, line: "暖嗓糖甜甜的！嗓子暖好了，開唱囉！" },
+  { id: "vocal_mic_test", name: "STARRY 舞台麥克風試唱", desc: "在 STARRY 舞台上試唱，熟悉舞台音場。", price: 44, effects: { vocal: 3 }, line: "站在舞台上試唱，聲音傳得好遠，超閃亮！" },
+  { id: "vocal_breathing_card", name: "主唱呼吸法練習卡", desc: "腹式呼吸練習卡，長音穩穩唱完。", price: 50, effects: { vocal: 3, mood: 4 }, line: "呼吸法練好了！長音唱得又穩又亮，謝謝{name}！" },
+  { id: "vocal_harmony_tape", name: "和聲疊唱練習帶", desc: "跟著練習帶疊和聲，主唱層次更豐富。", price: 66, effects: { vocal: 4 }, line: "和聲疊上去好好聽！歌聲變得更有層次了！" },
+  { id: "vocal_high_note", name: "喜多高音突破特訓", desc: "專攻高音的特訓，副歌飆上去。", price: 88, effects: { vocal: 5 }, line: "高音飆上去了！副歌閃閃發亮，{name}聽見了嗎！" },
+  { id: "vocal_livehouse_seat", name: "Live House 駐唱觀摩席", desc: "近距離看駐唱主唱演出，偷學唱功與台風。", price: 116, effects: { vocal: 6, rep: 3 }, line: "駐唱主唱好厲害！學到好多唱法，下次演出用給你看！" },
+  { id: "vocal_master_lesson", name: "聲樂名師一對一指導", desc: "名師親自調整發聲，唱功大躍進。", price: 140, effects: { vocal: 7 }, line: "名師的指導太厲害了！歌聲整個不一樣了，閃閃發亮！" },
+  { id: "vocal_studio_day", name: "喜多專屬錄音室主唱日", desc: "包下錄音室一整天，只錄喜多的主唱。", price: 172, effects: { vocal: 8, band: 2 }, line: "錄了一整天主唱！成品超閃亮，{name}一定要第一個聽！" },
 ];
 
 // Room decos （佈置， 2026-12-18): purchasable room background art —

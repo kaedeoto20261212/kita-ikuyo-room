@@ -46,9 +46,9 @@ export interface SkillFxInfo {
   form?: PhysicalForm;
 }
 
-// 400 招逐招元素對照（2026-12-21 盤點名稱敘述分類；同日技能
+// 500 招逐招元素對照（2026-12-21 盤點名稱敘述分類；同日技能
 // 擴充 v2 物理/魔法各加 100 招＋舊稀有招改名，特效分類同步；
-// 測試覆蓋全 400 招皆有分類、不重複）。改技能名要回來核對這張表。
+// 測試覆蓋全 500 招皆有分類、不重複）。改技能名要回來核對這張表。
 const ELEMENT_SKILL_IDS: Record<SkillElement, string[]> = {
   light: [
     "mag_008", "mag_022", "mag_025", "mag_027", "mag_029", "mag_031",
@@ -152,16 +152,33 @@ const ELEMENT_SKILL_IDS: Record<SkillElement, string[]> = {
     "phys_187", "phys_192",
   ],
 };
+// v3 新類型 100 招元素分類 (2026-12-24)：中毒毒色、即死/弱化
+// 暗色、無敵/重生光色、閃避護盾風色、捨身連段血色等，依
+// 名稱關鍵字逐招歸類（光系不出現暗色特效）。
+const ELEMENT_SKILL_IDS_V3: Partial<Record<SkillElement, string[]>> = {
+  arcane: ["mag_201", "mag_213", "mag_216", "mag_217", "mag_218", "mag_224", "mag_228", "mag_231", "mag_234", "mag_235", "mag_239", "mag_241"],
+  blood: ["phys_233", "phys_234", "phys_236", "phys_237"],
+  dark: ["phys_211", "phys_223", "phys_225", "phys_238", "phys_239", "phys_240", "phys_241", "phys_242", "phys_243", "phys_246", "phys_247", "phys_248", "mag_211", "mag_223", "mag_226", "mag_227", "mag_233", "mag_236", "mag_238", "mag_240", "mag_242", "mag_243", "mag_246", "mag_247", "mag_248"],
+  earth: ["phys_204", "phys_206"],
+  fire: ["phys_213", "phys_216", "phys_217", "phys_218", "phys_235", "phys_244", "phys_245", "phys_249", "phys_250", "mag_244", "mag_245", "mag_250"],
+  ice: ["mag_204"],
+  light: ["phys_201", "phys_203", "phys_205", "phys_220", "phys_221", "phys_222", "mag_203", "mag_205", "mag_219", "mag_220", "mag_221", "mag_222", "mag_249"],
+  poison: ["phys_207", "phys_208", "phys_209", "phys_210", "phys_212", "mag_207", "mag_208", "mag_209", "mag_210", "mag_212"],
+  star: ["phys_228", "phys_229", "phys_230", "phys_231", "phys_232", "mag_202", "mag_206", "mag_214", "mag_225", "mag_229", "mag_230", "mag_232", "mag_237"],
+  steel: ["phys_202", "phys_219", "phys_227"],
+  wind: ["phys_214", "phys_215", "phys_224", "phys_226", "mag_215"],
+};
 export const SKILL_ELEMENT_BY_ID = new Map<string, SkillElement>(
-  (Object.entries(ELEMENT_SKILL_IDS) as [SkillElement, string[]][])
-    .flatMap(([element, ids]) => ids.map((id) => [id, element] as const)),
+  ([ELEMENT_SKILL_IDS, ELEMENT_SKILL_IDS_V3] as Record<string, string[]>[])
+    .flatMap((table) => Object.entries(table)
+      .flatMap(([element, ids]) => ids.map((id) => [id, element as SkillElement] as const))),
 );
 export function skillElementOf(id: string, cls: "physical" | "magic"): SkillElement {
   return SKILL_ELEMENT_BY_ID.get(id) ?? (cls === "magic" ? "arcane" : "steel");
 }
 
-// 物理 200 招逐招造型對照（2026-12-21 盤點名稱敘述分類；
-// 技能擴充 v2 後測試覆蓋全 200 招皆有造型、不重複）。
+// 物理 250 招逐招造型對照（2026-12-21 盤點名稱敘述分類；
+// 技能擴充 v2/v3 後測試覆蓋全 250 招皆有造型、不重複）。
 const FORM_SKILL_IDS: Record<PhysicalForm, string[]> = {
   thrust: [
     "phys_003", "phys_006", "phys_009", "phys_010", "phys_011", "phys_063",
@@ -221,9 +238,21 @@ const FORM_SKILL_IDS: Record<PhysicalForm, string[]> = {
     "phys_167",
   ],
 };
+// v3 物理新招 50 招造型：護盾/無敵格擋、毒/必中突刺、捨身
+// 連段連刺、即死重劈、不死/重生蓄勢、閃避護盾疾走。
+const FORM_SKILL_IDS_V3: Partial<Record<PhysicalForm, string[]>> = {
+  dash: ["phys_223", "phys_224", "phys_225", "phys_226", "phys_227"],
+  guard: ["phys_201", "phys_202", "phys_203", "phys_204", "phys_205", "phys_206", "phys_219", "phys_220", "phys_221", "phys_222"],
+  heavy: ["phys_247", "phys_248"],
+  multi: ["phys_233", "phys_234", "phys_235", "phys_236", "phys_237"],
+  slash: ["phys_213", "phys_214", "phys_215", "phys_216", "phys_217", "phys_218", "phys_238", "phys_239", "phys_240", "phys_241", "phys_242", "phys_243"],
+  stance: ["phys_244", "phys_245", "phys_246", "phys_249", "phys_250"],
+  thrust: ["phys_207", "phys_208", "phys_209", "phys_210", "phys_211", "phys_212", "phys_228", "phys_229", "phys_230", "phys_231", "phys_232"],
+};
 export const PHYSICAL_FORM_BY_ID = new Map<string, PhysicalForm>(
-  (Object.entries(FORM_SKILL_IDS) as [PhysicalForm, string[]][])
-    .flatMap(([form, ids]) => ids.map((id) => [id, form] as const)),
+  ([FORM_SKILL_IDS, FORM_SKILL_IDS_V3] as Record<string, string[]>[])
+    .flatMap((table) => Object.entries(table)
+      .flatMap(([form, ids]) => ids.map((id) => [id, form as PhysicalForm] as const))),
 );
 export function physicalFormOf(id: string): PhysicalForm {
   return PHYSICAL_FORM_BY_ID.get(id) ?? "slash";
@@ -257,6 +286,8 @@ export function skillTierOf(price: number): number {
 /** 演在施放者身上的技能類型；其餘（傷害/弱化/暈眩/持續傷害）演在對手。 */
 const SELF_SKILL_TYPES = new Set([
   "heal", "shield", "buffAtk", "buffDef", "buffCrit", "buffEva", "counter",
+  // v3：無敵/不死/閃避護盾演在施放者（重生被動由重生紀錄觸發）。
+  "invincible", "undying", "dodgeShield", "revive",
 ]);
 export const isSelfSkillType = (type: string) => SELF_SKILL_TYPES.has(type);
 
@@ -330,11 +361,21 @@ export function skillFxColors(
       return { main: "#fbbf24", sub: "#fef3c7", deep: "#78350f" };
     case "debuffHit":
     case "debuffDef":
+    case "weaken":
       return { main: "#b8a9d9", sub: "#e6def7", deep: "#3b3159" };
     case "stun":
       return { main: "#facc15", sub: "#fef9c3", deep: "#713f12" };
     case "dot":
+    case "poison":
       return { main: "#a8bf6a", sub: "#e7f0c8", deep: "#3f4a1e" };
+    case "invincible":
+    case "revive":
+      return { main: "#f5c542", sub: "#fff7d6", deep: "#7a5200" };
+    case "undying":
+    case "recklessCombo":
+      return { main: "#e11d48", sub: "#fda4af", deep: "#5e0a1e" };
+    case "deathStrike":
+      return { main: "#7c3aed", sub: "#c4b5fd", deep: "#150826" };
     default: // damage / multiHit / execute / lifesteal
       return cls === "magic"
         ? { main: "#a78bfa", sub: "#93c5fd", deep: "#3b1d6e" }
@@ -485,21 +526,31 @@ export function pickAutoMove(opts: {
       .sort((a, b) => opts.skillPrice(b) - opts.skillPrice(a))[0];
   const heal = byType("heal");
   if (heal && opts.playerHpPct < 0.55) return heal;
+  // v3：不死殘血保命、無敵血量偏低擋一波（重生被動不主動選）
+  const undying = byType("undying");
+  if (undying && opts.playerHpPct < 0.35) return undying;
+  const invincible = byType("invincible");
+  if (invincible && opts.playerHpPct < 0.55) return invincible;
   const shield = byType("shield");
   if (shield && opts.playerShield <= 0 && opts.playerHpPct < 0.8) return shield;
   if (opts.turn <= 2) {
-    for (const t of ["buffAtk", "buffCrit", "debuffDef", "counter", "buffEva", "buffDef", "debuffHit"]) {
+    for (const t of ["buffAtk", "buffCrit", "debuffDef", "counter", "buffEva", "buffDef", "debuffHit", "dodgeShield"]) {
       const id = byType(t);
       if (id) return id;
     }
   }
   const execute = byType("execute");
   if (execute && opts.oppHpPct < 0.5) return execute;
-  const attackSkills = ready
-    .filter((id) => ["damage", "multiHit", "lifesteal", "stun", "dot", "execute"].includes(opts.skillType(id) ?? ""))
+  let attackSkills = ready
+    .filter((id) => ["damage", "multiHit", "lifesteal", "stun", "dot", "execute", "shieldStrike", "poison", "empowerStrike", "sureStrike", "recklessCombo", "weaken", "deathStrike"].includes(opts.skillType(id) ?? ""))
     .sort((a, b) => opts.skillPrice(b) - opts.skillPrice(a));
+  // 即死長冷卻先留著：對手血量還高且有其他攻擊招時不亂丟。
+  if (opts.oppHpPct > 0.65 && attackSkills.length > 1) {
+    const held = attackSkills.filter((id) => opts.skillType(id) !== "deathStrike");
+    if (held.length > 0) attackSkills = held;
+  }
   if (attackSkills[0]) return attackSkills[0];
-  for (const t of ["buffAtk", "buffCrit", "debuffDef", "counter", "buffEva", "buffDef", "debuffHit"]) {
+  for (const t of ["buffAtk", "buffCrit", "debuffDef", "counter", "buffEva", "buffDef", "debuffHit", "dodgeShield"]) {
     const id = byType(t);
     if (id) return id;
   }

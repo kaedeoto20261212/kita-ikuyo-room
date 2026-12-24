@@ -7,7 +7,7 @@
 // 玩家定案改小卡片式：原深灰底原圖不去背，避免去背破圖）。
 // 四分頁：契約（隨機10人挑一位、鑽石契約、10回合培養加點＋
 // 事件）/ 武鬥大會（入圍賽起單淘汰手動戰鬥：攻擊/技能/防禦）/
-// 裝備屋（物理/魔法各200件、武器衣裝各一件）/ 技能屋（各200招、
+// 裝備屋（物理/魔法各200件、武器衣裝各一件）/ 技能屋（各250招、
 // 最多學4招、有冷卻）。裝備技能依弱到強分普通/高級/稀有/史詩/
 // 傳奇/神話（只用標籤區分、名稱原色），貨架一次20件、鑽石刷新換一批。
 // 伺服器權威結算（server/src/budokai.ts），
@@ -68,6 +68,11 @@ const SKILL_TYPE_LABEL: Record<string, string> = {
   buffDef: "防禦增益", debuffHit: "命中弱化", debuffDef: "破防",
   lifesteal: "吸血", shield: "護盾", execute: "斬殺", counter: "反擊",
   stun: "暈眩",
+  // v3 新類型 (2026-12-24)
+  shieldStrike: "攻擊護盾", poison: "中毒", empowerStrike: "攻擊增益",
+  invincible: "無敵", dodgeShield: "閃避護盾", sureStrike: "必中",
+  recklessCombo: "捨身連段", weaken: "弱化", undying: "不死",
+  deathStrike: "即死", revive: "重生（被動）",
 };
 
 // 稀有度（弱→強，2026-12-21 玩家指示）：依價格分階，技能門檻
@@ -119,16 +124,8 @@ function ClsBadge({ cls }: { cls: Cls }) {
     </span>
   );
 }
-function PersonalityBadge({ personality }: { personality?: string }) {
-  if (!personality) return null;
-  return (
-    <span className="shrink-0 rounded-md bg-[#3a3a40] px-1.5 py-0.5 text-[11px] font-black text-[#e8e4da]">
-      {personality}
-    </span>
-  );
-}
-// 性別標籤（2026-12-21 玩家指示）：系別→男/女→個性，質感與
-// 個性標籤統一灰黑系；依角色資料 gender 顯示（女 200/男 100）。
+// 性別標籤：系別→男/女（2026-12-24 新畫風300人，個性標籤已拿掉；
+// 女 200/男 100，名字配合圖面）。
 function GenderBadge({ gender }: { gender?: string }) {
   if (!gender) return null;
   return (
@@ -137,8 +134,8 @@ function GenderBadge({ gender }: { gender?: string }) {
     </span>
   );
 }
-function NameBadges({ name, grade, cls, personality, gender, nameClass = "text-base" }: {
-  name: string; grade: string; cls: Cls; personality?: string;
+function NameBadges({ name, grade, cls, gender, nameClass = "text-base" }: {
+  name: string; grade: string; cls: Cls;
   gender?: string; nameClass?: string;
 }) {
   return (
@@ -150,7 +147,6 @@ function NameBadges({ name, grade, cls, personality, gender, nameClass = "text-b
       <div className="mt-1 flex h-6 items-center gap-1">
         <ClsBadge cls={cls} />
         <GenderBadge gender={gender} />
-        <PersonalityBadge personality={personality} />
       </div>
     </div>
   );
@@ -342,7 +338,7 @@ function BudokaiTabs({ data, voiceOn }: { data: Room; voiceOn: boolean }) {
   );
 }
 
-/** 人物全身圖＋原作畫深灰底（物理/魔法統一）。 */
+/** 人物半身卡圖（2026-12-24 新畫風，512x640 直式、名字在圖左下，不可鏡像翻轉）。 */
 function FighterPortrait({ charId, alt, className, flip, lazy, wrapRef, children }: {
   charId: number; cls: Cls; alt: string; className: string;
   flip?: boolean; lazy?: boolean;
@@ -371,11 +367,11 @@ function GuardianCard({ g, bd }: { g: Guardian; bd: Budokai }) {
       <div className="flex gap-3">
         <FighterPortrait
           charId={g.charId} cls={g.cls} alt={`護道者${g.name}`}
-          className="aspect-[1/2] h-48 w-24 shrink-0"
+          className="aspect-[4/5] h-48 w-[9.6rem] shrink-0"
         />
         <div className="min-w-0 flex-1">
           <NameBadges
-            name={g.name} grade={g.grade} cls={g.cls} personality={g.personality}
+            name={g.name} grade={g.grade} cls={g.cls}
             gender={g.gender} nameClass="text-lg"
           />
           <p className="mt-1 text-xs font-bold text-[#c9c9cf]">
@@ -488,10 +484,10 @@ function ContractTab({ data, apply, onError, goArena }: {
             <div key={c.charId} className={`${PANEL} flex h-full flex-col`}>
               <FighterPortrait
                 charId={c.charId} cls={c.cls} alt={`候選人${c.name}`} lazy
-                className="mx-auto aspect-[1/2] h-72 w-36 max-w-full sm:h-96 sm:w-48"
+                className="mx-auto aspect-[4/5] w-full max-w-44 sm:max-w-52"
               />
               <div className="mt-2">
-                <NameBadges name={c.name} grade={c.grade} cls={c.cls} gender={c.gender} personality={c.personality} />
+                <NameBadges name={c.name} grade={c.grade} cls={c.cls} gender={c.gender} />
               </div>
               <div className="mb-2.5 mt-2">
                 <StatsGrid stats={c.stats} />
@@ -639,7 +635,7 @@ function RetiredList({ bd }: { bd: Budokai }) {
             <div key={`${r.retiredAt}-${i}`} className="flex items-center gap-2 rounded-xl bg-white/[0.04] px-2.5 py-1.5">
               <FighterPortrait
                 charId={r.charId} cls={r.cls} alt={r.name} lazy
-                className="aspect-[1/2] h-12 w-6 shrink-0 rounded-lg"
+                className="aspect-[4/5] h-12 w-[2.4rem] shrink-0 rounded-lg"
               />
               <span className="font-black">{r.name}</span>
               <GradeBadge grade={r.grade} />
@@ -1140,9 +1136,8 @@ function preloadPortrait(charId: number) {
 /** 場地舞台上的人物小卡片 (2026-12-21 玩家定案小卡片式)：
  * 原深灰底原圖不去背（去背會吃深色衣料破圖），縮至約原對戰
  * 圖 1/3 寬高（舞台高 62%），圓角邊框與契約卡質感統一
- * （rounded-xl＋銀灰邊＋#303030 底），人像 308x616 與卡片
- * 同為 1:2，全身完整放入不裁切。左我方朝右、右對手水平翻轉
- * 朝左面對面，卡片底邊對齊擂台地面線（舞台底 6%）＋卡下
+ * （rounded-xl＋銀灰邊＋#303030 底），人像 512x640 與卡片
+ * 同為 4:5，完整放入不裁切（圖上有名字，不可鏡像翻轉）。，卡片底邊對齊擂台地面線（舞台底 6%）＋卡下
  * 柔影。外層 div 是震動/前衝動畫目標（WAAPI transform，震的
  * 是整張卡片），置中位移放內層避免被動畫 transform 覆蓋跳位；
  * 特效覆蓋層定位在卡片上（children 為卡片的同層、與卡片同
@@ -1165,7 +1160,7 @@ function StageFighter({ charId, name, flip, side, wrapRef, pose = "normal", inst
     <div
       ref={wrapRef}
       aria-hidden={pose === "vanished" || undefined}
-      className={`absolute aspect-[1/2] ${poseClass} ${pose === "vanished" ? "pointer-events-none" : ""}`}
+      className={`absolute aspect-[4/5] ${poseClass} ${pose === "vanished" ? "pointer-events-none" : ""}`}
       style={{
         transition: instant
           ? "none"
@@ -1279,24 +1274,24 @@ function ChampionCelebration({ skipped }: { skipped: boolean }) {
   );
 }
 
-/** 舞台下方固定資訊區：名字/資質、系別/性別/個性、血條、效果
+/** 舞台下方固定資訊區：名字/資質、系別/性別、血條、效果
  * 列皆固定高度，左右等高、手機不溢出（效果列空著也占高）。 */
-function FighterInfo({ name, grade, cls, gender, personality, hp, max, shield, effects, effectClass, className = "" }: {
-  name: string; grade: string; cls: Cls; gender?: string; personality?: string;
+function FighterInfo({ name, grade, cls, gender, hp, max, shield, effects, effectClass, className = "" }: {
+  name: string; grade: string; cls: Cls; gender?: string;
   hp: number; max: number; shield: number;
   effects: { label: string; turns: number }[]; effectClass: string;
   className?: string;
 }) {
   return (
     <div className={`${PANEL} transition-[opacity,filter] duration-700 ${className}`}>
-      <NameBadges name={name} grade={grade} cls={cls} gender={gender} personality={personality} />
+      <NameBadges name={name} grade={grade} cls={cls} gender={gender} />
       <div className="mt-1.5">
         <HpBar hp={hp} max={max} shield={shield} />
       </div>
       <div className="mt-1 flex h-5 flex-wrap gap-1 overflow-hidden">
         {effects.map((e, i) => (
           <span key={i} className={`h-5 rounded-full px-1.5 py-0.5 text-[10px] font-black leading-4 ${effectClass}`}>
-            {e.label} {e.turns}
+            {e.label}{e.turns > 0 ? ` ${e.turns}` : ""}
           </span>
         ))}
       </div>
@@ -1716,7 +1711,7 @@ function ArenaTab({ data, apply, onError, goContract, voiceOn }: {
           {fx?.target === "player" && <BattleFxOverlay key={fx.key} fx={fx} speed={battleSpeed} durMs={fx.durMs} />}
         </StageFighter>
         <StageFighter
-          charId={opp.charId} name={opp.name} side="right" flip wrapRef={oppImgRef}
+          charId={opp.charId} name={opp.name} side="right" wrapRef={oppImgRef}
           pose={celebrationActive ? "vanished" : "normal"} instant={celebrationSkipped}
         >
           {fx?.target === "opp" && <BattleFxOverlay key={fx.key} fx={fx} speed={battleSpeed} durMs={fx.durMs} />}
@@ -1736,14 +1731,14 @@ function ArenaTab({ data, apply, onError, goContract, voiceOn }: {
       <div className="grid grid-cols-2 gap-2.5">
         <FighterInfo
           name={fighter.name} grade={fighter.grade} cls={fighter.cls}
-          gender={fighter.gender} personality={fighter.personality}
+          gender={fighter.gender}
           hp={playerHp} max={battle.playerMaxHp} shield={battle.playerShield}
           effects={battle.playerEffects} effectClass="bg-[#33343a] text-[#d6d6dc]"
           className={celebrationActive ? "border-[#e8c476]/70 shadow-[0_0_22px_rgba(245,197,66,.35)]" : ""}
         />
         <FighterInfo
           name={opp.name} grade={opp.grade} cls={opp.cls}
-          gender={opp.gender} personality={opp.personality}
+          gender={opp.gender}
           hp={oppHp} max={battle.oppMaxHp} shield={battle.oppShield}
           effects={battle.oppEffects} effectClass="bg-[#5a1a2e] text-[#ffb8cc]"
           className={celebrationActive ? "opacity-45 saturate-50" : ""}
@@ -1832,10 +1827,13 @@ function ArenaTab({ data, apply, onError, goContract, voiceOn }: {
           {fighter.skillIds.map((id) => {
             const skill = BUDOKAI_SKILLS.find((s) => s.id === id);
             const cd = battle.cooldowns[id] ?? 0;
+            const passive = skill?.type === "revive";
             return (
               <button
-                key={id} type="button" disabled={busy || autoBattle || cd > 0}
-                aria-label={`技能${skill?.name ?? id}${cd > 0 ? `，冷卻${cd}回合` : ""}`}
+                key={id} type="button" disabled={busy || autoBattle || cd > 0 || passive}
+                aria-label={passive
+                  ? `被動技能${skill?.name ?? id}，${battle.playerReviveUsed ? "本場已重生" : "致命時自動重生一次"}`
+                  : `技能${skill?.name ?? id}${cd > 0 ? `，冷卻${cd}回合` : ""}`}
                 onClick={() => move.mutate(id)}
                 className="rounded-2xl border border-[#e8c476]/40 bg-gradient-to-b from-[#3a3b40] to-[#1c1d20] px-3 py-3 text-sm font-black text-[#f2f2f4] shadow-[0_6px_18px_rgba(0,0,0,0.45)] transition-transform active:scale-95 disabled:opacity-45"
               >
@@ -1843,7 +1841,9 @@ function ArenaTab({ data, apply, onError, goContract, voiceOn }: {
                   {skill?.name ?? id}
                 </span>
                 <span className="block text-[11px] font-bold text-[#d6d6dc]">
-                  {cd > 0 ? `冷卻 ${cd} 回合` : `冷卻 ${skill?.cooldown ?? 0} 回合`}
+                  {passive
+                    ? (battle.playerReviveUsed ? "被動・已重生" : "被動・重生一次")
+                    : cd > 0 ? `冷卻 ${cd} 回合` : `冷卻 ${skill?.cooldown ?? 0} 回合`}
                 </span>
               </button>
             );
@@ -2077,7 +2077,7 @@ function SkillsTab({ data, apply, onError }: {
                       {SKILL_TYPE_LABEL[skill.type] ?? skill.type}
                     </span>
                     <span className="rounded-md bg-white/[0.08] px-1.5 py-0.5 text-[11px] font-black text-[#c9c9cf]">
-                      冷卻 {skill.cooldown} 回合
+                      {skill.type === "revive" ? "被動・每場一次" : `冷卻 ${skill.cooldown} 回合`}
                     </span>
                     {learned && (
                       <span className="rounded-md bg-[#1d4a2e] px-1.5 py-0.5 text-[11px] font-black text-[#8fe6b0]">已學</span>

@@ -42,7 +42,7 @@ type EventDef,
 type Line,
 } from "./lines";
 import {
-ACHIEVEMENTS, AFFECTION_CHAT_LINES, BATTLE_LOSE_LINES, BATTLE_WIN_LINES,
+ACHIEVEMENTS, AFFECTION_CHAT_LINES, AFFECTION_MAX_LEVEL, BATTLE_LOSE_LINES, BATTLE_WIN_LINES,
 CATEGORY_LABEL, CONCERT_EVENT_IDS,
 DREAMS, FESTIVALS, GACHA_COST,
 BATTLE_WIN_EXP_BASE, BATTLE_WIN_EXP_GROWTH, BATTLE_WIN_RANDOM_MEAN, BATTLE_WIN_REP_BASE, BATTLE_WIN_REP_GROWTH,
@@ -828,9 +828,11 @@ const roomResponse = z.object({
       }),
       playerHp: z.number(), playerMaxHp: z.number(), playerShield: z.number(),
       oppHp: z.number(), oppMaxHp: z.number(), oppShield: z.number(),
+      frenzyMult: z.number(),
       cooldowns: z.record(z.string(), z.number()),
       playerEffects: z.array(z.object({ label: z.string(), turns: z.number() })),
       oppEffects: z.array(z.object({ label: z.string(), turns: z.number() })),
+      playerReviveUsed: z.boolean(), oppReviveUsed: z.boolean(),
     }).nullable(),
     retired: z.array(z.object({
       charId: z.number(), name: z.string(),
@@ -909,6 +911,43 @@ function shopStatGain(current: number, base: number): number {
     STAT_CAP - current,
     Math.max(base, Math.round((current * base) / 700)),
   );
+}
+// 好感道具 (2026-12-24)：實際增加點數，封頂 LV99 對應點數；
+// 貨架標籤與購買結算共用，顯示量=實際入帳量。
+type ShopEffects = (typeof SHOP_ITEMS)[number]["effects"];
+interface AffectionGains { kita: number; bocchi: number; nijika: number; ryo: number }
+export function shopAffectionGains(
+  aff: { affKita: number; affBocchi: number; affNijika: number; affRyo: number },
+  e: ShopEffects,
+): AffectionGains {
+  const cap = affectionPointsForLevel(AFFECTION_MAX_LEVEL);
+  const gain = (points: number, base: number) =>
+    Math.max(0, Math.min(base, cap - points));
+  const all = e.affAll ?? 0;
+  return {
+    kita: gain(aff.affKita, (e.affKita ?? 0) + all),
+    bocchi: gain(aff.affBocchi, (e.affBocchi ?? 0) + all),
+    nijika: gain(aff.affNijika, (e.affNijika ?? 0) + all),
+    ryo: gain(aff.affRyo, (e.affRyo ?? 0) + all),
+  };
+}
+export function affectionGainParts(e: ShopEffects, g: AffectionGains): string[] {
+  const parts: string[] = [];
+  const one = (label: string, base: number, gain: number) => {
+    if (base > 0) parts.push(gain > 0 ? `${label}好感 +${gain}點` : `${label}好感已達上限 LV99`);
+  };
+  if ((e.affAll ?? 0) > 0 && !(e.affKita || e.affBocchi || e.affNijika || e.affRyo)) {
+    const gains = [g.kita, g.bocchi, g.nijika, g.ryo];
+    if (gains.every((v) => v === gains[0])) {
+      parts.push(g.kita > 0 ? `四人好感 +${g.kita}點` : "四人好感已達上限 LV99");
+      return parts;
+    }
+  }
+  one("喜多", (e.affKita ?? 0) + (e.affAll ?? 0), g.kita);
+  one("小孤獨", (e.affBocchi ?? 0) + (e.affAll ?? 0), g.bocchi);
+  one("虹夏", (e.affNijika ?? 0) + (e.affAll ?? 0), g.nijika);
+  one("涼", (e.affRyo ?? 0) + (e.affAll ?? 0), g.ryo);
+  return parts;
 }
 // Battle power conversion (2026-12-13): stats up to the old 999 cap
 // count at face value, so existing matchups are unchanged; above 999
@@ -1834,8 +1873,14 @@ function applyGiftReward(
     if (e.energy) effectParts.push(`精神 +${e.energy}`);
     if (e.mood) effectParts.push(`心情 +${e.mood}`);
     if (e.hunger) effectParts.push(`肚子 +${e.hunger}`);
+    const affGain = shopAffectionGains(next, e);
+    effectParts.push(...affectionGainParts(e, affGain));
     next = {
       ...next,
+      affKita: next.affKita + affGain.kita,
+      affBocchi: next.affBocchi + affGain.bocchi,
+      affNijika: next.affNijika + affGain.nijika,
+      affRyo: next.affRyo + affGain.ryo,
       bandStat: next.bandStat + itemGrowth.band,
       vocalStat: next.vocalStat + itemGrowth.vocal,
       guitarStat: next.guitarStat + itemGrowth.guitar,
@@ -2048,6 +2093,7 @@ function shopShelf(
     statPart("樂團", stats.bandStat, e.band);
     statPart("唱功", stats.vocalStat, e.vocal);
     statPart("吉他", stats.guitarStat, e.guitar);
+    parts.push(...affectionGainParts(e, shopAffectionGains(stats, e)));
     if (e.exp) parts.push(`對戰經驗 +${e.exp}`);
     if (e.rep) parts.push(`聲望 +${e.rep}`);
     if (e.energy) parts.push(`精神 +${e.energy}`);
@@ -3568,7 +3614,7 @@ export const Actions = {
 
   buyItem: defineAction({
     description:
-      "商店：用金幣購買目前貨架上的一次性道具並立刻使用（50種道具每300分鐘隨機上架8種，其中20種是2026-12-13新增的吉他道具、價格與吉他增幅依道具敘述由便宜小幅到昂貴大幅；道具原價18~180金幣，現價依每日物價浮動：每種道具每天（台北日期）漲跌-33%~+33%、同日不變、隔日重新浮動，現價金額不設上下限，介面顯示原價／現價／漲跌）。效果小幅：樂團/唱功/吉他基礎+1~8（實際增幅隨目前數值比例放大、貨架顯示實際增加量、上限9,999）、對戰經驗、聲望+2~15或狀態回復；金幣不足會提示。道具在轉蛋與對戰按鈕右邊的「商店」裡，介面會顯示距離下次貨架更新的倒數。",
+      "商店：用金幣購買目前貨架上的一次性道具並立刻使用（80種道具每300分鐘隨機上架8種，其中20種是2026-12-13新增的吉他道具、30種是2026-12-24新增的四人好感（喜多/小孤獨/虹夏/涼單人專屬各3階+10/+25/+60點、全員3階每人+6/+14/+20點，好感上限LV99）與團練（樂團）7種、唱功8種道具，價格與增幅依道具敘述由便宜小幅到昂貴大幅；道具原價18~180金幣，現價依每日物價浮動：每種道具每天（台北日期）漲跌-33%~+33%、同日不變、隔日重新浮動，現價金額不設上下限，介面顯示原價／現價／漲跌）。效果小幅：樂團/唱功/吉他基礎+1~8（實際增幅隨目前數值比例放大、貨架顯示實際增加量、上限9,999）、四人好感點數（貨架顯示實際增加量）、對戰經驗、聲望+2~15或狀態回復；金幣不足會提示。道具在轉蛋與對戰按鈕右邊的「商店」裡，介面會顯示距離下次貨架更新的倒數。",
     request: z.object({ itemId: z.string() }),
     response: roomResponse,
     async handler(ctx, args): Promise<Room> {
@@ -3588,10 +3634,15 @@ export const Actions = {
         vocal: shopStatGain(state.vocalStat, e.vocal ?? 0),
         guitar: shopStatGain(state.guitarStat, e.guitar ?? 0),
       };
+      const affGain = shopAffectionGains(state, e);
       state = say(
         {
           ...state,
           coins: state.coins - entry.price,
+          affKita: state.affKita + affGain.kita,
+          affBocchi: state.affBocchi + affGain.bocchi,
+          affNijika: state.affNijika + affGain.nijika,
+          affRyo: state.affRyo + affGain.ryo,
           bandStat: state.bandStat + growth.band,
           vocalStat: state.vocalStat + growth.vocal,
           guitarStat: state.guitarStat + growth.guitar,
@@ -4460,7 +4511,7 @@ export const Actions = {
   }),
   budokaiRefresh: defineAction({
     description:
-      "武鬥大會契約頁刷新候選：付 5 鑽石重抽隨機 10 人（300 人像池、資質隨機、名字隨機）。已有護道者時不能刷新。",
+      "武鬥大會契約頁刷新候選：付 5 鑽石重抽隨機 10 人（300 人新畫風人像池女200/男100、名字配合圖面、系別依圖面武器、無個性、資質每次刷新隨機搭配）。已有護道者時不能刷新。",
     request: z.object({}),
     response: roomResponse,
     async handler(ctx): Promise<Room> {
@@ -4481,7 +4532,7 @@ export const Actions = {
   }),
   budokaiContract: defineAction({
     description:
-      "武鬥大會契約一位護道者：依資質付鑽石（F10/E20/D40/C60/B80/A100/S120/SS140/SSS160），手拿物理武器為物理系、手拿法杖為魔法系。契約後進入 10 回合培養，同時只能持有一位。",
+      "武鬥大會契約一位護道者：依資質付鑽石（F10/E20/D40/C60/B80/A100/S120/SS140/SSS160），名字配合圖面、圖面手拿物理武器為物理系、法杖/魔導書/水晶球為魔法系。契約後進入 10 回合培養，同時只能持有一位。",
     request: z.object({ charId: z.number().int().min(0).max(299) }),
     response: roomResponse,
     async handler(ctx, args): Promise<Room> {
@@ -4600,7 +4651,7 @@ export const Actions = {
   }),
   budokaiBuySkill: defineAction({
     description:
-      "武鬥大會技能屋買技能：物理/魔法各 200 招，依弱到強分普通/高級/稀有/史詩/傳奇/神話，貨架一次上架 20 招（越稀有越少出現，刷新換一批走 budokaiRefreshShop），只能買貨架上護道者同系的，每位最多學 4 招裝上使用，每招有回合冷卻（倍率傷害/連擊/補血/護盾/增益/弱化/持續傷害/斬殺/反擊/暈眩等），價格鑽石。",
+      "武鬥大會技能屋買技能：物理/魔法各 250 招，依弱到強分普通/高級/稀有/史詩/傳奇/神話，貨架一次上架 20 招（越稀有越少出現，刷新換一批走 budokaiRefreshShop），只能買貨架上護道者同系的，每位最多學 4 招裝上使用，每招有回合冷卻（倍率傷害/連擊/補血/護盾/增益/弱化/持續傷害/斬殺/反擊/暈眩/攻擊後護盾/中毒疊層/攻擊後加爆擊閃避命中/無敵一回合/閃避後小護盾/無視一半閃避/捨身連段自虛弱/降攻防閃避/不死一回合留1血/極低機率即死/被動重生一次等），價格鑽石。",
     request: z.object({ skillId: z.string().min(1).max(40) }),
     response: roomResponse,
     async handler(ctx, args): Promise<Room> {

@@ -63,7 +63,7 @@
 // 防禦回復等以最大血量%計算的效果%÷2（技能 params 與說明數字
 // 同步減半，絕對量不變），傷害倍率/斬殺門檻%/持續傷害不改，
 // 戰鬥約變長 2 倍。賽程前期加 4 輪：入圍賽（贏無獎勵）→512強
-// 1鑽→256強5鑽→128強10鑽→64強起照舊（20/40/70/150/250/500）；
+// 1鑽→256強5鑽→128強10鑽→64強起照舊（20/40/70/110/160/250）；
 // 輸任一場（含入圍賽）落敗引退。對手前期資質/培養點數/裝備
 // 持有率/技能數（入圍0~1招階梯上移、決賽4招，玩家追加定案）/
 // 價格上限下限（下限=上限55%，中間版調強）階梯接到 64 強。
@@ -98,12 +98,26 @@
 // 相同、總預算固定（僅四捨五入小誤差），不整體變強/變弱。
 // 適用新生成的契約候選人（刷新重抽）與新對手；已契約/養成
 // 中/引退與已出現的候選人數值不改寫，舊存檔相容。
+//
+// 技能擴充 v3 新類型 (2026-12-24 玩家指示)：物理/魔法各加
+// 50 招（phys_201~250/mag_201~250，總各 250 共 500 招），
+// 新類型：攻擊後護盾 shieldStrike、中毒 poison（每回合依
+// 最大生命%扣血、無視護盾、疊加上限 3 層）、攻擊後加爆擊/
+// 閃避/命中 empowerStrike、無敵 1 回合 invincible、閃避後
+// 小護盾 dodgeShield（觸發上限）、無視一半閃避 sureStrike、
+// 高連段高傷自虛弱 recklessCombo、降對方攻/防/閃避 weaken、
+// 不死 1 回合留 1 血 undying、極低機率即死 deathStrike
+// （血量比例越高機率越低、長冷卻高稀有）、被動重生一次
+// revive（每場只觸發一次）。稀有度/價格/貨架/每人 4 招照舊，
+// 對手 AI 階梯技能池自動包含新招。無敵/不死以「對手行動
+// 結束」為 1 回合界線（先後手都剛好擋對手一次行動），不走
+// 回合末倒數；防拖局 50/80/99 照舊，中毒%扣血與即死皆不
+// 放大領域倍率、99 回合強制判定保證終結。
 
 import {
 BUDOKAI_CHARS,
 BUDOKAI_EQUIPMENT,
 BUDOKAI_EVENTS,
-BUDOKAI_NAMES,
 BUDOKAI_SKILLS,
 } from "./budokaiData";
 
@@ -282,11 +296,20 @@ export function bumpGradeUsage(
 type EffectKind =
   | "atkPct" | "defPct" | "critBonus" | "evaBonus" | "hitBonus"
   | "dmgRed" | "counter" | "hitPen" | "critPen" | "defPen"
-  | "dot" | "regen" | "stun";
+  | "dot" | "regen" | "stun"
+  // v3 新類型狀態：atkPen/evaPen 弱化、poison 中毒（value=
+  // 每層最大生命%、value2=層數）、invincible 無敵、undying
+  // 不死、dodgeShield 閃避護盾（value=每次護盾%、value2=
+  // 剩餘觸發次數）。
+  | "atkPen" | "evaPen" | "poison" | "invincible" | "undying"
+  | "dodgeShield";
 interface Effect { kind: EffectKind; turns: number; value: number; value2: number }
 interface FighterState {
   hp: number; shield: number; shieldTurns: number; reflect: number;
   effects: Effect[]; cooldowns: Record<string, number>;
+  // 被動重生 (v3)：本場是否已觸發（每場只重生一次，舊存檔
+  // 無此欄位讀作未觸發）。
+  reviveUsed?: boolean;
 }
 export interface Opponent {
   charId: number; name: string; gender: string; cls: BudokaiCls;
@@ -342,13 +365,17 @@ export function parseBudokaiState(raw: string | null): BudokaiState {
   if (!raw) return empty;
   try {
     const p = JSON.parse(raw) as Partial<BudokaiState>;
-    // 舊存檔無 personality/gender：由 charId 查表補齊，不壞檔
-    // （性別標籤 2026-12-21 新增顯示，人像池女 200/男 100）。
-    const fill = <T extends { charId: number; personality?: string; gender?: string }>(x: T): T => ({
-      ...x,
-      personality: x.personality || BUDOKAI_CHARS[x.charId]?.personality || "",
-      gender: x.gender || BUDOKAI_CHARS[x.charId]?.gender || "female",
-    });
+    // 新畫風300人 (2026-12-24)：舊存檔 guardian/candidates/
+    // opponent 依 charId 覆寫 name/gender/cls 為新表（名字配合
+    // 圖面、系別依圖面武器）、personality 清空（個性已拿掉）；
+    // 數值/裝備/技能/勝場不動，cls 改變時已買裝備技能保留不
+    // 沒收（僅新購買照新 cls 限制）。
+    const fill = <T extends { charId: number; name: string; cls: BudokaiCls; personality?: string; gender?: string }>(x: T): T => {
+      const ch = BUDOKAI_CHARS[x.charId];
+      return ch
+        ? { ...x, name: ch.name, gender: ch.gender, cls: ch.cls as BudokaiCls, personality: "" }
+        : { ...x, personality: "" };
+    };
     // 舊制命中/閃避（基準 0、可負）→ 基準 10：各 +10、下限夾 0，
     // 只轉一次（旗標隨下一次存檔持久化；未持久化前每次 parse 都
     // 從舊值轉換，結果一致、不會疊加）。
@@ -388,7 +415,12 @@ export function parseBudokaiState(raw: string | null): BudokaiState {
       // 引退紀錄只留最新 10 筆（落敗+榮譽+解除合計，2026-12-21
       // 玩家定案）：新增時 actions 已 slice(0,10)，舊存檔超過
       // 10 筆在載入時截斷保留最新 10（清單新→舊排序）。
-      ...empty, ...p, retired: (p.retired ?? []).slice(0, 10),
+      ...empty, ...p,
+      // 引退紀錄同樣依 charId 覆寫名字/系別配合新圖面。
+      retired: (p.retired ?? []).slice(0, 10).map((r) => {
+        const ch = BUDOKAI_CHARS[r.charId];
+        return ch ? { ...r, name: ch.name, cls: ch.cls as BudokaiCls } : r;
+      }),
       // 各資質使用紀錄（2026-12-22）：有累計欄位就正規化沿用；
       // 舊存檔無此欄位由現有引退紀錄＋目前護道者推算（護道者
       // 勝場用前期輪次 +4 對齊前的原值），隨下一次存檔持久化，
@@ -495,39 +527,17 @@ export function rollGradeStats(
   return out;
 }
 
-/** S/SS/SSS 名字固定只用 1~2 個字（2026-12-21 玩家指定）；F~A 維持 1~4 字隨機。 */
-const isTopGrade = (grade: string) => grade === "S" || grade === "SS" || grade === "SSS";
-
-function randomNameForGrade(grade: string, exclude: string[] = []): string {
-  const pool = BUDOKAI_NAMES.filter(
-    (n) => !exclude.includes(n) && (!isTopGrade(grade) || [...n].length <= 2),
-  );
-  return pool.length > 0 ? pick(pool) : "無名";
-}
-
-/** 一次隨機挑 10 人：300 池不重複、名字同批不重複、資質隨機。 */
+/** 一次隨機挑 10 人：300 池不重複、名字固定用圖面名、資質每次刷新隨機搭配。 */
 export function rollCandidates(): Candidate[] {
   const ids = new Set<number>();
   while (ids.size < 10) ids.add(rnd(BUDOKAI_CHARS.length));
-  const chars = [...ids].map((charId) => BUDOKAI_CHARS[charId]!);
-  const grades = chars.map(() => rollGrade());
-  // S~SSS 先挑 1~2 字名，避免短名被其他資質先抽走
-  const names = new Array<string>(chars.length).fill("無名");
-  const used: string[] = [];
-  const order = chars
-    .map((_, i) => i)
-    .sort((a, b) => Number(isTopGrade(grades[b]!.grade)) - Number(isTopGrade(grades[a]!.grade)));
-  for (const i of order) {
-    const name = randomNameForGrade(grades[i]!.grade, used);
-    names[i] = name;
-    used.push(name);
-  }
-  return chars.map((ch, i) => {
-    const g = grades[i]!;
+  return [...ids].map((charId) => {
+    const ch = BUDOKAI_CHARS[charId]!;
+    const g = rollGrade();
     return {
-      charId: ch.id, name: names[i] ?? "無名", gender: ch.gender,
+      charId: ch.id, name: ch.name, gender: ch.gender,
       cls: ch.cls as BudokaiCls, grade: g.grade, price: g.price,
-      stats: rollGradeStats(g), personality: ch.personality,
+      stats: rollGradeStats(g), personality: "",
     };
   });
 }
@@ -537,17 +547,7 @@ export function ensureCandidates(state: BudokaiState): BudokaiState {
   if (state.candidates.length !== 10) {
     return { ...state, candidates: rollCandidates() };
   }
-  // 舊候選中 S~SSS 若是 3~4 字名，換成 1~2 字名（未契約、換名無影響）
-  const used = state.candidates.map((c) => c.name);
-  let changed = false;
-  const candidates = state.candidates.map((c) => {
-    if (!isTopGrade(c.grade) || [...c.name].length <= 2) return c;
-    changed = true;
-    const name = randomNameForGrade(c.grade, used);
-    used.push(name);
-    return { ...c, name };
-  });
-  return changed ? { ...state, candidates } : state;
+  return state;
 }
 
 export const equipmentById = (id: string | null) =>
@@ -728,7 +728,9 @@ const OPP_PRICE_FLOOR_RATIO = 0.55;
 const OPP_TRAIN_POINTS = [55, 70, 85, 96, 107, 112, 115, 125, 140, 155];
 
 export function rollOpponent(round: number, excludeName: string): Opponent {
-  const ch = pick(BUDOKAI_CHARS);
+  // 對手名字/cls/gender 依所抽 charId 固定配合圖面；避開與護道者同名（同人）。
+  let ch = pick(BUDOKAI_CHARS);
+  while (ch.name === excludeName) ch = pick(BUDOKAI_CHARS);
   const cls = ch.cls as BudokaiCls;
   const g = rollGrade(OPP_GRADE_WEIGHTS[round]);
   const stats = rollGradeStats(g);
@@ -776,9 +778,9 @@ export function rollOpponent(round: number, excludeName: string): Opponent {
     skillIds.push(s.id);
   }
   return {
-    charId: ch.id, name: randomNameForGrade(g.grade, [excludeName]),
+    charId: ch.id, name: ch.name,
     gender: ch.gender, cls, grade: g.grade, stats: clampStats(stats),
-    personality: ch.personality,
+    personality: "",
     skillIds, weaponName: weapon?.name ?? null, armorName: armor?.name ?? null,
   };
 }
@@ -824,6 +826,47 @@ function addEffect(f: Fighter, kind: EffectKind, turns: number, value: number, v
   f.st.effects.push({ kind, turns, value, value2 });
 }
 
+/** 增益/弱化不被較弱的同類效果覆蓋：取較強值與較長回合。 */
+function addEffectMax(f: Fighter, kind: EffectKind, turns: number, value: number, value2 = 0) {
+  const cur = f.st.effects.find((e) => e.kind === kind);
+  if (!cur) { addEffect(f, kind, turns, value, value2); return; }
+  cur.value = Math.max(cur.value, value);
+  cur.value2 = Math.max(cur.value2, value2);
+  cur.turns = Math.max(cur.turns, turns);
+}
+
+const hasEffect = (f: Fighter, kind: EffectKind) =>
+  f.st.effects.some((e) => e.kind === kind);
+
+/**
+ * 致命傷害守衛 (v3)：hp 歸零時依序判定不死（留 1 血，效果
+ * 持續到對手行動結束）→ 被動重生（每場一次，回復技能敘述
+ * 的最大生命%）。回傳是否還活著；紀錄子句由 summarize 併入。
+ */
+function lethalGuard(f: Fighter, entries: BattleLogEntry[]): boolean {
+  if (f.st.hp > 0) return true;
+  if (hasEffect(f, "undying")) {
+    f.st.hp = 1;
+    entries.push(log(f.side, `${f.name}不死狀態保留了 1 點生命！`));
+    return true;
+  }
+  if (!f.st.reviveUsed) {
+    const revive = f.skillIds
+      .map((id) => skillById(id))
+      .filter((s) => s?.type === "revive")
+      .sort((a, b) => (b?.price ?? 0) - (a?.price ?? 0))[0];
+    if (revive) {
+      const pct = param(revive.params as Record<string, unknown>, "revivePercentMaxHp", 0.25);
+      f.st.reviveUsed = true;
+      f.st.hp = Math.max(1, Math.round(f.base.hp * pct));
+      entries.push(log(f.side,
+        `${f.name}的「${revive.name}」觸發，重生了！`, { heal: f.st.hp }));
+      return true;
+    }
+  }
+  return false;
+}
+
 const param = (params: Record<string, unknown>, key: string, def = 0): number => {
   const v = params[key];
   return typeof v === "number" ? v : def;
@@ -832,15 +875,44 @@ const param = (params: Record<string, unknown>, key: string, def = 0): number =>
 /** 一次打擊：命中/爆擊/防禦/護盾/反彈/反擊全結算，回傳實際傷害。 */
 function strike(
   atkF: Fighter, defF: Fighter, multiplier: number,
-  opts: { pierce?: number; critBonus?: number; ignoreShield?: boolean; label: string },
+  opts: {
+    pierce?: number; critBonus?: number; ignoreShield?: boolean; label: string;
+    /** 無視閃避比例 (v3 sureStrike)：正的閃避貢獻按比例削減。 */
+    evaIgnore?: number;
+    /** 命中且造成生命傷害時回填（即死判定用）。 */
+    hitFlag?: { hit: boolean; hpDmg: number };
+  },
   entries: BattleLogEntry[], domainMult: number,
 ): number {
   // 命中/閃避基準 10：以 (值-10) 代入原公式，命中率不變。
+  // v3：evaPen 弱化降低閃避；evaIgnore 無視一半（正）閃避貢獻。
+  let evaContrib = (defF.base.eva - HIT_EVA_BASE)
+    + effSum(defF, "evaBonus") - effSum(defF, "evaPen");
+  if (opts.evaIgnore && evaContrib > 0) evaContrib *= 1 - opts.evaIgnore;
   const hitChance = Math.min(98, Math.max(30,
     85 + (atkF.base.hit - HIT_EVA_BASE) + effSum(atkF, "hitBonus") - effSum(atkF, "hitPen")
-    - (defF.base.eva - HIT_EVA_BASE) - effSum(defF, "evaBonus")));
+    - evaContrib));
   if (Math.random() * 100 >= hitChance) {
     entries.push(log(atkF.side, `${atkF.name}的${opts.label}被${defF.name}閃開了！`, { miss: true }));
+    // 閃避後小護盾 (v3)：觸發次數上限內每次閃開凝聚護盾。
+    const ds = defF.st.effects.find((e) => e.kind === "dodgeShield" && e.value2 > 0);
+    if (ds && defF.st.hp > 0) {
+      ds.value2 -= 1;
+      const gained = Math.round(defF.base.hp * ds.value);
+      defF.st.shield += gained;
+      defF.st.shieldTurns = Math.max(defF.st.shieldTurns, 3);
+      entries.push(log(defF.side, `${defF.name}閃避後凝聚護盾 +${gained}！`));
+      if (ds.value2 <= 0) {
+        defF.st.effects = defF.st.effects.filter((e) => e !== ds);
+      }
+    }
+    return 0;
+  }
+  // 無敵 (v3)：命中但所有傷害無效（含即死，呼叫端以 hitFlag
+  // 未回填判定不觸發）。
+  if (hasEffect(defF, "invincible")) {
+    entries.push(log(atkF.side,
+      `${atkF.name}的${opts.label}被${defF.name}的無敵狀態擋下了！`, { dmg: 0 }));
     return 0;
   }
   // 爆擊率夾上限 95%（領域只翻爆擊傷害、不翻爆擊率；夾限
@@ -850,7 +922,8 @@ function strike(
     + (opts.critBonus ?? 0)));
   const crit = Math.random() * 100 < critChance;
   // 領域效果：攻擊翻倍（狂暴×2/極限累計×4），防禦不動。
-  const atkEff = atkF.base.atk * (1 + effSum(atkF, "atkPct")) * domainMult;
+  const atkEff = atkF.base.atk * (1 + effSum(atkF, "atkPct"))
+    * (1 - Math.min(0.8, effSum(atkF, "atkPen"))) * domainMult;
   const defEff = Math.max(0,
     defF.base.def * (1 + effSum(defF, "defPct")) * (1 - effSum(defF, "defPen"))
     * (1 - (opts.pierce ?? 0)));
@@ -871,12 +944,16 @@ function strike(
   entries.push(log(atkF.side,
     `${atkF.name}的${opts.label}${crit ? "爆擊" : ""}命中${defF.name}！`,
     { dmg: remaining, crit }));
-  // 護盾反彈
-  if (defF.st.shield > 0 && defF.st.reflect > 0 && atkF.st.hp > 0) {
+  if (opts.hitFlag) { opts.hitFlag.hit = true; opts.hitFlag.hpDmg = remaining; }
+  lethalGuard(defF, entries);
+  // 護盾反彈（無敵者不受反彈；致命時走不死/重生守衛）
+  if (defF.st.shield > 0 && defF.st.reflect > 0 && atkF.st.hp > 0
+    && !hasEffect(atkF, "invincible")) {
     const back = Math.round(remaining * defF.st.reflect);
     if (back > 0) {
       atkF.st.hp = Math.max(0, atkF.st.hp - back);
       entries.push(log(defF.side, `${defF.name}的護盾反彈了傷害！`, { dmg: back }));
+      lethalGuard(atkF, entries);
     }
   }
   // 反擊架勢
@@ -1026,6 +1103,157 @@ function useSkill(f: Fighter, foe: Fighter, skillId: string, entries: BattleLogE
         param(p, "defensePenaltyPercent"), param(p, "vulnerabilityPercent"));
       entries.push(log(f.side, `${f.name}施展${name}，${foe.name}防禦崩解！`));
       break;
+    // ---- v3 新類型 (2026-12-24) ----
+    case "shieldStrike": {
+      strike(f, foe, param(p, "multiplier", 1.5), { label: name }, entries, domainMult);
+      if (f.st.hp > 0) {
+        const gained = Math.round(f.base.hp * param(p, "shieldPercentMaxHp", 0.08));
+        f.st.shield += gained;
+        f.st.shieldTurns = Math.max(
+          f.st.shieldTurns, Math.round(param(p, "shieldDurationTurns", 3)));
+        entries.push(log(f.side, `${f.name}攻擊後凝聚護盾 +${gained}！`));
+      }
+      break;
+    }
+    case "poison": {
+      strike(f, foe, param(p, "multiplier", 1), { label: name }, entries, domainMult);
+      if (foe.st.hp > 0 && !hasEffect(foe, "invincible")) {
+        const perStack = param(p, "poisonPercentPerStack", 0.015);
+        const cap = Math.max(1, Math.round(param(p, "maxStacks", 3)));
+        const dur = Math.round(param(p, "durationTurns", 3));
+        const cur = foe.st.effects.find((e) => e.kind === "poison");
+        if (cur) {
+          cur.value = Math.max(cur.value, perStack);
+          cur.value2 = Math.min(cap, cur.value2 + 1);
+          cur.turns = Math.max(cur.turns, dur);
+        } else {
+          addEffect(foe, "poison", dur, perStack, 1);
+        }
+        const stacks = foe.st.effects.find((e) => e.kind === "poison")?.value2 ?? 1;
+        entries.push(log(f.side, `${foe.name}中毒了（${stacks}層）！`));
+      }
+      break;
+    }
+    case "empowerStrike": {
+      strike(f, foe, param(p, "multiplier", 1.5), { label: name }, entries, domainMult);
+      if (f.st.hp > 0) {
+        const dur = Math.round(param(p, "durationTurns", 3));
+        const parts: string[] = [];
+        if (param(p, "critBonus") > 0) {
+          addEffectMax(f, "critBonus", dur, param(p, "critBonus") * 100);
+          parts.push(`爆擊率 +${Math.round(param(p, "critBonus") * 100)}%`);
+        }
+        if (param(p, "evaBonus") > 0) {
+          addEffectMax(f, "evaBonus", dur, param(p, "evaBonus") * 100);
+          parts.push(`閃避率 +${Math.round(param(p, "evaBonus") * 100)}%`);
+        }
+        if (param(p, "hitBonus") > 0) {
+          addEffectMax(f, "hitBonus", dur, param(p, "hitBonus") * 100);
+          parts.push(`命中率 +${Math.round(param(p, "hitBonus") * 100)}%`);
+        }
+        entries.push(log(f.side,
+          `${f.name}攻擊後氣勢提升，${dur}回合內${parts.join("、")}！`));
+      }
+      break;
+    }
+    case "invincible": {
+      addEffect(f, "invincible", 1, 0);
+      const gained = Math.round(f.base.hp * param(p, "shieldPercentMaxHp"));
+      if (gained > 0) {
+        f.st.shield += gained;
+        f.st.shieldTurns = Math.max(f.st.shieldTurns, 3);
+      }
+      entries.push(log(f.side,
+        `${f.name}施展${name}，無敵 1 回合${gained > 0 ? `，護盾 +${gained}` : ""}！`));
+      break;
+    }
+    case "dodgeShield": {
+      const dur = Math.round(param(p, "durationTurns", 3));
+      addEffect(f, "dodgeShield", dur,
+        param(p, "shieldPercentPerDodge", 0.04),
+        Math.round(param(p, "maxTriggers", 2)));
+      if (param(p, "evasionBonus") > 0)
+        addEffectMax(f, "evaBonus", dur, param(p, "evasionBonus") * 100);
+      entries.push(log(f.side,
+        `${f.name}施展${name}，${dur}回合內閃開攻擊可凝聚小護盾（最多${Math.round(param(p, "maxTriggers", 2))}次）！`));
+      break;
+    }
+    case "sureStrike":
+      strike(f, foe, param(p, "multiplier", 2), {
+        evaIgnore: param(p, "evasionIgnorePercent", 0.5),
+        critBonus: param(p, "critChanceBonus") * 100, label: name,
+      }, entries, domainMult);
+      break;
+    case "recklessCombo": {
+      const hits = Math.round(param(p, "hits", 5));
+      for (let i = 0; i < hits && foe.st.hp > 0 && f.st.hp > 0; i++) {
+        strike(f, foe, param(p, "multiplierPerHit", 0.6), { label: name }, entries, domainMult);
+      }
+      if (f.st.hp > 0) {
+        const dur = Math.round(param(p, "durationTurns", 2));
+        addEffectMax(f, "atkPen", dur, param(p, "selfAttackPenaltyPercent"));
+        addEffectMax(f, "defPen", dur, param(p, "selfDefensePenaltyPercent"), 0);
+        entries.push(log(f.side,
+          `${f.name}捨身連段後虛弱 ${dur} 回合，攻擊與防禦下降！`));
+      }
+      break;
+    }
+    case "weaken": {
+      strike(f, foe, param(p, "multiplier", 1.2), { label: name }, entries, domainMult);
+      if (foe.st.hp > 0 && !hasEffect(foe, "invincible")) {
+        const dur = Math.round(param(p, "durationTurns", 3));
+        const parts: string[] = [];
+        if (param(p, "attackPenaltyPercent") > 0) {
+          addEffectMax(foe, "atkPen", dur, param(p, "attackPenaltyPercent"));
+          parts.push(`攻擊力 -${Math.round(param(p, "attackPenaltyPercent") * 100)}%`);
+        }
+        if (param(p, "defensePenaltyPercent") > 0) {
+          addEffectMax(foe, "defPen", dur,
+            param(p, "defensePenaltyPercent"), param(p, "vulnerabilityPercent"));
+          parts.push(`防禦力 -${Math.round(param(p, "defensePenaltyPercent") * 100)}%`);
+        }
+        if (param(p, "evasionPenalty") > 0) {
+          addEffectMax(foe, "evaPen", dur, param(p, "evasionPenalty"));
+          parts.push(`閃避 -${Math.round(param(p, "evasionPenalty"))}`);
+        }
+        entries.push(log(f.side,
+          `${foe.name}被弱化，${dur}回合內${parts.join("、")}！`));
+      }
+      break;
+    }
+    case "undying": {
+      addEffect(f, "undying", 1, 0);
+      const healPct = param(p, "healPercentMaxHp");
+      if (healPct > 0) {
+        healFighter(f, f.base.hp * healPct, entries,
+          `施展${name}，不死 1 回合並回復生命！`);
+      } else {
+        entries.push(log(f.side, `${f.name}施展${name}，不死 1 回合！`));
+      }
+      break;
+    }
+    case "deathStrike": {
+      const flag = { hit: false, hpDmg: 0 };
+      strike(f, foe, param(p, "multiplier", 2),
+        { label: name, hitFlag: flag }, entries, domainMult);
+      // 即死 (v3)：極低基礎機率，血量比例越高越難（滿血約
+      // 基礎一成、殘血接近基礎）；無敵擋下（hitFlag 未回填）、
+      // 護盾全吸收不觸發、不死留 1 血、重生照常觸發。
+      if (flag.hit && flag.hpDmg > 0 && foe.st.hp > 0) {
+        const hpPct = foe.st.hp / Math.max(1, foe.base.hp);
+        const chance = param(p, "baseDeathChance", 0.07) * (1 - hpPct * 0.9);
+        if (Math.random() < chance) {
+          foe.st.hp = 0;
+          entries.push(log(f.side, `${name}即死效果觸發，${foe.name}倒下了！`));
+          lethalGuard(foe, entries);
+        }
+      }
+      break;
+    }
+    case "revive":
+      // 被動技能：不主動施展（act 已改走普攻，走到這裡只留紀錄）。
+      entries.push(log(f.side, `${f.name}的${name}是被動技能，致命時自動重生！`));
+      break;
     default:
       strike(f, foe, 1.5, { label: name }, entries, domainMult);
   }
@@ -1037,7 +1265,8 @@ function act(f: Fighter, foe: Fighter, move: string, entries: BattleLogEntry[], 
     entries.push(log(f.side, `${f.name}暈眩中，無法行動！`));
     return;
   }
-  if (move === "attack") {
+  if (move === "attack" || skillById(move)?.type === "revive") {
+    // 重生是被動技能 (v3)：誤點/舊 client 送出時改走普攻不浪費回合。
     strike(f, foe, 1, { label: f.cls === "magic" ? "魔法彈" : "普通攻擊" }, entries, domainMult);
   } else if (move === "defend") {
     addEffect(f, "dmgRed", 1, Math.max(0.5, effSum(f, "dmgRed")));
@@ -1051,7 +1280,13 @@ function act(f: Fighter, foe: Fighter, move: string, entries: BattleLogEntry[], 
 // 斬殺等對手殘血優先收頭、補血只在血量偏低時用（不滿血浪費）、
 // 護盾沒盾才開、增益/弱化開場先上、其餘優先用預期倍率最高的
 // 傷害技能（強擊/連擊/吸血/暈眩/持續傷害），無可用技能才普攻。
-const AI_ATTACK_TYPES = ["damage", "multiHit", "lifesteal", "stun", "dot", "execute"];
+const AI_ATTACK_TYPES = [
+  "damage", "multiHit", "lifesteal", "stun", "dot", "execute",
+  // v3 新類型攻擊招（revive 被動不入列、invincible/undying/
+  // dodgeShield 走時機判斷）。
+  "shieldStrike", "poison", "empowerStrike", "sureStrike",
+  "recklessCombo", "weaken", "deathStrike",
+];
 function aiSkillPower(id: string, foeHpPct: number): number {
   const skill = skillById(id);
   if (!skill) return 0;
@@ -1071,6 +1306,21 @@ function aiSkillPower(id: string, foeHpPct: number): number {
       return param(p, "multiplier", 1.8) + 0.3;
     case "stun":
       return param(p, "multiplier", 1.8) + param(p, "stunChance", 0.5) * 0.8;
+    case "recklessCombo":
+      return param(p, "multiplierPerHit", 0.6) * Math.round(param(p, "hits", 5)) * 0.9;
+    case "poison":
+      return param(p, "multiplier", 1)
+        + param(p, "poisonPercentPerStack", 0.015) * 100
+        * Math.round(param(p, "durationTurns", 3)) * 0.5;
+    case "shieldStrike":
+      return param(p, "multiplier", 1.5) + param(p, "shieldPercentMaxHp", 0.08) * 4;
+    case "empowerStrike":
+      return param(p, "multiplier", 1.5) + 0.35;
+    case "weaken":
+      return param(p, "multiplier", 1.2) + 0.3;
+    case "deathStrike":
+      // 即死期望低：以倍率為主、殘血時略加權，不讓 AI 亂丟長冷卻。
+      return param(p, "multiplier", 2) + (1 - foeHpPct) * 0.5;
     default:
       return param(p, "multiplier", 1.5);
   }
@@ -1092,11 +1342,16 @@ function aiMove(f: Fighter, foe: Fighter, turn: number): string {
   // 護盾：沒盾且血量開始掉時開
   const shield = byType("shield");
   if (shield && f.st.shield <= 0 && hpPct < 0.9) return shield;
+  // v3：不死殘血保命、無敵血量偏低擋一波（已生效不重上）
+  const undying = byType("undying");
+  if (undying && hpPct < 0.35 && !hasEffect(f, "undying")) return undying;
+  const invincible = byType("invincible");
+  if (invincible && hpPct < 0.55 && !hasEffect(f, "invincible")) return invincible;
   // 開場先上增益/弱化（同效果還在就不重上）
   const buffOrder: [string, EffectKind][] = [
     ["buffAtk", "atkPct"], ["debuffDef", "defPen"], ["buffCrit", "critBonus"],
     ["counter", "counter"], ["debuffHit", "hitPen"], ["buffEva", "evaBonus"],
-    ["buffDef", "defPct"],
+    ["buffDef", "defPct"], ["dodgeShield", "dodgeShield"],
   ];
   if (turn <= 2) {
     for (const [t] of buffOrder) {
@@ -1105,9 +1360,15 @@ function aiMove(f: Fighter, foe: Fighter, turn: number): string {
     }
   }
   // 傷害技能：預期倍率最高者優先
-  const attackSkills = ready
+  let attackSkills = ready
     .filter((id) => AI_ATTACK_TYPES.includes(skillById(id)?.type ?? ""))
     .sort((a, b) => aiSkillPower(b, foeHpPct) - aiSkillPower(a, foeHpPct));
+  // 即死長冷卻：對手血量還高時先留著（有其他攻擊招時），
+  // 殘血機率才划算；沒別招可用才照放。
+  if (foeHpPct > 0.65 && attackSkills.length > 1) {
+    const held = attackSkills.filter((id) => skillById(id)?.type !== "deathStrike");
+    if (held.length > 0) attackSkills = held;
+  }
   // 血量偏低時吸血優先（打+回），暈眩趁對手血多先控
   const lifesteal = byType("lifesteal");
   if (lifesteal && hpPct < 0.75) return lifesteal;
@@ -1128,20 +1389,35 @@ function aiMove(f: Fighter, foe: Fighter, turn: number): string {
 function endOfTurn(fighters: Fighter[], entries: BattleLogEntry[], domainMult: number) {
   for (const f of fighters) {
     if (f.st.hp <= 0) continue;
-    const dot = f.st.effects.find((e) => e.kind === "dot");
-    if (dot) {
+    // 中毒 tick (v3)：依最大生命%×層數扣血、無視護盾；無敵
+    // 期間無效（不扣血），不吃領域翻倍（% 本身即防拖局）。
+    const poison = f.st.effects.find((e) => e.kind === "poison");
+    if (poison && !hasEffect(f, "invincible")) {
+      const tick = Math.max(1, Math.round(f.base.hp * poison.value * poison.value2));
+      f.st.hp = Math.max(0, f.st.hp - tick);
+      entries.push(log("sys",
+        `${f.name}中毒發作（${poison.value2}層）！`, { dmg: tick }));
+      lethalGuard(f, entries);
+    }
+    const dot = f.st.hp > 0 ? f.st.effects.find((e) => e.kind === "dot") : undefined;
+    if (dot && !hasEffect(f, "invincible")) {
       // 持續傷害 tick 同吃領域攻擊翻倍（基礎值不變、不複利）。
       const tick = Math.round(dot.value * domainMult);
       f.st.hp = Math.max(0, f.st.hp - tick);
       entries.push(log("sys", `${f.name}受到持續傷害！`, { dmg: tick }));
+      lethalGuard(f, entries);
     }
     const regen = f.st.effects.find((e) => e.kind === "regen");
     if (regen && f.st.hp > 0) healFighter(f, f.base.hp * regen.value, entries, "持續回復生命。");
     // 暈眩結束後命中懲罰
     const stun = f.st.effects.find((e) => e.kind === "stun" && e.turns <= 1);
     if (stun && stun.value > 0) addEffect(f, "hitPen", stun.value2 || 2, stun.value);
+    // 無敵/不死不在回合末倒數：以對手行動結束為界（battleTurn
+    // tickProtection），先後手都剛好覆蓋對手一次行動。
     f.st.effects = f.st.effects
-      .map((e) => ({ ...e, turns: e.turns - 1 }))
+      .map((e) => (e.kind === "invincible" || e.kind === "undying")
+        ? e
+        : { ...e, turns: e.turns - 1 })
       .filter((e) => e.turns > 0);
     if (f.st.shieldTurns > 0) {
       f.st.shieldTurns -= 1;
@@ -1168,9 +1444,15 @@ export function summarizeActionLog(segment: BattleLogEntry[]): BattleLogEntry | 
     const clauses: string[] = [];
     for (const e of segment) {
       const dot = /^(.+?)受到持續傷害！$/.exec(e.text);
+      const poison = /^(.+?)中毒發作（(\d+)層）！$/.exec(e.text);
       const regen = /^(.+?)持續回復生命。$/.exec(e.text);
+      const revive = /^(.+?)的「(.+?)」觸發，重生了！$/.exec(e.text);
+      const undying = /^(.+?)不死狀態保留了 1 點生命！$/.exec(e.text);
       if (dot && e.dmg !== null && e.dmg > 0) clauses.push(`${dot[1]}受到持續傷害 -${e.dmg}`);
+      else if (poison && e.dmg !== null && e.dmg > 0) clauses.push(`${poison[1]}中毒${poison[2]}層發作 -${e.dmg}`);
       else if (regen && e.heal !== null && e.heal > 0) clauses.push(`${regen[1]}持續回復 +${e.heal}`);
+      else if (revive) clauses.push(`${revive[1]}重生 +${e.heal ?? 0}`);
+      else if (undying) clauses.push(`${undying[1]}不死保留 1 點生命`);
     }
     return clauses.length > 0 ? log("sys", `${clauses.join("，")}。`) : null;
   }
@@ -1187,8 +1469,32 @@ export function summarizeActionLog(segment: BattleLogEntry[]): BattleLogEntry | 
   const clauses: string[] = [];
   for (const e of segment) {
     const announce = /^(.+?)(陷入持續傷害|被暈眩了)！$/.exec(e.text);
+    const poisoned = /^(.+?)中毒了（(\d+)層）！$/.exec(e.text);
+    const shieldGain = /^(.+?)(攻擊後凝聚護盾|閃避後凝聚護盾) \+(\d+)！$/.exec(e.text);
+    const empower = /^(.+?)攻擊後氣勢提升，(.+)！$/.exec(e.text);
+    const weaken = /^(.+?)被弱化，(.+)！$/.exec(e.text);
+    const selfWeaken = /^(.+?)捨身連段後虛弱 (.+)！$/.exec(e.text);
+    const death = /^「(.+?)」即死效果觸發，(.+?)倒下了！$/.exec(e.text);
+    const revive = /^(.+?)的「(.+?)」觸發，重生了！$/.exec(e.text);
+    const undying = /^(.+?)不死狀態保留了 1 點生命！$/.exec(e.text);
     if (announce) {
       clauses.push(`${announce[1]}${announce[2]}`);
+    } else if (poisoned) {
+      clauses.push(`${poisoned[1]}中毒${poisoned[2]}層`);
+    } else if (shieldGain) {
+      clauses.push(`${shieldGain[1]}${shieldGain[2]} +${shieldGain[3]}`);
+    } else if (empower) {
+      clauses.push(`${empower[1]}氣勢提升，${empower[2]}`);
+    } else if (weaken) {
+      clauses.push(`${weaken[1]}被弱化，${weaken[2]}`);
+    } else if (selfWeaken) {
+      clauses.push(`${selfWeaken[1]}捨身後虛弱，${selfWeaken[2]}`);
+    } else if (death) {
+      clauses.push(`即死觸發，${death[2]}倒下`);
+    } else if (revive) {
+      clauses.push(`${revive[1]}重生 +${e.heal ?? 0}`);
+    } else if (undying) {
+      clauses.push(`${undying[1]}不死保留 1 點生命`);
     } else if (isReflect(e) && e.dmg !== null && e.dmg > 0) {
       clauses.push(`護盾反彈 ${e.dmg} 傷害`);
     } else if (e.side !== actorSide && (e.dmg !== null || e.miss)) {
@@ -1201,10 +1507,11 @@ export function summarizeActionLog(segment: BattleLogEntry[]): BattleLogEntry | 
 
   if (mainStrikes.length > 0) {
     const first = mainStrikes[0]!;
-    const parsed = /^(.+?)的(.+?)(?:爆擊)?(?:命中(.+?)|被(.+?)閃開了)！$/.exec(first.text);
+    const parsed = /^(.+?)的(.+?)(?:爆擊)?(?:命中(.+?)|被(.+?)閃開了|被(.+?)的無敵狀態擋下了)！$/.exec(first.text);
     const atk = parsed?.[1] ?? "";
     const label = parsed?.[2] ?? "";
-    const def = parsed?.[3] ?? parsed?.[4] ?? "";
+    const def = parsed?.[3] ?? parsed?.[4] ?? parsed?.[5] ?? "";
+    const blockedByInvincible = parsed?.[5] !== undefined;
     const hits = mainStrikes.filter((e) => e.dmg !== null);
     const misses = mainStrikes.length - hits.length;
     const totalDmg = hits.reduce((a, e) => a + (e.dmg ?? 0), 0);
@@ -1213,7 +1520,9 @@ export function summarizeActionLog(segment: BattleLogEntry[]): BattleLogEntry | 
     if (mainStrikes.length === 1) {
       main = first.miss
         ? `${atk}的${label}被${def}閃開了`
-        : `${atk}的${label}${anyCrit ? "爆擊" : ""}命中${def}`;
+        : blockedByInvincible
+          ? `${atk}的${label}被${def}的無敵狀態擋下`
+          : `${atk}的${label}${anyCrit ? "爆擊" : ""}命中${def}`;
     } else if (hits.length === 0) {
       main = `${atk}的${label}${mainStrikes.length}連擊全被${def}閃開了`;
     } else if (misses > 0) {
@@ -1287,9 +1596,18 @@ export function battleTurn(g: Guardian, battle: BattleState, move: string): Batt
     const line = summarizeActionLog(entries.slice(start));
     if (line) logLines.push(line);
   };
+  // 無敵/不死 1 回合界線 (v3)：對手行動結束即到期。玩家施展
+  // 後擋對手本回合行動、對手施展後擋玩家下回合行動，先後手
+  // 都剛好覆蓋一次對手行動（回合末不另倒數）。
+  const tickProtection = (f: Fighter) => {
+    f.st.effects = f.st.effects.filter(
+      (e) => e.kind !== "invincible" && e.kind !== "undying");
+  };
   segment(() => act(player, opp, move, entries, domainMult));
+  tickProtection(opp);
   if (opp.st.hp > 0 && player.st.hp > 0) {
     segment(() => act(opp, player, aiMove(opp, player, turn), entries, domainMult));
+    tickProtection(player);
   }
   if (opp.st.hp > 0 && player.st.hp > 0) {
     segment(() => endOfTurn([player, opp], entries, domainMult));
@@ -1325,7 +1643,26 @@ const EFFECT_LABEL: Record<EffectKind, string> = {
   evaBonus: "閃避提升", hitBonus: "命中提升", dmgRed: "減傷",
   counter: "反擊架勢", hitPen: "命中下降", critPen: "爆擊下降",
   defPen: "防禦崩解", dot: "持續傷害", regen: "持續回復", stun: "暈眩",
+  atkPen: "攻擊下降", evaPen: "閃避下降", poison: "中毒",
+  invincible: "無敵", undying: "不死", dodgeShield: "閃避護盾",
 };
+
+/** 狀態標籤含層數/剩餘觸發次數，回合數由 client 顯示在後。 */
+function effectChips(f: FighterState, skillIds: string[]) {
+  const chips = f.effects.map((e) => ({
+    label: e.kind === "poison"
+      ? `中毒${e.value2}層`
+      : e.kind === "dodgeShield"
+        ? `閃避護盾剩${e.value2}次`
+        : EFFECT_LABEL[e.kind],
+    turns: e.turns,
+  }));
+  // 被動重生待命/已用（turns 0 = 不顯示回合數）。
+  if (skillIds.some((id) => skillById(id)?.type === "revive")) {
+    chips.push({ label: f.reviveUsed ? "重生已用" : "重生待命", turns: 0 });
+  }
+  return chips;
+}
 
 export function budokaiForRoom(state: BudokaiState) {
   const s = ensureShops(ensureCandidates(state));
@@ -1374,12 +1711,10 @@ export function budokaiForRoom(state: BudokaiState) {
           frenzyMult: frenzyMultiplier(b.frenzyLevel ?? 0),
           oppShield: Math.round(b.opp.shield),
           cooldowns: b.player.cooldowns,
-          playerEffects: b.player.effects.map((e) => ({
-            label: EFFECT_LABEL[e.kind], turns: e.turns,
-          })),
-          oppEffects: b.opp.effects.map((e) => ({
-            label: EFFECT_LABEL[e.kind], turns: e.turns,
-          })),
+          playerEffects: effectChips(b.player, g.skillIds),
+          oppEffects: effectChips(b.opp, b.opponent.skillIds),
+          playerReviveUsed: b.player.reviveUsed ?? false,
+          oppReviveUsed: b.opp.reviveUsed ?? false,
         }
       : null,
     // 引退紀錄只顯示角色名＋資質（2026-12-22 玩家指示隱藏
