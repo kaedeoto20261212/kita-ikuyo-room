@@ -1861,6 +1861,22 @@ function applyGiftReward(
   return { state: next, rewardText: parts.join("、"), coinGain, growth };
 }
 
+// 節日限定事件一次限定 (2026-12-24 玄音指示)：免費限時事件只能
+// 點一次看，看完（選完選項）橫幅就消失、同一個節日不再出現，
+// 隔年同一節日才再來。完成紀錄存 festivalEventDone
+// （"<festivalId>:<台北年份>"），chooseEvent 完成節日事件時寫入；
+// 橫幅顯示（toRoom）、自動觸發（getRoom）與手動參加
+// （festivalEvent）都先查這裡，之前能一直點刷數值的漏洞就此封掉。
+// 舊存檔由 localSave 從互動紀錄回填最近一次已完成的節日事件。
+function festivalDoneKey(festivalId: string): string {
+  return `${festivalId}:${taipeiDay().slice(0, 4)}`;
+}
+function festivalAvailable(state: State): ReturnType<typeof festivalOn> {
+  const fest = festivalOn(monthDay());
+  if (!fest) return null;
+  return state.festivalEventDone === festivalDoneKey(fest.id) ? null : fest;
+}
+
 function festivalDef(id: string): EventDef | undefined {
   const f = FESTIVALS.find((x) => `festival:${x.id}` === id); if (!f) return undefined;
   const mk = (suffix: string, zh: string) => ({ key: `fest_${f.id}_${suffix}`, speaker: "喜多郁代" as const, zh, ja: "" });
@@ -2136,7 +2152,7 @@ async function toRoom(
   }));
   const prog = parseObj(state.tasksProgress);
   const claimed = parseList(state.tasksClaimed);
-  const fest = festivalOn(monthDay());
+  const fest = festivalAvailable(state);
   return {
     energy: state.energy,
     mood: state.mood,
@@ -2379,7 +2395,7 @@ async function fetchWeather(ctx: Ctx, state: State): Promise<State> {
 export const Actions = {
   getRoom: defineAction({
     description:
-      "讀取喜多郁代房間的目前狀態（精神/心情/肚子數字、樂團/唱功/吉他能力值上限9,999（成長與商店道具增幅隨目前數值比例放大、每日削弱維持1%~5%）、樂團等級E-到SSS+與聲望、粉絲數（2026-12-18升階曲線重做：同階對手勝率55%、每天打滿72次的期望值約1個月到S-、3個月SS-、1年SSS-、2年SSS、5年SSS+；勝利經驗/聲望依對手等級放大、落敗扣同階勝利獎勵平均的60~100%經驗與聲望，既有等級保留不降，升級只看經驗與聲望、粉絲數不列入門檻；粉絲只靠對戰勝利依對手等級等比例增加、輸了不減少，紫色列以萬為單位顯示）、四人好感度（每天首次進房各隨機衰減1~3級、不低於LV1、已解鎖換裝保留並顯示結算提示）、對話、今日串門團員、臺中天氣快取、互動冷卻與對戰可用次數（每20分鐘累積1次、可累積含離線、冷卻不顯示）、進行中的隨機事件與互動紀錄），並套用隨時間的緩慢狀態變化（精神降到10以下後其持續消耗改由心情與肚子各分攤一半；精神/心情/肚子任兩項低於10或任一項歸零時觸發強制事件「喜多的大爆發：怒吃大喝之夜」，扣100金幣、不足扣至0，數值回復至安全值）；進房間時有機率觸發隨機事件（節日期間優先節日限定），兩次自動觸發至少間隔8分鐘；練團室打歌／日麻館打牌期間 client 傳 suppressAutoEvent=true，該期間不自動觸發隨機／節日事件、事件卡也等離開遊戲才顯示，離開後恢復正常機率。",
+      "讀取喜多郁代房間的目前狀態（精神/心情/肚子數字、樂團/唱功/吉他能力值上限9,999（成長與商店道具增幅隨目前數值比例放大、每日削弱維持1%~5%）、樂團等級E-到SSS+與聲望、粉絲數（2026-12-18升階曲線重做：同階對手勝率55%、每天打滿72次的期望值約1個月到S-、3個月SS-、1年SSS-、2年SSS、5年SSS+；勝利經驗/聲望依對手等級放大、落敗扣同階勝利獎勵平均的60~100%經驗與聲望，既有等級保留不降，升級只看經驗與聲望、粉絲數不列入門檻；粉絲只靠對戰勝利依對手等級等比例增加、輸了不減少，紫色列以萬為單位顯示）、四人好感度（每天首次進房各隨機衰減1~3級、不低於LV1、已解鎖換裝保留並顯示結算提示）、對話、今日串門團員、臺中天氣快取、互動冷卻與對戰可用次數（每20分鐘累積1次、可累積含離線、冷卻不顯示）、進行中的隨機事件與互動紀錄），並套用隨時間的緩慢狀態變化（精神降到10以下後其持續消耗改由心情與肚子各分攤一半；精神/心情/肚子任兩項低於10或任一項歸零時觸發強制事件「喜多的大爆發：怒吃大喝之夜」，扣100金幣、不足扣至0，數值回復至安全值）；進房間時有機率觸發隨機事件（節日期間優先節日限定；節日限定事件同一個節日只出現一次、看完橫幅就消失，隔年同一節日才再來），兩次自動觸發至少間隔8分鐘；練團室打歌／日麻館打牌期間 client 傳 suppressAutoEvent=true，該期間不自動觸發隨機／節日事件、事件卡也等離開遊戲才顯示，離開後恢復正常機率。",
     request: z.object({ suppressAutoEvent: z.boolean().optional() }),
     response: roomResponse,
     async handler(ctx, args): Promise<Room> {
@@ -2423,8 +2439,17 @@ export const Actions = {
       // never rolls a random/festival event. The forced binge
       // event in save() still settles if stats hit critical, but
       // its card likewise waits until the game closes.
+      // 一次限定：今年這個節日已經看完、卻還掛著一張重複的節日
+      // 事件卡（更新前一直點留下的）直接清掉，不讓它再被看一次。
+      {
+        const festToday = festivalOn(monthDay());
+        if (festToday && state.pendingEvent === `festival:${festToday.id}`
+          && state.festivalEventDone === festivalDoneKey(festToday.id)) {
+          state = { ...state, pendingEvent: null };
+        }
+      }
       if (!args.suppressAutoEvent) {
-        const fest = festivalOn(monthDay());
+        const fest = festivalAvailable(state);
         const festKey = fest ? `festival:${fest.id}:${taipeiDay()}` : null;
         if (fest && festKey && !state.pendingEvent && !parseList(state.recentEvents).includes(festKey) && Math.random() < 0.6) {
           state = { ...state, pendingEvent: `festival:${fest.id}`, lastEventAt: new Date(),
@@ -2741,6 +2766,11 @@ export const Actions = {
           guitarStat: state.guitarStat + growth.guitar,
           reputation: state.reputation + repGain,
           pendingEvent: null,
+          // 節日限定事件看完就消失：記下今年這個節日已參加，
+          // 橫幅與自動觸發都不再出現（隔年才再來）。
+          ...(def.id.startsWith("festival:")
+            ? { festivalEventDone: festivalDoneKey(def.id.slice("festival:".length)) }
+            : {}),
           eventCount: state.eventCount + 1,
         },
         choice.reply,
@@ -2941,13 +2971,16 @@ export const Actions = {
 
 
   festivalEvent: defineAction({
-    description: "觸發今天的節日限定事件（新年／情人節／喜多生日／夏日祭典／萬聖節／聖誕節），免費。",
+    description: "觸發今天的節日限定事件（新年／情人節／喜多生日／夏日祭典／萬聖節／聖誕節），免費；同一個節日只能參加一次，看完（選完選項）橫幅就消失，隔年同一節日才再來。",
     request: z.object({}),
     response: roomResponse,
     async handler(ctx): Promise<Room> {
       let state = decayed(await ensureState(ctx), new Date());
       const fest = festivalOn(monthDay());
       if (!fest) throw new Error("今天沒有節日限定事件喔，敬請期待下一個節日！");
+      if (state.festivalEventDone === festivalDoneKey(fest.id)) {
+        throw new Error(`今年的${fest.name}限定事件已經參加過了喔，明年再一起過吧！`);
+      }
       if (!state.pendingEvent) state = { ...state, pendingEvent: `festival:${fest.id}`, lastEventAt: new Date() };
       state = await save(ctx, state);
       ctx.invalidateQueries();

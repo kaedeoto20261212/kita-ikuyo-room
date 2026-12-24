@@ -212,6 +212,38 @@ async function decryptToStore(text: string): Promise<Store> {
       s.petState.rankFloor = Math.max(floor, idx);
     }
   }
+  // 2026-12-24 festival-event once-per-festival: backfill
+  // festivalEventDone from the newest completed festival event in
+  // the interaction log (mirrors the main room's migration 0039),
+  // so players who already saw this festival's event before the
+  // update have the banner gone immediately. Old saves without
+  // the field read as not-done; the log is capped (~41 rows), so
+  // a festival completed long ago may not backfill — same limit
+  // as the main room.
+  if (s.petState && typeof s.petState.festivalEventDone !== "string") {
+    const FESTIVAL_TITLES: Record<string, string> = {
+      "事件：節日限定：新年快樂！": "newyear",
+      "事件：節日限定：情人節巧克力": "valentine",
+      "事件：節日限定：喜多郁代生日！": "kita_birthday",
+      "事件：節日限定：夏日祭典": "summer_festival",
+      "事件：節日限定：萬聖節派對": "halloween",
+      "事件：節日限定：聖誕快樂！": "christmas",
+    };
+    for (let i = s.logs.length - 1; i >= 0; i--) {
+      const line = s.logs[i].line;
+      const festId = typeof line === "string" ? FESTIVAL_TITLES[line] : undefined;
+      if (!festId) continue;
+      const at = s.logs[i].createdAt;
+      const when = at instanceof Date ? at : new Date(at as string);
+      if (!Number.isNaN(when.getTime())) {
+        const year = new Intl.DateTimeFormat("en-CA", {
+          timeZone: "Asia/Taipei", year: "numeric",
+        }).format(when);
+        s.petState.festivalEventDone = `${festId}:${year}`;
+      }
+      break;
+    }
+  }
   return s;
 }
 
