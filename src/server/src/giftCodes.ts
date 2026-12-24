@@ -111,6 +111,14 @@ export const GIFT_CODES: GiftCodeDef[] = [
     message: "冬至快樂，{name}！湯圓要吃甜甜的，禮品也送到啦，金幣和鑽石都閃閃發亮，謝謝你陪我過冬至！",
     reward: { coins: 2000, diamonds: 500 },
   },
+  {
+    // Sixth code, designated by 玩家 on 2026-12-24: 3,000 coins +
+    // 3,000 diamonds, claimable once (repeatable omitted = once).
+    code: "HappyX'mas26",
+    title: "26年聖誕加碼大禮包",
+    message: "聖誕快樂！加碼大禮包拆開啦，金幣和鑽石都閃閃發亮，今年也謝謝你陪著我！",
+    reward: { coins: 3000, diamonds: 3000 },
+  },
 ];
 
 // Codes are matched forgivingly: full-width characters fold to
@@ -120,7 +128,7 @@ export const GIFT_CODES: GiftCodeDef[] = [
 export function normalizeGiftCode(raw: string): string {
   return raw
     .replace(/[！-～]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xfee0))
-    .replace(/[\s\-_]+/g, "")
+    .replace(/[\s\-_'’]+/g, "")
     .toUpperCase();
 }
 
