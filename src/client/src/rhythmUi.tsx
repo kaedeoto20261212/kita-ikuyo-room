@@ -260,6 +260,23 @@ import undeadAudio from "./assets/song-undead.mp3";
 import idolAudio from "./assets/song-idol.mp3";
 import yureiTokyoAudio from "./assets/song-yurei-tokyo.mp3";
 import hitenAudio from "./assets/song-hiten.mp3";
+import noushouAudio from "./assets/song-noushou.mp3";
+import taiyoukeiDiscoAudio from "./assets/song-taiyoukei-disco.mp3";
+import sunaNoWakuseiAudio from "./assets/song-suna-no-wakusei.mp3";
+import senbonzakuraAudio from "./assets/song-senbonzakura.mp3";
+import alienAlienAudio from "./assets/song-alien-alien.mp3";
+import rokiAudio from "./assets/song-roki.mp3";
+import charlesAudio from "./assets/song-charles.mp3";
+import ghostRuleAudio from "./assets/song-ghost-rule.mp3";
+import genjouDestructionAudio from "./assets/song-genjou-destruction.mp3";
+import shintakaraAudio from "./assets/song-shintakara.mp3";
+import unravelAudio from "./assets/song-unravel.mp3";
+import zenzenzenseAudio from "./assets/song-zenzenzense.mp3";
+import yuureisensenAudio from "./assets/song-yuureisensen.mp3";
+import iiiAudio from "./assets/song-iii.mp3";
+import ahoyAudio from "./assets/song-ahoy.mp3";
+import bishoujoMuzaiAudio from "./assets/song-bishoujo-muzai.mp3";
+import unisonAudio from "./assets/song-unison.mp3";
 
 // Audio file per song id (server/src/rhythm.ts catalog order:
 // 青春情結 plus the 13 songs 玩家 supplied 2026-12-15, then
@@ -311,6 +328,23 @@ const SONG_AUDIO: Record<string, string> = {
   idol: idolAudio,
   yurei_tokyo: yureiTokyoAudio,
   hiten: hitenAudio,
+  noushou: noushouAudio,
+  taiyoukei_disco: taiyoukeiDiscoAudio,
+  suna_no_wakusei: sunaNoWakuseiAudio,
+  senbonzakura: senbonzakuraAudio,
+  alien_alien: alienAlienAudio,
+  roki: rokiAudio,
+  charles: charlesAudio,
+  ghost_rule: ghostRuleAudio,
+  genjou_destruction: genjouDestructionAudio,
+  shintakara: shintakaraAudio,
+  unravel: unravelAudio,
+  zenzenzense: zenzenzenseAudio,
+  yuureisensen: yuureisensenAudio,
+  iii: iiiAudio,
+  ahoy: ahoyAudio,
+  bishoujo_muzai: bishoujoMuzaiAudio,
+  unison: unisonAudio,
 };
 
 type Room = ApiResponse<typeof api, "getRoom">;

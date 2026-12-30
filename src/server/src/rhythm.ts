@@ -212,6 +212,95 @@ export const RHYTHM_SONGS: RhythmSong[] = [
   // via global_gain steps, no re-encode). Catalog now 45 songs,
   // YOASOBI ten, grouped together by sortedRhythmSongs below.
   { id: "hiten", title: "飛天", band: "YOASOBI", bpm: 130, noteCount: 767, normalNoteCount: 307, durationSec: 184 },
+  // 腦漿炸裂女孩 + 太陽系迪斯可 added 2026-12-30 from files 玩家
+  // supplied (singer shown as 初音+Re:ply per 玩家), both
+  // difficulties as above (腦漿炸裂女孩 155 BPM offset 0.136s,
+  // 200s, -2.82 -> -8.74 LUFS; 太陽系迪斯可 150 BPM offset
+  // 0.078s, 210s, -5.92 -> -8.74 LUFS; volume-adjusted
+  // re-encode, offset revalidated). Catalog now 47 songs,
+  // 初音+Re:ply two, grouped together by sortedRhythmSongs below.
+  { id: "noushou", title: "腦漿炸裂女孩", band: "初音+Re:ply", bpm: 155, noteCount: 833, normalNoteCount: 333, durationSec: 200 },
+  { id: "taiyoukei_disco", title: "太陽系迪斯可", band: "初音+Re:ply", bpm: 150, noteCount: 875, normalNoteCount: 350, durationSec: 210 },
+  // 砂之惑星 + 千本櫻 added the same day from files 玩家
+  // supplied (singer shown as 初音+Re:ply per 玩家), both
+  // difficulties as above (砂之惑星 95 BPM offset 0.084s,
+  // 257s, -6.66 -> -8.75 LUFS; 千本櫻 154 BPM offset
+  // 0.168s, 251s, -3.67 -> -8.74 LUFS; volume-adjusted
+  // re-encode, offset revalidated). Catalog now 49 songs,
+  // 初音+Re:ply four, grouped together by sortedRhythmSongs below.
+  { id: "suna_no_wakusei", title: "砂之惑星", band: "初音+Re:ply", bpm: 95, noteCount: 1071, normalNoteCount: 428, durationSec: 257 },
+  { id: "senbonzakura", title: "千本櫻", band: "初音+Re:ply", bpm: 154, noteCount: 1046, normalNoteCount: 418, durationSec: 251 },
+  // 外星人外星人 + 洛基 added the same day from files 玩家
+  // supplied (singer shown as 初音+Re:ply per 玩家), both
+  // difficulties as above (外星人外星人 152 BPM offset 0.092s,
+  // 186s, -4.98 -> -8.74 LUFS; 洛基 150 BPM offset 0.07s,
+  // 231s, -6.00 -> -8.74 LUFS; volume-adjusted re-encode,
+  // offset revalidated). Catalog now 51 songs, 初音+Re:ply
+  // six, grouped together by sortedRhythmSongs below.
+  { id: "alien_alien", title: "外星人外星人", band: "初音+Re:ply", bpm: 152, noteCount: 775, normalNoteCount: 310, durationSec: 186 },
+  { id: "roki", title: "洛基", band: "初音+Re:ply", bpm: 150, noteCount: 962, normalNoteCount: 385, durationSec: 231 },
+  // 夏露露 added the same day from a file 玩家 supplied
+  // (singer shown as Re:ply+翻唱 per 玩家, a new band group
+  // after 初音+Re:ply), both difficulties as above (145 BPM
+  // offset 0.008s, 234s, -4.42 -> -8.74 LUFS; volume-
+  // adjusted re-encode, offset revalidated). Catalog now
+  // 52 songs, grouped by sortedRhythmSongs below.
+  { id: "charles", title: "夏露露", band: "Re:ply+翻唱", bpm: 145, noteCount: 975, normalNoteCount: 390, durationSec: 234 },
+  // 幽靈守則 added the same day from a file 玩家 supplied
+  // (singer shown as Re:ply+翻唱 per 玩家), both difficulties
+  // as above (210 BPM offset 0.094s, 215s, -4.47 -> -8.74
+  // LUFS; volume-adjusted re-encode, offset revalidated).
+  // Catalog now 53 songs, Re:ply+翻唱 two grouped together
+  // by sortedRhythmSongs below.
+  { id: "ghost_rule", title: "幽靈守則", band: "Re:ply+翻唱", bpm: 210, noteCount: 896, normalNoteCount: 358, durationSec: 215 },
+  // 破壞現狀 added the same day from a file 玩家 supplied
+  // (singer shown as Re:ply+翻唱 per 玩家), both difficulties
+  // as above (194 BPM offset 0.232s, 91s, -5.58 -> -8.74
+  // LUFS; volume-adjusted re-encode, offset revalidated).
+  // Catalog now 54 songs, Re:ply+翻唱 three grouped together
+  // by sortedRhythmSongs below.
+  { id: "genjou_destruction", title: "破壞現狀", band: "Re:ply+翻唱", bpm: 194, noteCount: 379, normalNoteCount: 152, durationSec: 91 },
+  // 新寶島 + unravel added the same day from files 玩家
+  // supplied (singer shown as Re:ply+翻唱 per 玩家), both
+  // difficulties as above (新寶島 158 BPM offset 0.008s,
+  // 304s, -6.03 -> -8.74 LUFS; unravel 135 BPM offset
+  // 0.164s, 233s, -6.18 -> -8.74 LUFS; volume-adjusted
+  // re-encode, offset revalidated). Catalog now 56 songs,
+  // Re:ply+翻唱 five grouped together by sortedRhythmSongs.
+  { id: "shintakara", title: "新寶島", band: "Re:ply+翻唱", bpm: 158, noteCount: 1267, normalNoteCount: 507, durationSec: 304 },
+  { id: "unravel", title: "unravel", band: "Re:ply+翻唱", bpm: 135, noteCount: 971, normalNoteCount: 388, durationSec: 233 },
+  // 前前前世 added the same day from a file 玩家 supplied
+  // (singer shown as Re:ply+翻唱 per 玩家), both difficulties
+  // as above (190 BPM offset 0.088s, 283s, -5.36 -> -8.74
+  // LUFS; volume-adjusted re-encode, offset revalidated).
+  // Catalog now 57 songs, Re:ply+翻唱 six grouped together
+  // by sortedRhythmSongs below.
+  { id: "zenzenzense", title: "前前前世", band: "Re:ply+翻唱", bpm: 190, noteCount: 1179, normalNoteCount: 472, durationSec: 283 },
+  // 幽靈戰船 + III added the same day from files 玩家
+  // supplied (singer shown as 寶鐘瑪琳 per 玩家, a new band
+  // group last), both difficulties as above (幽靈戰船 160
+  // BPM offset 0.17s, 275s, -5.68 -> -8.74 LUFS; III 134
+  // BPM offset 0.08s, 194s, -5.02 -> -8.74 LUFS; volume-
+  // adjusted re-encode, offset revalidated). Catalog now
+  // 59 songs, 寶鐘瑪琳 two grouped together at the end by
+  // sortedRhythmSongs below.
+  { id: "yuureisensen", title: "幽靈戰船", band: "寶鐘瑪琳", bpm: 160, noteCount: 1146, normalNoteCount: 458, durationSec: 275 },
+  { id: "iii", title: "III", band: "寶鐘瑪琳", bpm: 134, noteCount: 808, normalNoteCount: 323, durationSec: 194 },
+  // 寶鐘海賊團 + 美少女無罪 added the same day from files
+  // 玩家 supplied (singer shown as 寶鐘瑪琳 per 玩家), both
+  // difficulties as above (寶鐘海賊團 170 BPM offset 0.256s,
+  // 110s, -7.05 -> -8.74 LUFS; 美少女無罪 170 BPM offset
+  // 0.046s, 219s, -6.06 -> -8.74 LUFS; volume-adjusted
+  // re-encode, offset revalidated). Catalog now 61 songs,
+  // 寶鐘瑪琳 four grouped together by sortedRhythmSongs.
+  { id: "ahoy", title: "寶鐘海賊團", band: "寶鐘瑪琳", bpm: 170, noteCount: 458, normalNoteCount: 183, durationSec: 110 },
+  { id: "bishoujo_muzai", title: "美少女無罪", band: "寶鐘瑪琳", bpm: 170, noteCount: 912, normalNoteCount: 365, durationSec: 219 },
+  // Unison added the same day from a file 玩家 supplied
+  // (singer shown as 寶鐘瑪琳 per 玩家), both difficulties as
+  // above (160 BPM offset 0.036s, 246s, -14.37 -> about
+  // -8.5 LUFS gain+limiter). Catalog now 62 songs,
+  // 寶鐘瑪琳 five grouped together by sortedRhythmSongs.
+  { id: "unison", title: "Unison", band: "寶鐘瑪琳", bpm: 160, noteCount: 1025, normalNoteCount: 410, durationSec: 246 },
 ];
 
 /**
