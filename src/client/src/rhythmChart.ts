@@ -279,6 +279,40 @@ import yureiTokyoChart from "./assets/charts/yurei_tokyo.chart";
 import yureiTokyoChartNormal from "./assets/charts/yurei_tokyo_normal.chart";
 import hitenChart from "./assets/charts/hiten.chart";
 import hitenChartNormal from "./assets/charts/hiten_normal.chart";
+import noushouChart from "./assets/charts/noushou.chart";
+import noushouChartNormal from "./assets/charts/noushou_normal.chart";
+import taiyoukeiDiscoChart from "./assets/charts/taiyoukei_disco.chart";
+import taiyoukeiDiscoChartNormal from "./assets/charts/taiyoukei_disco_normal.chart";
+import sunaNoWakuseiChart from "./assets/charts/suna_no_wakusei.chart";
+import sunaNoWakuseiChartNormal from "./assets/charts/suna_no_wakusei_normal.chart";
+import senbonzakuraChart from "./assets/charts/senbonzakura.chart";
+import senbonzakuraChartNormal from "./assets/charts/senbonzakura_normal.chart";
+import alienAlienChart from "./assets/charts/alien_alien.chart";
+import alienAlienChartNormal from "./assets/charts/alien_alien_normal.chart";
+import rokiChart from "./assets/charts/roki.chart";
+import rokiChartNormal from "./assets/charts/roki_normal.chart";
+import charlesChart from "./assets/charts/charles.chart";
+import charlesChartNormal from "./assets/charts/charles_normal.chart";
+import ghostRuleChart from "./assets/charts/ghost_rule.chart";
+import ghostRuleChartNormal from "./assets/charts/ghost_rule_normal.chart";
+import genjouDestructionChart from "./assets/charts/genjou_destruction.chart";
+import genjouDestructionChartNormal from "./assets/charts/genjou_destruction_normal.chart";
+import shintakaraChart from "./assets/charts/shintakara.chart";
+import shintakaraChartNormal from "./assets/charts/shintakara_normal.chart";
+import unravelChart from "./assets/charts/unravel.chart";
+import unravelChartNormal from "./assets/charts/unravel_normal.chart";
+import zenzenzenseChart from "./assets/charts/zenzenzense.chart";
+import zenzenzenseChartNormal from "./assets/charts/zenzenzense_normal.chart";
+import yuureisensenChart from "./assets/charts/yuureisensen.chart";
+import yuureisensenChartNormal from "./assets/charts/yuureisensen_normal.chart";
+import iiiChart from "./assets/charts/iii.chart";
+import iiiChartNormal from "./assets/charts/iii_normal.chart";
+import ahoyChart from "./assets/charts/ahoy.chart";
+import ahoyChartNormal from "./assets/charts/ahoy_normal.chart";
+import bishoujoMuzaiChart from "./assets/charts/bishoujo_muzai.chart";
+import bishoujoMuzaiChartNormal from "./assets/charts/bishoujo_muzai_normal.chart";
+import unisonChart from "./assets/charts/unison.chart";
+import unisonChartNormal from "./assets/charts/unison_normal.chart";
 
 /** Chart data file per song id + difficulty (server/src/rhythm.ts
  * catalog order). 困難 = <songId>.chart, 普通 = <songId>_normal.chart. */
@@ -329,6 +363,23 @@ const CHART_URLS: Record<RhythmDifficulty, Record<string, string>> = {
     idol: idolChart,
     yurei_tokyo: yureiTokyoChart,
     hiten: hitenChart,
+    noushou: noushouChart,
+    taiyoukei_disco: taiyoukeiDiscoChart,
+    suna_no_wakusei: sunaNoWakuseiChart,
+    senbonzakura: senbonzakuraChart,
+    alien_alien: alienAlienChart,
+    roki: rokiChart,
+    charles: charlesChart,
+    ghost_rule: ghostRuleChart,
+    genjou_destruction: genjouDestructionChart,
+    shintakara: shintakaraChart,
+    unravel: unravelChart,
+    zenzenzense: zenzenzenseChart,
+    yuureisensen: yuureisensenChart,
+    iii: iiiChart,
+    ahoy: ahoyChart,
+    bishoujo_muzai: bishoujoMuzaiChart,
+    unison: unisonChart,
   },
   normal: {
     seisyun_complex: seisyunChartNormal,
@@ -376,6 +427,23 @@ const CHART_URLS: Record<RhythmDifficulty, Record<string, string>> = {
     idol: idolChartNormal,
     yurei_tokyo: yureiTokyoChartNormal,
     hiten: hitenChartNormal,
+    noushou: noushouChartNormal,
+    taiyoukei_disco: taiyoukeiDiscoChartNormal,
+    suna_no_wakusei: sunaNoWakuseiChartNormal,
+    senbonzakura: senbonzakuraChartNormal,
+    alien_alien: alienAlienChartNormal,
+    roki: rokiChartNormal,
+    charles: charlesChartNormal,
+    ghost_rule: ghostRuleChartNormal,
+    genjou_destruction: genjouDestructionChartNormal,
+    shintakara: shintakaraChartNormal,
+    unravel: unravelChartNormal,
+    zenzenzense: zenzenzenseChartNormal,
+    yuureisensen: yuureisensenChartNormal,
+    iii: iiiChartNormal,
+    ahoy: ahoyChartNormal,
+    bishoujo_muzai: bishoujoMuzaiChartNormal,
+    unison: unisonChartNormal,
   },
 };
 
