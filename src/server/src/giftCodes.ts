@@ -119,6 +119,15 @@ export const GIFT_CODES: GiftCodeDef[] = [
     message: "聖誕快樂！加碼大禮包拆開啦，金幣和鑽石都閃閃發亮，今年也謝謝你陪著我！",
     reward: { coins: 3000, diamonds: 3000 },
   },
+  {
+    // Seventh code, designated by 玩家 on 2026-12-29 for 跨年:
+    // 2,027 coins + 2,027 diamonds, claimable once
+    // (repeatable omitted = once).
+    code: "NewYear27",
+    title: "27年跨年大禮包",
+    message: "新年快樂！跨年大禮包拆開啦，金幣和鑽石都閃閃發亮，新的一年也一起加油喔！",
+    reward: { coins: 2027, diamonds: 2027 },
+  },
 ];
 
 // Codes are matched forgivingly: full-width characters fold to

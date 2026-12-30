@@ -345,6 +345,56 @@
   "sha256": "a4eb762190e726eb5792c96357b73a8a0a2609e5137975427bb01b764d092fc8"
  },
  {
+  "name": "astro_mars_rover-a6kjy4s9.webp",
+  "bytes": 94898,
+  "sha256": "b366c0a2a810cb29e94ba7288a199af502ddbeced83a99867a51307180a2fd65"
+ },
+ {
+  "name": "astro_meteor_picnic-6vdnwjqd.webp",
+  "bytes": 72024,
+  "sha256": "fd3dbcd7e2fc82940350c27bb2078914e517412116606623a2a9bc713e6b0402"
+ },
+ {
+  "name": "astro_meteorite-90p55n2v.webp",
+  "bytes": 73736,
+  "sha256": "ee29e7ed0204d77ba2d81916145dca10ea065f7f9f04a838272cf35dc8bebe56"
+ },
+ {
+  "name": "astro_moon_phase_log-52tred0v.webp",
+  "bytes": 71750,
+  "sha256": "12d7001ca94388670db595a66af30c948bc6ce091215150e0ddb6279d1d7080f"
+ },
+ {
+  "name": "astro_orrery-xa99282x.webp",
+  "bytes": 75812,
+  "sha256": "1c46e1597acee9b4083fa08d21f5e63c4963d9113df732ccee22dee2a9a61143"
+ },
+ {
+  "name": "astro_planetarium-y6fznjgc.webp",
+  "bytes": 84102,
+  "sha256": "1926f2c124a18a2799ad781c2b241998b703b5ab45c101422668730e8d654ea0"
+ },
+ {
+  "name": "astro_solar_eclipse-mvkef6gj.webp",
+  "bytes": 62930,
+  "sha256": "841353e340c1062010289cd0cde7902fd8061327e0d4a7b1d24607a4c6693092"
+ },
+ {
+  "name": "astro_space_station_dock-5v5ae20g.webp",
+  "bytes": 88602,
+  "sha256": "98294a5a8a6bd1630efff941926b64330987aa1f3cde816ba48a3f7d8bae927c"
+ },
+ {
+  "name": "astro_star_chart-bt8032de.webp",
+  "bytes": 69586,
+  "sha256": "dc5389d6bb117c29efae17f34ddfdfb7fef2f87e2f14c9cc0c46e27f099efb03"
+ },
+ {
+  "name": "astro_sundial-hx1nkh1a.webp",
+  "bytes": 97226,
+  "sha256": "9bc4c9c0d87943ed14a50cc2c11717bc3a67c9e38e59b0152ce4a65b23be7b9c"
+ },
+ {
   "name": "baiyue_baigu-ws71yxam.webp",
   "bytes": 92582,
   "sha256": "e784c5e486c4652877e46efe6096b12f5a0c03ca11585cd49911f0c996df617f"
@@ -723,6 +773,56 @@
   "name": "bishoujo_muzai_normal-cvm2takz.chart",
   "bytes": 3195,
   "sha256": "198cc3e06265cea90e675b4781e454965012bee8bc5ff9d09faea3bbd2ccf487"
+ },
+ {
+  "name": "board_coop_mystery-16ndehp5.webp",
+  "bytes": 82026,
+  "sha256": "caadb06d0cf43d69eb28ffc6bf09e8f96c1e7bfd379c94fbf0337058269c501b"
+ },
+ {
+  "name": "board_go_game-dc2x7man.webp",
+  "bytes": 67802,
+  "sha256": "110dbbb8078f060717e4a513bf90ed1d9db0b66a5582129e3009a034d6effdc8"
+ },
+ {
+  "name": "board_jenga-3dcben8c.webp",
+  "bytes": 77628,
+  "sha256": "d6ea7e27d9e178b84930ed6624bf53979b6a21625b63ec299b1002c0cdaf9a7a"
+ },
+ {
+  "name": "board_jigsaw-b0ffftby.webp",
+  "bytes": 90532,
+  "sha256": "db9a4083b0d05fbf39f3a6e422ff9fc9c10cf5d7f02b2464e885ae8a527a0a24"
+ },
+ {
+  "name": "board_memory_match-3zb9x025.webp",
+  "bytes": 79648,
+  "sha256": "02ddd612a5bc1234458396a71917df5e91bd4bc06162b1271fb9e3c40daf81cb"
+ },
+ {
+  "name": "board_rubiks_cube-kn838nz8.webp",
+  "bytes": 79788,
+  "sha256": "0665a6d93c91a7afbd64c802ed0351f352206d9f7ff5e457d6645851df77572a"
+ },
+ {
+  "name": "board_rummikub-0aare5hk.webp",
+  "bytes": 80460,
+  "sha256": "b6df49e38571f1df23b39c590003482c5dee54f6859ec58ea166e3d9e2d4c07e"
+ },
+ {
+  "name": "board_settler_board-02jx3rh3.webp",
+  "bytes": 93274,
+  "sha256": "0e633f9aab0b99e35114b3ddb88cd2d81d8740eace6395330dc16bd8e0325468"
+ },
+ {
+  "name": "board_sudoku-7pmve5ss.webp",
+  "bytes": 72868,
+  "sha256": "756be07574164158465ba95aeacc59b075ec39d837770ca0cd62147ee84f9798"
+ },
+ {
+  "name": "board_word_tiles-25pxnx7b.webp",
+  "bytes": 85140,
+  "sha256": "bc7099780877f98690aac28f68793ddafd064a4793f647f147718107bf868e40"
  },
  {
   "name": "bocchi_lr_1-x0qqqn54.webp",
@@ -2825,6 +2925,11 @@
   "sha256": "21e4a7298cc2a80846f2ec769d0816258dab7348b344144de32e72d249b4e4fc"
  },
  {
+  "name": "craft_glass_blowing-mpj2qjgx.webp",
+  "bytes": 75238,
+  "sha256": "06e4553781d6cab1ee5beba565b1c8eb78d9f01d25f39d20866b444e44282ede"
+ },
+ {
   "name": "craft_knit-05dmmncp.webp",
   "bytes": 83374,
   "sha256": "ccf759f1f2955af51e637fcf03e7eae7fa1fae92312fd0cf52a6e8f76e191c1a"
@@ -2853,6 +2958,11 @@
   "name": "craft_paper_quill-7y36ce59.webp",
   "bytes": 84402,
   "sha256": "047cf37e5ebbbfd2ee921fba623b70c380840f64c841ad766a79d0e1a629fde2"
+ },
+ {
+  "name": "craft_patchwork_bag-64jfq7ax.webp",
+  "bytes": 94366,
+  "sha256": "c22c20c048a39a008af1dbef0a714287dd7d887afac27d139858136088127d47"
  },
  {
   "name": "craft_perfume-5xfy241p.webp",
@@ -2893,6 +3003,11 @@
   "name": "craft_tufting-ta632ng0.webp",
   "bytes": 98106,
   "sha256": "093c003b5503d048a00cc16a7c22d0207b59114c6d99c077bb9d4e0b696b22ba"
+ },
+ {
+  "name": "craft_wire_ring-z7zjr6zt.webp",
+  "bytes": 89978,
+  "sha256": "4679f7118bcd63c527247506ea49bbc2860677273baddd9832f8dfe5b59d4d57"
  },
  {
   "name": "craft_wood_stool-85djjr35.webp",
@@ -3025,6 +3140,56 @@
   "sha256": "727ed9d27709c446eb3b2aa0ad53741a020895429dc5bd2d240194b61ad96e8f"
  },
  {
+  "name": "farm_collect_eggs-tancnqxn.webp",
+  "bytes": 102846,
+  "sha256": "5f4b07b52f6246cd5945344019d75ddb889c84a90acb853db45d891892659794"
+ },
+ {
+  "name": "farm_honey_harvest-z4j7m0gx.webp",
+  "bytes": 99600,
+  "sha256": "fb6319c4461a5cae46cd9c1d1cdbb4548c35e0c70f31ab9b95d82b4ff19e32fa"
+ },
+ {
+  "name": "farm_irrigation_ditch-mrk2n73f.webp",
+  "bytes": 124970,
+  "sha256": "8d82ca5deda72993080656f3c2d14635f0d67e18c3a61412c5d6c7d6b052b63a"
+ },
+ {
+  "name": "farm_mango_bagging-y2kgyjqv.webp",
+  "bytes": 103060,
+  "sha256": "2bb33f96d25c6e9a4bed1c59e22f19744b7d26a932994fc180b71e2486ae07ec"
+ },
+ {
+  "name": "farm_milking_cow-j7zdpbyq.webp",
+  "bytes": 81984,
+  "sha256": "23aa48cb0bc23c4cf274aba435b96b438cb4cd7bd4acff83dad9f38bad23a358"
+ },
+ {
+  "name": "farm_rice_milling-kf7zzper.webp",
+  "bytes": 80594,
+  "sha256": "35c2465804a152da38e2051a6db187f0387769096b742c6f45c5b9ee2b1bc31f"
+ },
+ {
+  "name": "farm_rice_transplant-2fn962t0.webp",
+  "bytes": 91768,
+  "sha256": "1f8c33b65162ffb04496c4d185f7cf0ab80ac7dc55385afec47938d666efa72a"
+ },
+ {
+  "name": "farm_scarecrow-y604py0h.webp",
+  "bytes": 101424,
+  "sha256": "6197c6b5667fabda04664ef81b19348240271caa4f49e15ca9f6da6ab6678aec"
+ },
+ {
+  "name": "farm_sun_dry_grain-pmkzd2z3.webp",
+  "bytes": 131214,
+  "sha256": "e5b3aee43ec28ace2f611f14f0820de9425151dc8a9f67b9e9965431ec12ee18"
+ },
+ {
+  "name": "farm_tea_picking-cv63eqqk.webp",
+  "bytes": 132874,
+  "sha256": "0a67013a1f9d3b2145dc95f3da537662487ead0640c8bfa843093e871f74d7ff"
+ },
+ {
   "name": "fest_br_carnival-777gqec4.webp",
   "bytes": 140662,
   "sha256": "702191d38cd8071923ea86e5987421c813517932e6bd91db6519c151683984e3"
@@ -3113,6 +3278,16 @@
   "name": "fest_vn_tet-wrwy5jcf.webp",
   "bytes": 100352,
   "sha256": "09d0cb43230bfcd481b878229cae873b3985066d7ff3a545b23d01048249635b"
+ },
+ {
+  "name": "fest_w2_korea_mud-bsnqh6mf.webp",
+  "bytes": 102544,
+  "sha256": "caaa2821d527ff2ece4c2cd3eb9a66c89fb000d944c3310d0096ef58a7b64cad"
+ },
+ {
+  "name": "fest_w2_thai_loi_krathong-b3cweqa5.webp",
+  "bytes": 94564,
+  "sha256": "24701e0de32d5753c454c39df77907df665b89484b6c8832364f7941e2417c3e"
  },
  {
   "name": "food_boba-x5drg68r.mp3",
@@ -3213,6 +3388,61 @@
   "name": "futari_ur_4-ftmn7rmn.webp",
   "bytes": 69966,
   "sha256": "e7949616f12c290a3059fc9b885a0ff8fc470d611abee2c4123f01e6109b7cd2"
+ },
+ {
+  "name": "garden_bonsai_pine-fbvtg32k.webp",
+  "bytes": 89738,
+  "sha256": "4c256c6a81c746c26044a380123387b6466d5935688e5d27ece5e36d1f214120"
+ },
+ {
+  "name": "garden_compost-04x32ete.webp",
+  "bytes": 97034,
+  "sha256": "42da6fd6716fd08ac6ce6ffc05a05ec84b62f32d1aa4ebcc4dcbcf28a8b2fe5b"
+ },
+ {
+  "name": "garden_flower_bed_stone-ajxbsf5c.webp",
+  "bytes": 122620,
+  "sha256": "3d2c3b9011d2d019aa46d298aecc95a741221eade4e9c34273f139d989046d49"
+ },
+ {
+  "name": "garden_hydrangea_color-7yxxwvrz.webp",
+  "bytes": 105206,
+  "sha256": "86b54fc743a8f80eb8b669c21796483811bf1de04d881dced05f2b3e7b5eea87"
+ },
+ {
+  "name": "garden_insect_hotel-qdr1e70k.webp",
+  "bytes": 97584,
+  "sha256": "0db9f8c61a1d54f7ff5656912c34f591baebd3d48a08e0c6608e5242334b8b1b"
+ },
+ {
+  "name": "garden_orchid_repot-8yj3h6wx.webp",
+  "bytes": 96856,
+  "sha256": "924fa03da6702af10087a551b5a23ddd367abe722ce04dafca99f5d028af8683"
+ },
+ {
+  "name": "garden_pressed_flower-hm9xhmtq.webp",
+  "bytes": 98224,
+  "sha256": "b0e5e252446cd9cf17970d2a3cc849204b4906cfa1973614d448b3bb3fe2c591"
+ },
+ {
+  "name": "garden_rose_graft-fejz1rfv.webp",
+  "bytes": 104478,
+  "sha256": "83b7f0c339edd4ceceef9a8ebe9f034922a3817f2a51f43aa931ece68fa0a127"
+ },
+ {
+  "name": "garden_seedling_tray-zw0vbxdz.webp",
+  "bytes": 88770,
+  "sha256": "e1bb50c5d4fc79db485f907f0092f672ca97f4b98d436d1bff7425d4d611a0cc"
+ },
+ {
+  "name": "garden_succulent_leaf-cg80w6qd.webp",
+  "bytes": 88118,
+  "sha256": "2f43cc60706c27e59a2006d2cc294f735376d2deb2812a1e7069732e8703bff9"
+ },
+ {
+  "name": "garden_vine_trellis-5n4cbyk0.webp",
+  "bytes": 97596,
+  "sha256": "92fa0ec9d41bf6bbdfe3601473358d6d81e731163592a67a6e5699af44aae9b6"
  },
  {
   "name": "genjou_destruction-r2xxy6gm.chart",
@@ -3628,6 +3858,21 @@
   "name": "jp3_tsutenkaku-y12z7pee.webp",
   "bytes": 82102,
   "sha256": "89a9dd015971640874f003ea02025ecdeb2f5fb2f3569f0fee4f1983f4a76715"
+ },
+ {
+  "name": "jp3_w2_asahikawa_zoo-9z4g3axx.webp",
+  "bytes": 78612,
+  "sha256": "c560e5640361436abe8ee804250ba86e14aa49ea9cf138d35500d3f4ffa242c2"
+ },
+ {
+  "name": "jp3_w2_inuyama_castle-bhbhag0r.webp",
+  "bytes": 80968,
+  "sha256": "b0c5014e4f58d605b16c4441f5db1310ca8950a499e9de29a5acddc0e6adabcb"
+ },
+ {
+  "name": "jp3_w2_yakushima-mqtw7zfg.webp",
+  "bytes": 104374,
+  "sha256": "b5db3d1504d0ab4533f78ddc3361d345ed44c965691cd1b2a9fe2c6225af6e38"
  },
  {
   "name": "jp3_wakakusa-5vcjfjgv.webp",
@@ -5065,6 +5310,26 @@
   "sha256": "4892f9b57c23ff62eecbf259ff803af0cc2bd5fcd555dc7e35deba6c530f85a4"
  },
  {
+  "name": "onsen3_w2_naruko-z2r0fd2b.webp",
+  "bytes": 107764,
+  "sha256": "e1bba5ec3a942fb75bbbe7c7c695f579cb924505329736aa5a6cc875ae7950eb"
+ },
+ {
+  "name": "onsen3_w2_nozawa-wjfj27te.webp",
+  "bytes": 92198,
+  "sha256": "432914511d025d56e56f1fc4d0ce4e6e7813e2454eff7d50d134379f4567efd7"
+ },
+ {
+  "name": "onsen3_w2_suao_cold-xqz8r1fm.webp",
+  "bytes": 73396,
+  "sha256": "db6f5aa42ff06221c4ef0e5d767981f817b6ab228fc3e43879dc0fe3b285663b"
+ },
+ {
+  "name": "onsen3_w2_tsukioka-3ftsc23y.webp",
+  "bytes": 83308,
+  "sha256": "0a331992cff775f0aec474e13a3c3634caafb81e953a36628e780e5f07dda578"
+ },
+ {
   "name": "onsen3_wulai-0bq7vgy2.webp",
   "bytes": 70200,
   "sha256": "79eec3e31b09762a39bd6cd0d965267ce44254b7d32c04e9476755eff38a2b2c"
@@ -5925,6 +6190,11 @@
   "sha256": "476b61e22fe440ac8a296830cb7342255113077f013098b979919d5631884c9b"
  },
  {
+  "name": "pet_capybara-fmak5xfd.webp",
+  "bytes": 92238,
+  "sha256": "12e9b333b20fb08b192d83fc8c3d1ec6106e77424db46d564b32ae248651f0b1"
+ },
+ {
   "name": "pet_cat_groom-9mddbzc5.webp",
   "bytes": 72842,
   "sha256": "0b6f76597b82327621c6872723da22b36dd71f9ef3e21c5e413999f1d6fff666"
@@ -5988,6 +6258,16 @@
   "name": "pet_hermit_crab-q5q82ne7.webp",
   "bytes": 84520,
   "sha256": "a8132d482eabd7e50b7040c3c3b482ff3a7f9521afe3e9965d93c718be39d197"
+ },
+ {
+  "name": "pet_meerkat-zb83jvdr.webp",
+  "bytes": 90734,
+  "sha256": "d1431faf144c13c72a8d4976279abfeeb02b83773c2202aaf77929b908f6de6e"
+ },
+ {
+  "name": "pet_mini_horse-6nww00wk.webp",
+  "bytes": 80240,
+  "sha256": "748cc6e1b6ac3a7229ecbd37cc4466b3198257d9ef8fd1813f724e05d9bad69a"
  },
  {
   "name": "pet_mini_pig-4t91qa9m.webp",
@@ -7425,9 +7705,19 @@
   "sha256": "17bafabf3a95b2399db20bfaba9f045a76b1ab8429f360048362e82c2edd408c"
  },
  {
+  "name": "sci_dry_ice-0nba3pcx.webp",
+  "bytes": 82886,
+  "sha256": "da58e7979aa4b42fe495055a9b717b207d0704aabf31958a6467670b9400bffa"
+ },
+ {
   "name": "sci_fossil-95v74c72.webp",
   "bytes": 86734,
   "sha256": "b6900032534c6365d4bf5dc9ba987908ac3c07df21f67bc607229719a9657368"
+ },
+ {
+  "name": "sci_maglev-be1x96w8.webp",
+  "bytes": 83428,
+  "sha256": "8280bee2221b26278ada8663e20bb978608c63e124696e019e1f7a9687ff15aa"
  },
  {
   "name": "sci_magnet-7wn6cdta.webp",
@@ -7458,6 +7748,11 @@
   "name": "sci_plant_light-1knb20jv.webp",
   "bytes": 82624,
   "sha256": "630765475795001afea4230d7236d965788949360246a6dfb56edcd01bd5e24e"
+ },
+ {
+  "name": "sci_prism-5fp1tn4b.webp",
+  "bytes": 64118,
+  "sha256": "02c32b3e2e6a57655ebdfcc57ccc00682096ce78eb1abd52c0164b774dc3ba9e"
  },
  {
   "name": "sci_pulley-e9t4ab0p.webp",
@@ -8765,6 +9060,11 @@
   "sha256": "500aaedb13d4ea95a8eac068570f3801480ccb3b24c334556e3c7295904d8edc"
  },
  {
+  "name": "trad_lacquer_thread-ej5hyeqr.webp",
+  "bytes": 93094,
+  "sha256": "42d351ca5b999dc0dd02baf53d585bdff0fb6efe8c61fe9fb904c12f0830c149"
+ },
+ {
   "name": "trad_lantern_frame-hsenv4ke.webp",
   "bytes": 88354,
   "sha256": "8aa13694f2b41189b7d030ab1615bc69c3648d82d006221f879997b48c63540d"
@@ -8815,9 +9115,19 @@
   "sha256": "357ff1448cd4abdeebc26a0288cadbbf4628b4e3418eccc2c902595bf588529b"
  },
  {
+  "name": "trad_tinware-32t1g1ap.webp",
+  "bytes": 74482,
+  "sha256": "496a1283b244569cb2c72cdf57deebce622e19b9c43e681d6fa1d4b3598e7db3"
+ },
+ {
   "name": "trad_wood_carve-d16xbfnr.webp",
   "bytes": 92474,
   "sha256": "7a9dba77eded473dd0ed7607aa221f0a619e06be379a1af27186676c8409ef38"
+ },
+ {
+  "name": "trad_wooden_top-zmtwp8dp.webp",
+  "bytes": 98554,
+  "sha256": "0c6897887f6d936947e62bc1c002ed495d5a7a1dadff30184a62bae1a2c8e971"
  },
  {
   "name": "tw-chiayi-vz1nasbt.webp",
@@ -9403,6 +9713,26 @@
   "name": "tw3_south_palace-x53chybt.webp",
   "bytes": 49860,
   "sha256": "3b63040113e15ebd1ba03fac4642738d41ea2660923c3909cfa8b18d8b5d2703"
+ },
+ {
+  "name": "tw3_w2_bitan-6mttfpw4.webp",
+  "bytes": 94154,
+  "sha256": "3acea66c64eff8912bcfc7d7d1cc46f6e416db5491b60cda3f1c03928f7b79c7"
+ },
+ {
+  "name": "tw3_w2_caowudao-tma7v83d.webp",
+  "bytes": 120510,
+  "sha256": "8f75f0e0954c993a265bc84048138735a7703b56a23d62e6e63cf4742bbf9aa1"
+ },
+ {
+  "name": "tw3_w2_dagou_consulate-y75f3m84.webp",
+  "bytes": 89772,
+  "sha256": "d9a760d137f786c42b536ca6790791467df4b362a2e7c95d34925a9f57901a6d"
+ },
+ {
+  "name": "tw3_w2_zhengbin-sqe6gzpj.webp",
+  "bytes": 90460,
+  "sha256": "a7c2550a81142d7278772c29637bb5ad76987d64de5bddf3685e0e58a9efbd6d"
  },
  {
   "name": "tw3_weiwuying-rw4endyb.webp",
@@ -10128,6 +10458,21 @@
   "name": "world_vienna-0eqbv22g.webp",
   "bytes": 84016,
   "sha256": "ec24a7c565609bdbf5105653f258cbba72f288a054f0389cda85a6f520f7a983"
+ },
+ {
+  "name": "world_w2_iceland_black_beach-fgxd2zfp.webp",
+  "bytes": 75028,
+  "sha256": "218e75713ee5aca8419f85ca4c63408463b2551af59adfbd6a49e14644d16ec5"
+ },
+ {
+  "name": "world_w2_petra-hsxevf3m.webp",
+  "bytes": 77530,
+  "sha256": "c8cdb4bb59dbeaad9ac3a274f3166871054ecad98c45e24163805b6f31ea9dd1"
+ },
+ {
+  "name": "world_w2_rainbow_mountain-srfh9bmk.webp",
+  "bytes": 97742,
+  "sha256": "13a58898d1d414afd885f53e120d42773c15e6ec9c81f106f7ff78b82dfb20c1"
  },
  {
   "name": "yurei_tokyo-cwevnx26.chart",

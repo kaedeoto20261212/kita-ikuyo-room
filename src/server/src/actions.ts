@@ -5,14 +5,18 @@
 // visiting bandmate, a cached Taichung weather reading, interaction
 // cooldown timestamps, and any pending random event. Stats drift down
 // gently with elapsed time (精神 very slowly, 心情/肚子 faster;
-// kind floors — she never gets miserable). Random events (1810 in the
-// gacha pool: story 252, Taiwan travel 260 incl. the ten old walk
-// spots, Japan travel 250, onsen 67, concert 81 incl. the rare
-// four-person concert special, battle win/lose 100, world travel 152,
-// world tour concerts 152, world festivals 54, special activities 54,
+// kind floors — she never gets miserable). Random events (1879 in the
+// gacha pool: story 252, Taiwan travel 264 incl. the ten old walk
+// spots, Japan travel 253, onsen 71, concert 81 incl. the rare
+// four-person concert special, battle win/lose 100, world travel 155,
+// world tour concerts 152, world festivals 56, special activities 54,
 // adventure 200 since 2026-12-14: 登山健行 48, 海邊游泳 40,
 // 百貨購物 32, 夜店駐唱 32, 聯合演出 48; 台灣百岳 108 since
-// 2026-12-14: 27 Taiwan peaks x 4 variants)
+// 2026-12-14: 27 Taiwan peaks x 4 variants; weekly batch 2026-12-23:
+// 手作工坊/寵物照顧/傳統工藝/科學實驗各20; weekly batch 2026-12-30:
+// +28 into existing categories and 園藝與花草 11, 桌遊與益智 10,
+// 天文與宇宙 10, 農場與田園 10; album total 1990 with the 111
+// coastal walk events)
 // trigger on
 // entering the room,
 // after interactions, on the client's periodic refresh, or manually;
@@ -1651,7 +1655,7 @@ function checkAchievements(state: State): [State, string[]] {
     tour50: byCat("tour") >= 50, tour100: byCat("tour") >= 100,
     collect1300: ids.length >= 1300, postcard30: postcards >= 30,
     fest10: byCat("fest") >= 10, fest25: byCat("fest") >= 25,
-    fest54: byCat("fest") >= 54, act10: byCat("activity") >= 10,
+    fest54: byCat("fest") >= 56, act10: byCat("activity") >= 10,
     act25: byCat("activity") >= 25, act54: byCat("activity") >= 54,
     collect1500: ids.length >= 1500,
     mount10: byCat("mount") >= 10, mount30: byCat("mount") >= 30,
@@ -1662,11 +1666,16 @@ function checkAchievements(state: State): [State, string[]] {
     collect1700: ids.length >= 1700,
     baiyue10: byCat("baiyue") >= 10, baiyue25: byCat("baiyue") >= 25,
     baiyue50: byCat("baiyue") >= 50, collect1800: ids.length >= 1800,
-    craft10: byCat("craft") >= 10, craft20: byCat("craft") >= 20,
-    pet10: byCat("pet") >= 10, pet20: byCat("pet") >= 20,
-    trad10: byCat("trad") >= 10, trad20: byCat("trad") >= 20,
-    sci10: byCat("sci") >= 10, sci20: byCat("sci") >= 20,
+    craft10: byCat("craft") >= 10, craft20: byCat("craft") >= 23,
+    pet10: byCat("pet") >= 10, pet20: byCat("pet") >= 23,
+    trad10: byCat("trad") >= 10, trad20: byCat("trad") >= 23,
+    sci10: byCat("sci") >= 10, sci20: byCat("sci") >= 23,
     collect1900: ids.length >= 1900,
+    garden5: byCat("garden") >= 5, garden11: byCat("garden") >= 11,
+    board5: byCat("board") >= 5, board10: byCat("board") >= 10,
+    astro5: byCat("astro") >= 5, astro10: byCat("astro") >= 10,
+    farm5: byCat("farm") >= 5, farm10: byCat("farm") >= 10,
+    collect1950: ids.length >= 1950,
     rank_d: rankIndexOf(state.battleExp, state.reputation, state.rankFloor) >= 3,
     rank_b: rankIndexOf(state.battleExp, state.reputation, state.rankFloor) >= 9,
     rank_s: rankIndexOf(state.battleExp, state.reputation, state.rankFloor) >= 15,
@@ -1706,7 +1715,7 @@ function collectEvent(state: State, def: EventDef): State {
   const ids = collectedIds(state);
   let next = ids.includes(def.id) ? state : { ...state, collected: JSON.stringify([...ids, def.id]) };
   const cat = categoryOf(def);
-  if (cat === "taiwan" || cat === "japan" || cat === "onsen" || cat === "coast" || cat === "world" || cat === "tour" || cat === "fest" || cat === "activity" || cat === "mount" || cat === "beach" || cat === "mall" || cat === "club" || cat === "joint" || cat === "baiyue" || cat === "craft" || cat === "pet" || cat === "trad" || cat === "sci") {
+  if (cat === "taiwan" || cat === "japan" || cat === "onsen" || cat === "coast" || cat === "world" || cat === "tour" || cat === "fest" || cat === "activity" || cat === "mount" || cat === "beach" || cat === "mall" || cat === "club" || cat === "joint" || cat === "baiyue" || cat === "craft" || cat === "pet" || cat === "trad" || cat === "sci" || cat === "garden" || cat === "board" || cat === "astro" || cat === "farm") {
     const cards = parsePostcards(next.postcards);
     if (!cards.some((c) => c.id === def.id)) {
       const card: Postcard = { id: def.id, title: def.title, image: def.image, date: taipeiDay(), text: def.dialogue.zh.split("\n")[0] ?? def.dialogue.zh };
@@ -2724,7 +2733,7 @@ export const Actions = {
 
   triggerEvent: defineAction({
     description:
-      "轉蛋：花費10金幣立刻觸發一個隨機事件（轉蛋池共1810個：劇情日常252、台灣旅遊260含原散步10個景點的散步回憶、日本旅遊250、溫泉67、演唱會81、對戰勝利/敗北100、世界旅遊152（38處世界景點各4篇）、巡迴演唱會152（38座巡迴城市各4場）、各國節日54（18個節日各3篇：台灣端午龍舟烤肉、中秋、春節、元宵、媽祖遶境、日本櫻花祭夏日祭典雪祭、泰國潑水節、印度排燈節、巴西嘉年華、西班牙番茄節、墨西哥亡靈節、德國啤酒節等）、特殊活動54（18種活動各3篇：泰國電音節、大港開唱、富士搖滾、K-POP音樂祭、熱氣球嘉年華、海上花火、冰雪節、燈光節、沙雕、風箏、馬拉松應援、衝浪、滑雪、觀星、侯麗節、巴黎時裝週、阿波舞等）、登山健行48（12座世界名山各4篇：富士山、玉山、馬特洪峰、聖母峰基地營、吉力馬札羅、馬丘比丘、優勝美地半圓頂、黃山、庫克山、教會山、漢拏山、白朗峰）、海邊游泳40（10處海灘各4篇：沖繩、墾丁、普吉島、峇里島、邦代、威基基、馬爾地夫、聖托里尼、里約科帕卡巴納、釜山海雲台，泳裝圖為運動型防曬衣與泳褲）、百貨購物32（8處百貨商圈各4篇：台北101、銀座、明洞、海港城、烏節路、巴黎老佛爺、倫敦哈洛德、紐約第五大道）、夜店駐唱32（8間音樂夜店各4篇：下北澤、心齋橋、弘大、信義區、蘭桂坊、考山路、倫敦Soho、布魯克林，只喝檸檬汽水與汽水）、聯合演出48（12場與原創知名樂團的聯合演出各4篇，夜店駐唱與聯合演出完成也會提升樂團／唱功與聲望）、台灣百岳108（27座台灣百岳各4篇：玉山主峰、雪山主峰、秀姑巒山、南湖大山、玉山東峰、奇萊北峰、合歡主峰、合歡東峰、合歡北峰、石門山、三叉山嘉明湖、向陽山、北大武山、關山、塔關山、庫哈諾辛山、畢祿山、羊頭山、屏風山、白姑大山、品田山、桃山、志佳陽大山、大霸尖山、小霸尖山、奇萊南峰、郡大山，出發／攻頂／補給美食／日出雲海，過場圖為寫實山林背景配登山裝備角色）、手作工坊20、寵物照顧20、傳統工藝20、科學實驗20，出遊組合含四人、兩兩與單人，避免短期重複；低機率出現結束樂團四人演唱會特別事件；111個散步事件只由散步功能抽取、不在轉蛋池；圖鑑總計1921個，手作工坊／寵物照顧／傳統工藝／科學實驗完成後也會留下回憶）。已有進行中事件時直接回傳該事件。",
+      "轉蛋：花費10金幣立刻觸發一個隨機事件（轉蛋池共1879個：劇情日常252、台灣旅遊264含原散步10個景點的散步回憶、日本旅遊253、溫泉71、演唱會81、對戰勝利/敗北100、世界旅遊155（38處世界景點各4篇）、巡迴演唱會152（38座巡迴城市各4場）、各國節日56（原18個節日各3篇：台灣端午龍舟烤肉、中秋、春節、元宵、媽祖遶境、日本櫻花祭夏日祭典雪祭、泰國潑水節、印度排燈節、巴西嘉年華、西班牙番茄節、墨西哥亡靈節、德國啤酒節等，另加泰國水燈節、韓國保寧泥漿節）、特殊活動54（18種活動各3篇：泰國電音節、大港開唱、富士搖滾、K-POP音樂祭、熱氣球嘉年華、海上花火、冰雪節、燈光節、沙雕、風箏、馬拉松應援、衝浪、滑雪、觀星、侯麗節、巴黎時裝週、阿波舞等）、登山健行48（12座世界名山各4篇：富士山、玉山、馬特洪峰、聖母峰基地營、吉力馬札羅、馬丘比丘、優勝美地半圓頂、黃山、庫克山、教會山、漢拏山、白朗峰）、海邊游泳40（10處海灘各4篇：沖繩、墾丁、普吉島、峇里島、邦代、威基基、馬爾地夫、聖托里尼、里約科帕卡巴納、釜山海雲台，泳裝圖為運動型防曬衣與泳褲）、百貨購物32（8處百貨商圈各4篇：台北101、銀座、明洞、海港城、烏節路、巴黎老佛爺、倫敦哈洛德、紐約第五大道）、夜店駐唱32（8間音樂夜店各4篇：下北澤、心齋橋、弘大、信義區、蘭桂坊、考山路、倫敦Soho、布魯克林，只喝檸檬汽水與汽水）、聯合演出48（12場與原創知名樂團的聯合演出各4篇，夜店駐唱與聯合演出完成也會提升樂團／唱功與聲望）、台灣百岳108（27座台灣百岳各4篇：玉山主峰、雪山主峰、秀姑巒山、南湖大山、玉山東峰、奇萊北峰、合歡主峰、合歡東峰、合歡北峰、石門山、三叉山嘉明湖、向陽山、北大武山、關山、塔關山、庫哈諾辛山、畢祿山、羊頭山、屏風山、白姑大山、品田山、桃山、志佳陽大山、大霸尖山、小霸尖山、奇萊南峰、郡大山，出發／攻頂／補給美食／日出雲海，過場圖為寫實山林背景配登山裝備角色）、手作工坊23（滴膠吊飾、香氛蠟燭、羊毛氈、皮革敲字、簇絨地毯、調香、玻璃吹製、繞線戒指、拼布提袋等）、寵物照顧23（柴犬散步、柯基洗澡、長毛貓梳毛、倉鼠跑道、玄鳳鸚鵡、六角恐龍、蜜袋鼯、山羊幼崽餵奶、水豚、狐獴、迷你馬等）、傳統工藝23（藍染、漆器描金、竹編、剪紙、篆刻、糖畫、皮影操偶、景泰藍掐絲、手工造紙、錫器敲紋、漆線雕、陀螺彩繪等）、科學實驗23（顯微鏡細胞、小蘇打火山、明礬結晶、紫甘藍酸鹼變色、水火箭、太陽能小車、草莓DNA萃取、乾冰泡泡、磁懸浮列車、稜鏡分光等）、園藝與花草11（玫瑰嫁接、繡球調色、多肉葉插、盆景整枝、蘭花換盆、育苗播種、堆肥翻堆、藤蔓棚架、花壇邊界石、昆蟲旅館、壓花書籤）、桌遊與益智10（圍棋、拉密、千片拼圖、數獨、魔術方塊、資源拓荒桌遊、合作解謎卡牌、疊疊樂、記憶翻牌、字母拼字）、天文與宇宙10（天文館穹幕、流星雨野餐、月相記錄、日晷測影、星座盤、火星探測車模型、太空站對接模擬、隕石標本、日食觀測、行星儀）、農場與田園10（插秧、擠牛奶、撿雞蛋、蜂箱採蜜、芒果套袋、曬穀翻穀、茶園採茶、水圳清淤、碾米、稻草人製作），出遊組合含四人、兩兩與單人，避免短期重複；低機率出現結束樂團四人演唱會特別事件；111個散步事件只由散步功能抽取、不在轉蛋池；圖鑑總計1990個，手作工坊／寵物照顧／傳統工藝／科學實驗／園藝與花草／桌遊與益智／天文與宇宙／農場與田園完成後也會留下回憶）。已有進行中事件時直接回傳該事件。",
     request: z.object({}),
     response: roomResponse,
     async handler(ctx): Promise<Room> {
@@ -2748,7 +2757,7 @@ export const Actions = {
   }),
 
   spinGacha: defineAction({
-    description: "轉蛋：花費10金幣隨機抽一個事件（共1810個：劇情日常252、台灣旅遊260含原散步景點的散步回憶、日本旅遊250、溫泉67、演唱會81、對戰100、世界旅遊152、巡迴演唱會152、各國節日54、特殊活動54、登山健行48、海邊游泳40、百貨購物32、夜店駐唱32、聯合演出48、台灣百岳108（27座百岳各4篇）、手作工坊20、寵物照顧20、傳統工藝20、科學實驗20，低機率四人演唱會特別事件；散步111個只由散步抽取，圖鑑總計1921個）；已有進行中事件時不收費直接回傳。金幣不足會提示賺幣方式。",
+    description: "轉蛋：花費10金幣隨機抽一個事件（共1879個：劇情日常252、台灣旅遊264含原散步景點的散步回憶、日本旅遊253、溫泉71、演唱會81、對戰100、世界旅遊155、巡迴演唱會152、各國節日56、特殊活動54、登山健行48、海邊游泳40、百貨購物32、夜店駐唱32、聯合演出48、台灣百岳108（27座百岳各4篇）、手作工坊23、寵物照顧23、傳統工藝23、科學實驗23、園藝與花草11、桌遊與益智10、天文與宇宙10、農場與田園10，低機率四人演唱會特別事件；散步111個只由散步抽取，圖鑑總計1990個）；已有進行中事件時不收費直接回傳。金幣不足會提示賺幣方式。",
     request: z.object({}),
     response: roomResponse,
     async handler(ctx): Promise<Room> {

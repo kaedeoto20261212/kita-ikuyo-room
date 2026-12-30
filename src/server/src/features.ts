@@ -33,7 +33,11 @@ export type Category =
   | "craft"
   | "pet"
   | "trad"
-  | "sci";
+  | "sci"
+  | "garden"
+  | "board"
+  | "astro"
+  | "farm";
 export const CATEGORY_LABEL: Record<Category, string> = {
   story: "劇情日常",
   taiwan: "台灣旅遊",
@@ -56,6 +60,10 @@ export const CATEGORY_LABEL: Record<Category, string> = {
   pet: "寵物照顧",
   trad: "傳統工藝",
   sci: "科學實驗",
+  garden: "園藝與花草",
+  board: "桌遊與益智",
+  astro: "天文與宇宙",
+  farm: "農場與田園",
 };
 
 export function categoryOf(def: EventDef): Category {
@@ -81,10 +89,16 @@ export function categoryOf(def: EventDef): Category {
   if (/^club_.+_\d$/.test(def.id)) return "club";
   if (/^joint_.+_\d$/.test(def.id)) return "joint";
   if (/^baiyue_.+_\d$/.test(def.id)) return "baiyue";
+  // Weekly batch 2026-12-23 ids are <cat>_<slug> with no variant digit.
   if (def.id.startsWith("craft_")) return "craft";
   if (def.id.startsWith("pet_")) return "pet";
   if (def.id.startsWith("trad_")) return "trad";
   if (def.id.startsWith("sci_")) return "sci";
+  // Weekly batch 2026-12-30 new categories, same <cat>_<slug> shape.
+  if (def.id.startsWith("garden_")) return "garden";
+  if (def.id.startsWith("board_")) return "board";
+  if (def.id.startsWith("astro_")) return "astro";
+  if (def.id.startsWith("farm_")) return "farm";
   if (def.id.startsWith("coast_")) return "coast";
   if (def.id.startsWith("walkold_")) return "taiwan";
   if (def.id === "concert") return "concert";
@@ -418,7 +432,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   // World festivals + special activities expansion (2026-12-13).
   { id: "fest10", name: "節慶巡禮", desc: "收集 10 個各國節日事件" },
   { id: "fest25", name: "世界節日通", desc: "收集 25 個各國節日事件" },
-  { id: "fest54", name: "節日全制霸", desc: "收集全部 54 個各國節日事件" },
+  { id: "fest54", name: "節日全制霸", desc: "收集全部 56 個各國節日事件" },
   { id: "act10", name: "活動玩家", desc: "收集 10 個特殊活動事件" },
   { id: "act25", name: "特殊活動達人", desc: "收集 25 個特殊活動事件" },
   { id: "act54", name: "活動全制霸", desc: "收集全部 54 個特殊活動事件" },
@@ -440,15 +454,26 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: "baiyue25", name: "百岳登山家", desc: "收集 25 個台灣百岳事件" },
   { id: "baiyue50", name: "百岳達人", desc: "收集 50 個台灣百岳事件" },
   { id: "collect1800", name: "收藏家・1800", desc: "圖鑑收集 1800 個事件" },
+  // Weekly batch 2026-12-23: 手作工坊/寵物照顧/傳統工藝/科學實驗各20.
   { id: "craft10", name: "手作新手", desc: "收集 10 個手作工坊事件" },
-  { id: "craft20", name: "手作工坊制霸", desc: "收集全部 20 個手作工坊事件" },
+  { id: "craft20", name: "手作工坊制霸", desc: "收集全部 23 個手作工坊事件" },
   { id: "pet10", name: "寵物照顧員", desc: "收集 10 個寵物照顧事件" },
-  { id: "pet20", name: "毛孩守護者", desc: "收集全部 20 個寵物照顧事件" },
+  { id: "pet20", name: "毛孩守護者", desc: "收集全部 23 個寵物照顧事件" },
   { id: "trad10", name: "傳統工藝學徒", desc: "收集 10 個傳統工藝事件" },
-  { id: "trad20", name: "職人之路", desc: "收集全部 20 個傳統工藝事件" },
+  { id: "trad20", name: "職人之路", desc: "收集全部 23 個傳統工藝事件" },
   { id: "sci10", name: "小小科學家", desc: "收集 10 個科學實驗事件" },
-  { id: "sci20", name: "實驗室制霸", desc: "收集全部 20 個科學實驗事件" },
+  { id: "sci20", name: "實驗室制霸", desc: "收集全部 23 個科學實驗事件" },
   { id: "collect1900", name: "收藏家・1900", desc: "圖鑑收集 1900 個事件" },
+  // Weekly batch 2026-12-30: 園藝與花草11/桌遊與益智10/天文與宇宙10/農場與田園10.
+  { id: "garden5", name: "園藝新手", desc: "收集 5 個園藝與花草事件" },
+  { id: "garden11", name: "花草守護者", desc: "收集全部 11 個園藝與花草事件" },
+  { id: "board5", name: "桌遊玩家", desc: "收集 5 個桌遊與益智事件" },
+  { id: "board10", name: "益智大師", desc: "收集全部 10 個桌遊與益智事件" },
+  { id: "astro5", name: "觀星者", desc: "收集 5 個天文與宇宙事件" },
+  { id: "astro10", name: "宇宙漫遊者", desc: "收集全部 10 個天文與宇宙事件" },
+  { id: "farm5", name: "田園幫手", desc: "收集 5 個農場與田園事件" },
+  { id: "farm10", name: "農場主人", desc: "收集全部 10 個農場與田園事件" },
+  { id: "collect1950", name: "收藏家・1950", desc: "圖鑑收集 1950 個事件" },
   // 鑽石抽卡收藏 (2026-12-13): the 直播 tab became the 卡片
   // collection; live5 above was repurposed in place.
   { id: "card_draw1", name: "第一次抽卡", desc: "用鑽石抽一次卡" },
@@ -483,7 +508,8 @@ export const TASK_POOL: TaskDef[] = [
   { id: "t_battle", label: "樂團對戰 1 次", kind: "battle", target: 1 },
 ];
 
-// Group chat scripts (200 topics) live in ./groupChats.ts.
+// Group chat scripts (200 topics since 2026-12-16) live in
+// ./groupChats.ts.
 
 export interface FestivalDef {
   id: string;
@@ -944,7 +970,7 @@ export const SHOP_ITEMS: ShopItemDef[] = [
 // as the default room. Fixed price 1,000 coins each; like shop items
 // a random subset (1~4, seeded by the 300-minute shop slot) is on the
 // shelf each slot (3~5 of the 11-deco catalog, then 5~7 of 21
-// after 10 more decos were added later on 2026-12-18).
+// after 10 more decos were added later on 2026-12-18; catalog grew to 101 on 2026-12-21 with 80 more, shelf stays 5~7).
 // Bought decos are owned forever and can be equipped
 // any time; the original room stays free as the default deco. Add new
 // decos to ROOM_DECOS (plus the client image map) to extend the pool.

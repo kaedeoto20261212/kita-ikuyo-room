@@ -19,6 +19,7 @@ import { FESTIVAL_EVENTS } from "./events-festival";
 import { ADVENTURE_EVENTS } from "./events-adventure";
 import { BAIYUE_EVENTS } from "./events-baiyue";
 import { WEEKLY1_EVENTS } from "./events-weekly1";
+import { WEEKLY2_EVENTS } from "./events-weekly2";
 
 export type Speaker =
   | "喜多郁代"
@@ -779,6 +780,13 @@ export const OLD_WALK_EVENTS: EventDef[] = WALK_PLACES.map((place) => {
 // Beidawu, Dabajian, Qilai South, ...) x 4 variants （出發/攻頂/
 // 補給美食/日出雲海） — so the gacha pool holds 1730 events and
 // the album totals 1841.
+// 2026-12-23 weekly batch 1 (events-weekly1): +80 in four new
+// categories （手作工坊/寵物照顧/傳統工藝/科學實驗各20), gacha pool
+// 1810, album 1921. 2026-12-30 weekly batch 2 (events-weekly2): +69
+// — 28 into existing categories （台灣旅遊4/日本旅遊3/溫泉4/手作工坊3/
+// 寵物照顧3/傳統工藝3/科學實驗3/世界旅遊3/各國節日2) and 41 in four
+// new categories （園藝與花草11/桌遊與益智10/天文與宇宙10/農場與田園
+// 10) — so the gacha pool holds 1879 events and the album totals 1990.
 export const EVENTS: EventDef[] = [
   ...BASE_EVENTS,
   ...EXTRA_EVENTS.map(fromTuple),
@@ -791,6 +799,7 @@ export const EVENTS: EventDef[] = [
   ...ADVENTURE_EVENTS.map(fromTuple),
   ...BAIYUE_EVENTS.map(fromTuple),
   ...WEEKLY1_EVENTS.map(fromTuple),
+  ...WEEKLY2_EVENTS.map(fromTuple),
 ];
 
 export const COAST_EVENT_DEFS: EventDef[] = COAST_EVENTS.map(fromTuple);

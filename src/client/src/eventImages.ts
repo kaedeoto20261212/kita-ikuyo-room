@@ -33,6 +33,13 @@
 // 科學實驗各20, each event its own scene matching narration and
 // members, cropped from generated 3x3 sheets (4 panels redrawn for
 // member/eye-color/background errors), white-border scan clean.
+// 2026-12-30 weekly batch 2: 69 panels (880x550) for the 69 new
+// gacha events — 28 into existing categories （台灣旅遊/日本旅遊/溫泉/
+// 手作工坊/寵物照顧/傳統工藝/科學實驗/世界旅遊/各國節日） and 41 in
+// 園藝與花草/桌遊與益智/天文與宇宙/農場與田園， each event its own
+// scene matching narration and members, cropped from generated 3x3
+// sheets (src in assets/weekly2-src/), white-border scan clean,
+// Ryo short blue hair, onsen yukata with towel on head.
 // 2026-12-13 festival expansion: 18 world-festival panels
 // (fest_<slug>) and 18 special-activity panels (act_<slug>), members,
 // festival clothing, actions and scenery matching each narration
@@ -787,6 +794,75 @@ import img743 from "./assets/ev/sci_fossil.webp";
 import img744 from "./assets/ev/sci_rock_hardness.webp";
 import img745 from "./assets/ev/sci_sound_wave.webp";
 import img746 from "./assets/ev/sci_strawberry_dna.webp";
+import img747 from "./assets/ev/tw3_w2_bitan.webp";
+import img748 from "./assets/ev/tw3_w2_zhengbin.webp";
+import img749 from "./assets/ev/tw3_w2_caowudao.webp";
+import img750 from "./assets/ev/tw3_w2_dagou_consulate.webp";
+import img751 from "./assets/ev/jp3_w2_asahikawa_zoo.webp";
+import img752 from "./assets/ev/jp3_w2_yakushima.webp";
+import img753 from "./assets/ev/jp3_w2_inuyama_castle.webp";
+import img754 from "./assets/ev/onsen3_w2_suao_cold.webp";
+import img755 from "./assets/ev/onsen3_w2_nozawa.webp";
+import img756 from "./assets/ev/onsen3_w2_tsukioka.webp";
+import img757 from "./assets/ev/onsen3_w2_naruko.webp";
+import img758 from "./assets/ev/craft_glass_blowing.webp";
+import img759 from "./assets/ev/craft_wire_ring.webp";
+import img760 from "./assets/ev/craft_patchwork_bag.webp";
+import img761 from "./assets/ev/pet_capybara.webp";
+import img762 from "./assets/ev/pet_meerkat.webp";
+import img763 from "./assets/ev/pet_mini_horse.webp";
+import img764 from "./assets/ev/trad_tinware.webp";
+import img765 from "./assets/ev/trad_lacquer_thread.webp";
+import img766 from "./assets/ev/trad_wooden_top.webp";
+import img767 from "./assets/ev/sci_dry_ice.webp";
+import img768 from "./assets/ev/sci_maglev.webp";
+import img769 from "./assets/ev/sci_prism.webp";
+import img770 from "./assets/ev/world_w2_iceland_black_beach.webp";
+import img771 from "./assets/ev/world_w2_rainbow_mountain.webp";
+import img772 from "./assets/ev/world_w2_petra.webp";
+import img773 from "./assets/ev/fest_w2_thai_loi_krathong.webp";
+import img774 from "./assets/ev/fest_w2_korea_mud.webp";
+import img775 from "./assets/ev/garden_rose_graft.webp";
+import img776 from "./assets/ev/garden_hydrangea_color.webp";
+import img777 from "./assets/ev/garden_succulent_leaf.webp";
+import img778 from "./assets/ev/garden_bonsai_pine.webp";
+import img779 from "./assets/ev/garden_orchid_repot.webp";
+import img780 from "./assets/ev/garden_seedling_tray.webp";
+import img781 from "./assets/ev/garden_compost.webp";
+import img782 from "./assets/ev/garden_vine_trellis.webp";
+import img783 from "./assets/ev/garden_flower_bed_stone.webp";
+import img784 from "./assets/ev/garden_insect_hotel.webp";
+import img785 from "./assets/ev/garden_pressed_flower.webp";
+import img786 from "./assets/ev/board_go_game.webp";
+import img787 from "./assets/ev/board_rummikub.webp";
+import img788 from "./assets/ev/board_jigsaw.webp";
+import img789 from "./assets/ev/board_sudoku.webp";
+import img790 from "./assets/ev/board_rubiks_cube.webp";
+import img791 from "./assets/ev/board_settler_board.webp";
+import img792 from "./assets/ev/board_coop_mystery.webp";
+import img793 from "./assets/ev/board_jenga.webp";
+import img794 from "./assets/ev/board_memory_match.webp";
+import img795 from "./assets/ev/board_word_tiles.webp";
+import img796 from "./assets/ev/astro_planetarium.webp";
+import img797 from "./assets/ev/astro_meteor_picnic.webp";
+import img798 from "./assets/ev/astro_moon_phase_log.webp";
+import img799 from "./assets/ev/astro_sundial.webp";
+import img800 from "./assets/ev/astro_star_chart.webp";
+import img801 from "./assets/ev/astro_mars_rover.webp";
+import img802 from "./assets/ev/astro_space_station_dock.webp";
+import img803 from "./assets/ev/astro_meteorite.webp";
+import img804 from "./assets/ev/astro_solar_eclipse.webp";
+import img805 from "./assets/ev/astro_orrery.webp";
+import img806 from "./assets/ev/farm_rice_transplant.webp";
+import img807 from "./assets/ev/farm_milking_cow.webp";
+import img808 from "./assets/ev/farm_collect_eggs.webp";
+import img809 from "./assets/ev/farm_honey_harvest.webp";
+import img810 from "./assets/ev/farm_mango_bagging.webp";
+import img811 from "./assets/ev/farm_sun_dry_grain.webp";
+import img812 from "./assets/ev/farm_tea_picking.webp";
+import img813 from "./assets/ev/farm_irrigation_ditch.webp";
+import img814 from "./assets/ev/farm_rice_milling.webp";
+import img815 from "./assets/ev/farm_scarecrow.webp";
 
 export const EV_IMAGES: Record<string, string> = {
   battlel_01: img0,
@@ -1536,4 +1612,73 @@ export const EV_IMAGES: Record<string, string> = {
   sci_rock_hardness: img744,
   sci_sound_wave: img745,
   sci_strawberry_dna: img746,
+  tw3_w2_bitan: img747,
+  tw3_w2_zhengbin: img748,
+  tw3_w2_caowudao: img749,
+  tw3_w2_dagou_consulate: img750,
+  jp3_w2_asahikawa_zoo: img751,
+  jp3_w2_yakushima: img752,
+  jp3_w2_inuyama_castle: img753,
+  onsen3_w2_suao_cold: img754,
+  onsen3_w2_nozawa: img755,
+  onsen3_w2_tsukioka: img756,
+  onsen3_w2_naruko: img757,
+  craft_glass_blowing: img758,
+  craft_wire_ring: img759,
+  craft_patchwork_bag: img760,
+  pet_capybara: img761,
+  pet_meerkat: img762,
+  pet_mini_horse: img763,
+  trad_tinware: img764,
+  trad_lacquer_thread: img765,
+  trad_wooden_top: img766,
+  sci_dry_ice: img767,
+  sci_maglev: img768,
+  sci_prism: img769,
+  world_w2_iceland_black_beach: img770,
+  world_w2_rainbow_mountain: img771,
+  world_w2_petra: img772,
+  fest_w2_thai_loi_krathong: img773,
+  fest_w2_korea_mud: img774,
+  garden_rose_graft: img775,
+  garden_hydrangea_color: img776,
+  garden_succulent_leaf: img777,
+  garden_bonsai_pine: img778,
+  garden_orchid_repot: img779,
+  garden_seedling_tray: img780,
+  garden_compost: img781,
+  garden_vine_trellis: img782,
+  garden_flower_bed_stone: img783,
+  garden_insect_hotel: img784,
+  garden_pressed_flower: img785,
+  board_go_game: img786,
+  board_rummikub: img787,
+  board_jigsaw: img788,
+  board_sudoku: img789,
+  board_rubiks_cube: img790,
+  board_settler_board: img791,
+  board_coop_mystery: img792,
+  board_jenga: img793,
+  board_memory_match: img794,
+  board_word_tiles: img795,
+  astro_planetarium: img796,
+  astro_meteor_picnic: img797,
+  astro_moon_phase_log: img798,
+  astro_sundial: img799,
+  astro_star_chart: img800,
+  astro_mars_rover: img801,
+  astro_space_station_dock: img802,
+  astro_meteorite: img803,
+  astro_solar_eclipse: img804,
+  astro_orrery: img805,
+  farm_rice_transplant: img806,
+  farm_milking_cow: img807,
+  farm_collect_eggs: img808,
+  farm_honey_harvest: img809,
+  farm_mango_bagging: img810,
+  farm_sun_dry_grain: img811,
+  farm_tea_picking: img812,
+  farm_irrigation_ditch: img813,
+  farm_rice_milling: img814,
+  farm_scarecrow: img815,
 };
