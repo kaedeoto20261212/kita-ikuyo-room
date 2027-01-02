@@ -8,8 +8,10 @@
 //   GET    /__board/messages?limit=20&before=<id>  list, newest first
 //   POST   /__board/messages                       {name, body}
 //     With the BOARD_SECRET bearer the post is the author's own:
-//     name is forced to 作者 and is_author=1, so players cannot
-//     impersonate the author by choosing that nickname.
+//     name is forced to 喜多郁代 and is_author=1, so players cannot
+//     impersonate her by choosing that nickname (2027-01-02: the
+//     author display name changed from 作者 to 喜多郁代； older
+//     author posts stored as 作者 are also returned as 喜多郁代）.
 //   POST   /__board/messages/<id>/reply            {body}  (secret)
 //   DELETE /__board/messages/<id>                          (secret)
 //
@@ -245,12 +247,17 @@ function cleanBoardName(value) {
   if (typeof value !== "string") return "主人";
   const name = value.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 16);
   if (!name) return "主人";
-  // Reserved: a player nickname that reads as 作者 / 作者回覆
-  // (ignoring spaces and zero-width characters) would impersonate
-  // the author, whose posts carry is_author. Tag it as a player
-  // instead of rejecting, so that nickname can still post.
+  // Reserved: a player nickname that reads as 喜多郁代 / 作者 /
+  // 作者回覆 (ignoring spaces and zero-width characters) would
+  // impersonate the author, whose posts carry is_author and display
+  // as 喜多郁代. Tag it as a player instead of rejecting, so that
+  // nickname can still post.
   const normalized = name.replace(/[\s\u3000\u200b-\u200d\ufeff]/g, "");
-  if (normalized === "作者" || normalized === "作者回覆") {
+  if (
+    normalized === "喜多郁代" ||
+    normalized === "作者" ||
+    normalized === "作者回覆"
+  ) {
     return `${name}（玩家）`;
   }
   return name;
@@ -321,7 +328,9 @@ async function listBoardMessages(request, env) {
     {
       messages: page.map((r) => ({
         id: r.id,
-        name: r.name,
+        // Author posts always display as 喜多郁代 (2027-01-02),
+        // including older ones stored under the name 作者.
+        name: r.is_author === 1 ? "喜多郁代" : r.name,
         body: r.body,
         createdAt: r.created_at,
         isAuthor: r.is_author === 1,
@@ -347,12 +356,12 @@ async function postBoardMessage(request, env) {
     return boardError("留言不能放連結喔，拿掉連結再送一次", 400);
   }
   // Author post: a bearer token that matches BOARD_SECRET marks
-  // the message as the author's (name forced to 作者）; a wrong
+  // the message as the author's (name forced to 喜多郁代）; a wrong
   // token is rejected rather than silently posting as a player.
   const hasAuth = Boolean(request.headers.get("authorization"));
   const isAuthor = hasAuth && boardAuthorized(request, env);
   if (hasAuth && !isAuthor) return boardError("unauthorized", 401);
-  const name = isAuthor ? "作者" : cleanBoardName(payload?.name);
+  const name = isAuthor ? "喜多郁代" : cleanBoardName(payload?.name);
   await ensureTables(env.STATS_DB);
   const hash = await boardHash(request, env);
   const now = Date.now();

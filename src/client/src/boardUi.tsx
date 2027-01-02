@@ -3,6 +3,8 @@
 // 「主人」 when unset); only the author can reply or delete, from
 // his own room (next batch) via the worker's BOARD_SECRET-gated
 // endpoints — this player-side dialog has no admin entry at all.
+// Author posts display as 喜多郁代 with an 作者 badge (2027-01-02;
+// the worker also forces that name, this covers older payloads).
 // Messages live in the Cloudflare worker + D1 behind
 // /__board/messages; on the public site that is same-origin,
 // elsewhere (room preview) it calls the public origin, which the
@@ -230,7 +232,9 @@ export function BoardDialog({ onClose }: { onClose: () => void }) {
                 className="rounded-3xl bg-black/[0.04] px-3.5 py-3 dark:bg-white/[0.07]"
               >
                 <p className="flex flex-wrap items-center gap-x-2">
-                  <span className="text-sm font-black">{m.name}</span>
+                  <span className="text-sm font-black">
+                    {m.isAuthor ? "喜多郁代" : m.name}
+                  </span>
                   {m.isAuthor && (
                     <span
                       className="rounded-md px-1.5 py-0.5 text-[11px] font-black text-white"
