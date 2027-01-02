@@ -91,6 +91,13 @@ MATCH3_MOVES, MATCH3_REWARD, finishMatch3Game, match3ForRoom,
 parseMatch3State,
 } from "./match3";
 import {
+BJ_LINES_BLACKJACK, BJ_LINES_LOSE, BJ_LINES_PUSH, BJ_LINES_WIN,
+POKER_BETS, RP_LINES, RP_OPPONENT_NAMES, RP_OPPONENT_SHORT,
+actBlackjack, dealBlackjack, dealRedPoint, parsePokerState,
+playRedPoint, pokerForRoom,
+type BjSettle, type PokerState, type RpSettle,
+} from "./poker";
+import {
 BUDOKAI_REWARDS, MAX_SKILLS, REFRESH_COST, ROUND_LABELS, SHOP_REFRESH_COST,
 TRAIN_POINTS as BUDOKAI_TRAIN_POINTS, TRAIN_ROUNDS as BUDOKAI_TRAIN_ROUNDS,
 battleTurn, budokaiForRoom, bumpGradeUsage, ensureCandidates, ensureShops, equipmentById,
@@ -589,6 +596,61 @@ const roomResponse = z.object({
     moodDelta: z.number(), energyDelta: z.number(), line: z.string(),
     big: z.boolean(), jackpot: z.boolean(),
   }).nullable(),
+  // 黑傑克＋撿紅點 (2027-01-02): coin-linked card games in the
+  // second button row. poker holds lifetime stats + the active
+  // hand/game (dealer hole card, deck, AI hand and stock never
+  // leave the server); blackjackResult/redpointResult carry the
+  // settled hand/game, redpointEvents the moves of the last
+  // round (player + opponent AI) for the table log. See poker.ts.
+  poker: z.object({
+    bets: z.array(z.number()),
+    blackjack: z.object({
+      plays: z.number(), wins: z.number(),
+      wagered: z.number(), paid: z.number(),
+      pushes: z.number(), blackjacks: z.number(),
+      active: z.object({
+        bet: z.number(), totalBet: z.number(),
+        player: z.array(z.number()), dealerUp: z.number(),
+        playerTotal: z.number(), soft: z.boolean(),
+        canDouble: z.boolean(),
+      }).nullable(),
+    }),
+    redpoint: z.object({
+      plays: z.number(), wins: z.number(),
+      wagered: z.number(), paid: z.number(),
+      draws: z.number(),
+      active: z.object({
+        opponent: z.enum(["kita", "bocchi", "nijika", "ryo"]),
+        playerHand: z.array(z.number()), aiHandCount: z.number(),
+        table: z.array(z.number()), stockCount: z.number(),
+        playerCaptured: z.array(z.number()),
+        aiCaptured: z.array(z.number()),
+        playerPoints: z.number(), aiPoints: z.number(),
+      }).nullable(),
+    }),
+  }),
+  blackjackResult: z.object({
+    outcome: z.enum(["blackjack", "win", "dealerBust", "push", "lose", "bust"]),
+    bet: z.number(), totalBet: z.number(), doubled: z.boolean(),
+    player: z.array(z.number()), dealer: z.array(z.number()),
+    playerTotal: z.number(), dealerTotal: z.number(),
+    payout: z.number(), net: z.number(),
+    moodDelta: z.number(), energyDelta: z.number(), line: z.string(),
+  }).nullable(),
+  redpointEvents: z.array(z.object({
+    who: z.enum(["player", "ai"]),
+    kind: z.enum(["capture", "discard", "flipCapture", "flipDiscard"]),
+    cards: z.array(z.number()), points: z.number(),
+  })),
+  redpointResult: z.object({
+    opponent: z.enum(["kita", "bocchi", "nijika", "ryo"]),
+    opponentName: z.string(),
+    outcome: z.enum(["win", "draw", "lose"]),
+    playerPoints: z.number(), aiPoints: z.number(), diff: z.number(),
+    coinReward: z.number(), legacyRefund: z.number(),
+    affectionGain: z.number(),
+    moodDelta: z.number(), energyDelta: z.number(), line: z.string(),
+  }).nullable(),
   // 禮物箱序號 (2026-12-14): the button right of the 語音 switch
   // opens a dialog to enter a code 玩家 designates (definitions in
   // server/src/giftCodes.ts, starting empty) and claim its currency
@@ -889,6 +951,14 @@ const clamp = (v: number, lo: number, hi = 100) =>
   Math.round(Math.min(hi, Math.max(lo, v)));
 const pick = <T,>(arr: readonly T[]): T =>
   arr[Math.floor(Math.random() * arr.length)] ?? arr[0]!;
+
+// 聲望／粉絲數 display (2026-12-17): 10,000 and up shows whole 萬
+// truncated (123,456 → 「12萬」); under 10,000 the plain number
+// stays. Display only.
+const formatWan = (value: number): string =>
+  Math.abs(value) < 10_000
+    ? value.toLocaleString("zh-TW")
+    : `${Math.trunc(value / 10_000).toLocaleString("zh-TW")}萬`;
 
 // Ability growth （樂團/唱功/吉他， cap 9,999 since 2026-12-13; existing
 // values carry over untouched): a random raw gain in [lo, hi] counts
@@ -1461,10 +1531,6 @@ function parseObj(raw: string | null): Record<string, number> {
   try { const v: unknown = JSON.parse(raw); return v && typeof v === "object" ? (v as Record<string, number>) : {}; } catch { return {}; }
 }
 function monthDay(): string { return taipeiDay().slice(5); }
-function yesterday(day: string): string {
-  const d = new Date(`${day}T00:00:00Z`); d.setUTCDate(d.getUTCDate() - 1);
-  return d.toISOString().slice(0, 10);
-}
 function earnCoins(state: State, amount: number): [State, number] {
   // No daily cap (removed 2026-12-12 at the user's request): every
   // earned coin is credited in full; coinsToday only tracks how many
@@ -1839,11 +1905,11 @@ function applyGiftReward(
   }
   if (r.reputation) {
     next = { ...next, reputation: next.reputation + r.reputation };
-    num("聲望", r.reputation);
+    parts.push(`聲望 +${formatWan(r.reputation)}`);
   }
   if (r.fans) {
     next = { ...next, fans: next.fans + r.fans };
-    num("粉絲", r.fans);
+    parts.push(`粉絲 +${formatWan(r.fans)}`);
   }
   const condition = (
     label: string,
@@ -1907,7 +1973,7 @@ function applyGiftReward(
     if (itemGrowth.vocal) effectParts.push(`唱功 +${itemGrowth.vocal}`);
     if (itemGrowth.guitar) effectParts.push(`吉他 +${itemGrowth.guitar}`);
     if (e.exp) effectParts.push(`對戰經驗 +${e.exp}`);
-    if (e.rep) effectParts.push(`聲望 +${e.rep}`);
+    if (e.rep) effectParts.push(`聲望 +${formatWan(e.rep)}`);
     if (e.energy) effectParts.push(`精神 +${e.energy}`);
     if (e.mood) effectParts.push(`心情 +${e.mood}`);
     if (e.hunger) effectParts.push(`肚子 +${e.hunger}`);
@@ -1972,7 +2038,7 @@ function festivalDef(id: string): EventDef | undefined {
 function findEvent(id: string): EventDef | undefined {
   return ALL_EVENTS.find((e) => e.id === id) ?? festivalDef(id) ?? forcedDef(id);
 }
-type Extras = Partial<Pick<Room, "walkResult" | "visitResult" | "newAchievements" | "coinGain" | "signinReward" | "signinDiamonds" | "dream" | "groupChat" | "growth" | "battleResult" | "statDecay" | "affectionDecay" | "shopResult" | "tarotFresh" | "slotResult" | "scratchResult" | "cardResult" | "cardResults" | "giftResult" | "rhythmResult" | "mahjongStart" | "mahjongResult" | "horseResult" | "horseTrainResult" | "match3Start" | "match3Result" | "budokaiTrainResult" | "budokaiBattleResult">>;
+type Extras = Partial<Pick<Room, "walkResult" | "visitResult" | "newAchievements" | "coinGain" | "signinReward" | "signinDiamonds" | "dream" | "groupChat" | "growth" | "battleResult" | "statDecay" | "affectionDecay" | "shopResult" | "tarotFresh" | "slotResult" | "scratchResult" | "blackjackResult" | "redpointEvents" | "redpointResult" | "cardResult" | "cardResults" | "giftResult" | "rhythmResult" | "mahjongStart" | "mahjongResult" | "horseResult" | "horseTrainResult" | "match3Start" | "match3Result" | "budokaiTrainResult" | "budokaiBattleResult">>;
 
 // Casino mood/energy effect (2026-12-12, tuned same day per user):
 // a miss — slot spin with no payout, or a scratch ticket with no
@@ -2021,6 +2087,119 @@ function casinoForRoom(state: State): Room["casino"] {
         id: t.id, name: t.name, tagline: t.tagline, play: t.play,
       })),
       pending: c.scratch ? scratchFace(c.scratch) : null,
+    },
+  };
+}
+
+// 黑傑克/撿紅點 settlement shared by deal/act/start/play: fold
+// the result into lifetime stats, mood/energy (casino rules: a
+// loss costs 心情 1~10, a win lifts it), coins and the dialogue
+// line. Returns the new state, the coin gain and the result
+// payload for the dialog.
+function settleBlackjackInto(
+  state: State,
+  poker: PokerState,
+  settled: BjSettle,
+): { state: State; coinGain: number; result: NonNullable<Room["blackjackResult"]> } {
+  poker.bj.hand = null;
+  poker.bj.stats.plays += 1;
+  poker.bj.stats.wins += settled.net > 0 ? 1 : 0;
+  poker.bj.stats.wagered += settled.totalBet;
+  poker.bj.stats.paid += settled.payout;
+  poker.bj.pushes += settled.outcome === "push" ? 1 : 0;
+  poker.bj.blackjacks += settled.outcome === "blackjack" ? 1 : 0;
+  const big = settled.outcome === "blackjack";
+  const delta = casinoMoodEnergy(
+    settled.net, settled.totalBet, big, settled.net < 0, settled.payout,
+  );
+  const line = big
+    ? pick(BJ_LINES_BLACKJACK)
+    : settled.net > 0
+      ? pick(BJ_LINES_WIN)
+      : settled.outcome === "push"
+        ? pick(BJ_LINES_PUSH)
+        : pick(BJ_LINES_LOSE);
+  let next = say(
+    {
+      ...state,
+      pokerState: JSON.stringify(poker),
+      mood: clamp(state.mood + delta.mood, 0),
+      energy: clamp(state.energy + delta.energy, 0),
+    },
+    { key: "blackjack", speaker: "喜多郁代", zh: line, ja: "" },
+  );
+  let coinGain = 0;
+  if (settled.payout > 0) [next, coinGain] = earnCoins(next, settled.payout);
+  return {
+    state: next,
+    coinGain,
+    result: {
+      ...settled,
+      moodDelta: delta.mood, energyDelta: delta.energy, line,
+    },
+  };
+}
+
+function settleRedPointInto(
+  state: State,
+  poker: PokerState,
+  settled: RpSettle,
+): { state: State; coinGain: number; result: NonNullable<Room["redpointResult"]> } {
+  poker.rp.game = null;
+  poker.rp.stats.plays += 1;
+  poker.rp.stats.wins += settled.outcome === "win" ? 1 : 0;
+  // wagered is legacy (pre-2027-01-02 betting rules); paid now
+  // accumulates the +50 win rewards.
+  poker.rp.stats.paid += settled.coinReward;
+  poker.rp.draws += settled.outcome === "draw" ? 1 : 0;
+  // Playing with a bandmate always lifts the mood a little; a
+  // win lifts it more. Losing never deducts coins or mood
+  // (2027-01-02 玩家指示）.
+  const delta = settled.outcome === "win"
+    ? casinoMoodEnergy(settled.coinReward, settled.coinReward, false, false, settled.coinReward)
+    : { mood: 1, energy: 0 };
+  const line = pick(RP_LINES[settled.opponent][settled.outcome]);
+  // Opponent affection: +5 every finished game, +15 on a win,
+  // capped at the LV99 point total (actual gain reported).
+  const cap = affectionPointsForLevel(AFFECTION_MAX_LEVEL);
+  const affField = {
+    kita: "affKita", bocchi: "affBocchi",
+    nijika: "affNijika", ryo: "affRyo",
+  }[settled.opponent] as "affKita" | "affBocchi" | "affNijika" | "affRyo";
+  const affectionGain = Math.max(
+    0, Math.min(settled.affectionGain, cap - state[affField]),
+  );
+  let next = say(
+    {
+      ...state,
+      [affField]: state[affField] + affectionGain,
+      pokerState: JSON.stringify(poker),
+      mood: clamp(state.mood + delta.mood, 0),
+      energy: clamp(state.energy + delta.energy, 0),
+    },
+    {
+      key: "redpoint",
+      speaker: RP_OPPONENT_NAMES[settled.opponent],
+      zh: line, ja: "",
+    },
+  );
+  let coinGain = 0;
+  const payout = settled.coinReward + settled.legacyRefund;
+  if (payout > 0) [next, coinGain] = earnCoins(next, payout);
+  return {
+    state: next,
+    coinGain,
+    result: {
+      opponent: settled.opponent,
+      opponentName: RP_OPPONENT_NAMES[settled.opponent],
+      outcome: settled.outcome,
+      playerPoints: settled.playerPoints,
+      aiPoints: settled.aiPoints,
+      diff: settled.diff,
+      coinReward: settled.coinReward,
+      legacyRefund: settled.legacyRefund,
+      affectionGain,
+      moodDelta: delta.mood, energyDelta: delta.energy, line,
     },
   };
 }
@@ -2133,7 +2312,7 @@ function shopShelf(
     statPart("吉他", stats.guitarStat, e.guitar);
     parts.push(...affectionGainParts(e, shopAffectionGains(stats, e)));
     if (e.exp) parts.push(`對戰經驗 +${e.exp}`);
-    if (e.rep) parts.push(`聲望 +${e.rep}`);
+    if (e.rep) parts.push(`聲望 +${formatWan(e.rep)}`);
     if (e.energy) parts.push(`精神 +${e.energy}`);
     if (e.mood) parts.push(`心情 +${e.mood}`);
     if (e.hunger) parts.push(`肚子 +${e.hunger}`);
@@ -2382,6 +2561,10 @@ async function toRoom(
     casino: casinoForRoom(state),
     slotResult: extra?.slotResult ?? null,
     scratchResult: extra?.scratchResult ?? null,
+    poker: pokerForRoom(parsePokerState(state.pokerState)),
+    blackjackResult: extra?.blackjackResult ?? null,
+    redpointEvents: extra?.redpointEvents ?? [],
+    redpointResult: extra?.redpointResult ?? null,
     giftBox: (() => {
       // Show each claimed gift under its current title, so renaming
       // a code in giftCodes.ts (e.g. 第一組序號禮包 → 演唱會收入DAY1)
@@ -2418,7 +2601,7 @@ async function toRoom(
 export const Actions = {
   getRoom: defineAction({
     description:
-      "讀取喜多郁代房間的目前狀態（精神/心情/肚子數字、樂團/唱功/吉他能力值上限9,999（成長與商店道具增幅隨目前數值比例放大、每日削弱維持1%~5%）、樂團等級E-到SSS+與聲望、粉絲數（2026-12-18升階曲線重做：同階對手勝率55%、每天打滿72次的期望值約1個月到S-、3個月SS-、1年SSS-、2年SSS、5年SSS+；勝利經驗/聲望依對手等級放大、落敗扣同階勝利獎勵平均的60~100%經驗與聲望，既有等級保留不降，升級只看經驗與聲望、粉絲數不列入門檻；粉絲只靠對戰勝利依對手等級等比例增加、輸了不減少，紫色列以萬為單位顯示）、四人好感度（每天首次進房各隨機衰減1~3級、不低於LV1、已解鎖換裝保留並顯示結算提示）、對話、今日串門團員、臺中天氣快取、互動冷卻與對戰可用次數（每20分鐘累積1次、可累積含離線、冷卻不顯示）、進行中的隨機事件與互動紀錄），並套用隨時間的緩慢狀態變化（精神降到10以下後其持續消耗改由心情與肚子各分攤一半；精神/心情/肚子任兩項低於10或任一項歸零時觸發強制事件「喜多的大爆發：怒吃大喝之夜」，扣100金幣、不足扣至0，數值回復至安全值）；進房間時有機率觸發隨機事件（節日期間優先節日限定；節日限定事件同一個節日只出現一次、看完橫幅就消失，隔年同一節日才再來），兩次自動觸發至少間隔8分鐘；練團室打歌／日麻館打牌期間 client 傳 suppressAutoEvent=true，該期間不自動觸發隨機／節日事件、事件卡也等離開遊戲才顯示，離開後恢復正常機率。",
+      "讀取喜多郁代房間的目前狀態（精神/心情/肚子數字、樂團/唱功/吉他能力值上限9,999（成長與商店道具增幅隨目前數值比例放大、每日削弱維持1%~5%）、樂團等級E-到SSS+與聲望、粉絲數（2026-12-18升階曲線重做：同階對手勝率55%、每天打滿72次的期望值約1個月到S-、3個月SS-、1年SSS-、2年SSS、5年SSS+；勝利經驗/聲望依對手等級放大、落敗扣同階勝利獎勵平均的60~100%經驗與聲望，既有等級保留不降，升級只看經驗與聲望、粉絲數不列入門檻；粉絲只靠對戰勝利依對手等級等比例增加、輸了不減少，紫色列以萬為單位顯示）、四人好感度（每天首次進房各隨機衰減1~3級、不低於LV1、已解鎖換裝保留並顯示結算提示）、對話、今日串門團員、使用者名字（右上角徽章，點名字花100鑽石改名）、每日任務（每天隨機10個排成佇列、一次顯示3個，領取後補下一個）、互動冷卻與對戰可用次數（每20分鐘累積1次、可累積含離線、冷卻不顯示）、進行中的隨機事件與互動紀錄），並套用隨時間的緩慢狀態變化（精神降到10以下後其持續消耗改由心情與肚子各分攤一半；精神/心情/肚子任兩項低於10或任一項歸零時觸發強制事件「喜多的大爆發：怒吃大喝之夜」，扣100金幣、不足扣至0，數值回復至安全值）；進房間時有機率觸發隨機事件（節日期間優先節日限定；節日限定事件同一個節日只出現一次、看完橫幅就消失，隔年同一節日才再來），兩次自動觸發至少間隔8分鐘；練團室打歌／日麻館打牌期間 client 傳 suppressAutoEvent=true，該期間不自動觸發隨機／節日事件、事件卡也等離開遊戲才顯示，離開後恢復正常機率。",
     request: z.object({ suppressAutoEvent: z.boolean().optional() }),
     response: roomResponse,
     async handler(ctx, args): Promise<Room> {
@@ -2735,7 +2918,7 @@ export const Actions = {
 
   chooseEvent: defineAction({
     description:
-      "選擇進行中隨機事件的選項（choice 為 0 或 1），套用精神/心情/肚子變化、換上喜多的回應台詞並記錄事件次數；演唱會、巡迴、音樂祭活動、夜店駐唱與聯合演出事件完成時樂團與唱功隨機增加（四人演唱會特別事件增幅更大，巡迴、音樂祭、夜店駐唱與聯合演出另加聲望），對戰勝利事件增加聲望與能力、敗北事件檢討後增加吉他與樂團；各國節日、特殊活動、登山健行、海邊游泳、百貨購物、夜店駐唱、聯合演出與台灣百岳完成後留下回憶。",
+      "選擇進行中隨機事件的選項（choice 為 0 或 1），套用精神/心情/肚子變化、換上喜多的回應台詞並記錄事件次數；演唱會、巡迴、音樂祭活動、夜店駐唱與聯合演出事件完成時樂團與唱功隨機增加（四人演唱會特別事件增幅更大，巡迴、音樂祭、夜店駐唱與聯合演出另加聲望），對戰勝利事件增加聲望與能力、敗北事件檢討後增加吉他與樂團；各國節日、特殊活動、登山健行、海邊游泳、百貨購物、夜店駐唱、聯合演出、台灣百岳、手作工坊、寵物照顧、傳統工藝、科學實驗、園藝與花草、桌遊與益智、天文與宇宙與農場與田園完成後留下回憶。",
     request: z.object({ choice: z.union([z.literal(0), z.literal(1)]) }),
     response: roomResponse,
     async handler(ctx, args): Promise<Room> {
@@ -2814,17 +2997,20 @@ export const Actions = {
   }),
 
   claimTask: defineAction({
-    description: "領取今日已完成的每日任務金幣獎勵（每天隨機排10個任務、一次只出現3個，完成並領取後下一個才補進來；每個完成隨機+10~99金幣，介面顯示的金額就是領到的金額，金幣每日獲得無上限）。",
+    description: "領取今日已完成的每日任務金幣獎勵（每天隨機10個任務排成佇列、一次顯示3個，完成並領取後下一個才補進來；每個完成隨機+10~99金幣，介面顯示的金額就是領到的金額，金幣每日獲得無上限）。",
     request: z.object({ taskId: z.string() }),
     response: roomResponse,
     async handler(ctx, args): Promise<Room> {
       let state = decayed(await ensureState(ctx), new Date());
       [state] = ensureDaily(state);
-      const task = todaysTasks(taipeiDay()).find((t) => t.id === args.taskId);
-      if (!task) throw new Error("這個任務不是今天的喔！");
-      const prog = taskProgress(parseObj(state.tasksProgress), task);
       const claimed = parseList(state.tasksClaimed);
-      if (claimed.includes(task.id)) throw new Error("這個任務的獎勵已經領過了！");
+      // 只能領目前顯示中的 3 個之一（還沒輪到的不能先領）。
+      const task = visibleTasks(taipeiDay(), claimed).find((t) => t.id === args.taskId);
+      if (!task) {
+        if (claimed.includes(args.taskId)) throw new Error("這個任務的獎勵已經領過了！");
+        throw new Error("這個任務還沒輪到喔，先完成畫面上的任務吧！");
+      }
+      const prog = taskProgress(parseObj(state.tasksProgress), task);
       if (prog < task.target) throw new Error(`任務還沒完成：${task.label}（${prog}/${task.target}）`);
       let coinGain = 0;
       [state, coinGain] = earnCoins(state, task.reward);
@@ -3185,7 +3371,7 @@ export const Actions = {
           note: "短板越少、配合越穩" },
         { label: "聲望與粉絲", ours: repFansPower(state.reputation, state.fans),
           theirs: repFansPower(oppRep, oppFans),
-          note: `聲望 ${state.reputation.toLocaleString("zh-TW")}/${oppRep.toLocaleString("zh-TW")}、粉絲 ${state.fans.toLocaleString("zh-TW")}/${oppFans.toLocaleString("zh-TW")}（對數換算）` },
+          note: `聲望 ${formatWan(state.reputation)}/${formatWan(oppRep)}、粉絲 ${formatWan(state.fans)}/${formatWan(oppFans)}（對數換算）` },
         { label: "好感羈絆", ours: memberPower,
           theirs: Math.round(3 + oppIdx * 1.1 + (seed % 8)),
           note: `喜多 LV${kitaLv}、小孤獨 LV${memberLvs[0]}、虹夏 LV${memberLvs[1]}、涼 LV${memberLvs[2]}；對手為團員默契` },
@@ -3456,12 +3642,14 @@ export const Actions = {
         ? `一次消耗 ${chargesUsed} 次，結算 ×${chargesUsed}！` : "";
       const timesNote = (base: number) => chargesUsed > 1
         ? `（單場 ${base.toLocaleString("zh-TW")} × ${chargesUsed} 次）` : "";
+      const timesNoteWan = (base: number) => chargesUsed > 1
+        ? `（單場 ${formatWan(base)} × ${chargesUsed} 次）` : "";
       if (win) {
-        state = { ...state, dialogue: `${state.dialogue}\n♪ ${batchNote}${winStreak >= 2 ? `${winStreak} 連勝！` : ""}勝利金幣 +${coinGain.toLocaleString("zh-TW")}${timesNote(coinGainBase)}${streakBonusPct > 0 ? `（連勝加成 +${streakBonusPct}%）` : ""}、粉絲 +${fansGain.toLocaleString("zh-TW")}${timesNote(fansGainBase)}` };
+        state = { ...state, dialogue: `${state.dialogue}\n♪ ${batchNote}${winStreak >= 2 ? `${winStreak} 連勝！` : ""}勝利金幣 +${coinGain.toLocaleString("zh-TW")}${timesNote(coinGainBase)}${streakBonusPct > 0 ? `（連勝加成 +${streakBonusPct}%）` : ""}、粉絲 +${formatWan(fansGain)}${timesNoteWan(fansGainBase)}` };
         state = { ...state, dialogue: `${state.dialogue}\n◆ 鑽石 +${diamondGain.toLocaleString("zh-TW")}${timesNote(diamondGainBase)}（集滿 10 顆可以抽卡喔！）` };
       } else {
         if (chargesUsed > 1) {
-          state = { ...state, dialogue: `${state.dialogue}\n▼ ${batchNote}經驗 -${expLoss.toLocaleString("zh-TW")}（單場 -${expLossBaseAmt.toLocaleString("zh-TW")} × ${chargesUsed} 次${expLoss < expLossBaseAmt * chargesUsed ? "，扣到 0 為止" : ""}）、聲望 -${repLoss.toLocaleString("zh-TW")}（單場 -${repLossBaseAmt.toLocaleString("zh-TW")} × ${chargesUsed} 次${repLoss < repLossBaseAmt * chargesUsed ? "，扣到 0 為止" : ""}）` };
+          state = { ...state, dialogue: `${state.dialogue}\n▼ ${batchNote}經驗 -${expLoss.toLocaleString("zh-TW")}（單場 -${expLossBaseAmt.toLocaleString("zh-TW")} × ${chargesUsed} 次${expLoss < expLossBaseAmt * chargesUsed ? "，扣到 0 為止" : ""}）、聲望 -${formatWan(repLoss)}（單場 -${formatWan(repLossBaseAmt)} × ${chargesUsed} 次${repLoss < repLossBaseAmt * chargesUsed ? "，扣到 0 為止" : ""}）` };
         }
         if (prevWinStreak >= 2) {
           state = { ...state, dialogue: `${state.dialogue}\n▼ ${prevWinStreak} 連勝中斷，連勝重置` };
@@ -3880,7 +4068,6 @@ export const Actions = {
           ja: "",
         },
       );
-      state = bumpTask(state, "scratch");
       state = await save(ctx, state);
       await addLog(ctx, "scratch", `買了一張「${themeName}」刮刮樂（${SCRATCH_PRICE} 金幣）`);
       ctx.invalidateQueries();
@@ -3935,6 +4122,7 @@ export const Actions = {
       );
       let coinGain = 0;
       if (ticket.payout > 0) [state, coinGain] = earnCoins(state, ticket.payout);
+      state = bumpTask(state, "scratch");
       state = await save(ctx, state);
       await addLog(ctx, "scratch",
         `刮開「${themeName}」刮刮樂：${ticket.payout > 0 ? `中獎 +${ticket.payout} 金幣${ticket.multiplier > 1 ? `（基礎 ${ticket.basePrize} ×${ticket.multiplier}）` : ""}` : "未中獎"}，心情 ${delta.mood >= 0 ? "+" : ""}${delta.mood}`);
@@ -3948,6 +4136,352 @@ export const Actions = {
           moodDelta: delta.mood, energyDelta: delta.energy, line,
           big, jackpot,
         },
+      });
+    },
+  }),
+
+  finishRhythm: defineAction({
+    description:
+      "練團室節奏遊戲結算（刮刮樂右邊的「練團室」按鈕）：四軌落下音符，單點／連點／雙押（長按與滑鍵都沒有，開場無倒數、直接配合音樂開始），判定只有 PERFECT／GOOD／MISS，不計分只看 COMBO，只有 MISS 斷連。全接 FULL COMBO（歌曲清單綠色 FC 徽章）、全 PERFECT 顯示 ALL PERFECT（紅色 AP 徽章）。2026-12-18 起有兩個難度，練團室標題列右側可切換「普通／困難」並記住上次選擇：困難基準每分鐘約 250 打點、普通約 100 打點（依歌曲長度、-10%～+20% 內，慢歌困難也約 250）；62 首都有兩個難度，以後新增的歌曲也一次做兩個難度（普通約 100、困難約 250、四分＋八分＋十六分音符無三十二分、長連打頻率高、無長按、響度統一約 -8.5 LUFS）。FC／AP 徽章、最佳 COMBO、打過次數兩難度分開記錄；每首歌普通和困難首次過關各獎勵 100 金幣＋100 鑽石、各自只發一次（舊的困難紀錄與已領獎勵保留、不重領）。另外每次結算打出 FULL COMBO 隨機加吉他 5~20、ALL PERFECT 隨機加吉他 15~30（AP 只套 15~30、不疊加 FC，每次達成都給、兩難度皆適用，吉他上限 9,999，結算畫面顯示實際增加量）。目前歌曲共 62 首（歌曲清單結束樂團固定最上面、其餘同演唱者放一起），譜面照拍子走、變速段照各段拍子（2026-12-21 全曲改回四分＋八分＋十六分音符、無三十二分，可長連打／雙押／反拍：困難多段長連打、普通六連小串；困難 249.9～250.2、普通 99.9～100.1 打點/分，慢歌困難也回到約 250）。各首音符數（困難／普通）：青春情結 854／342、小小海洋 933／373、吉他,孤獨與藍色星球 954／382、有什麼不好 946／378、那個樂團 892／357、孤身一人的東京 967／387、若能化為星座 1075／430、破音!! 850／340、秘密基地 967／387、紛亂嘈雜 1104／442、追憶 1150／460、唱不出情歌 788／315、絕不會忘記 929／372、翻轉岩石,晨光灑落你身 1133／453、INMU KING 1029／412、在混亂中迷失 942／377、蹦蹦跳跳 858／343、正要清醒 912／365、讓我聽見 946／378、昏厥 696／278、麻木感 775／310、新界 1117／447、RATATATA 896／358、PA PA YA!! 975／390、狐狸假面 1025／410、抗爭之路 2108／843、甩頭狂熱者 1050／420、失真 771／308、光與黑暗 996／398（前七首 BABYMETAL，2026-12-18 新增）、如今的我們 1138／455、甜心黑豹+龍族 1183／473、精彩衝刺 1225／490、我們的LIVE 1346／538、孤獨的天堂 1146／458、雪色光暈 758／303（後六首 μ's+Awoki，2026-12-20 新增）、怪物 867／347、祝福 825／330、群青 1092／437、三原色 942／377、勇者 850／340、或許 1096／438、亡靈 775／310、偶像 942／377、幽靈東京 871／348、飛天 767／307（後十首 YOASOBI，2026-12-23 新增）、腦漿炸裂女孩 833／333、太陽系迪斯可 875／350、砂之惑星 1071／428、千本櫻 1046／418、外星人外星人 775／310、洛基 962／385（後六首 初音+Re:ply，2026-12-30 新增）、夏露露 975／390、幽靈守則 896／358、破壞現狀 379／152、新寶島 1267／507、unravel 971／388、前前前世 1179／472（後六首 Re:ply+翻唱，2026-12-30 新增）、幽靈戰船 1146／458、III 808／323、寶鐘海賊團 458／183、美少女無罪 912／365、Unison 1025／410（後五首 寶鐘瑪琳，2026-12-30 新增）。歌曲清單只顯示歌名＋演唱者（徽章照目前選的難度顯示）。",
+    request: z.object({
+      songId: z.string().min(1).max(64),
+      // Difficulty played (2026-12-18); defaulted so a client from
+      // before the split still settles as the 困難 chart it played.
+      difficulty: z.enum(["normal", "hard"]).default("hard"),
+      perfect: z.number().int().min(0).max(100000),
+      good: z.number().int().min(0).max(100000),
+      miss: z.number().int().min(0).max(100000),
+      maxCombo: z.number().int().min(0).max(100000),
+    }),
+    response: roomResponse,
+    async handler(ctx, args): Promise<Room> {
+      let state = decayed(await ensureState(ctx), new Date());
+      state = withTodaysVisitor(state);
+      [state] = ensureDaily(state);
+      const song = RHYTHM_SONGS.find((s) => s.id === args.songId);
+      if (!song) throw new Error("這首歌不在練團室的歌曲清單裡喔！");
+      if (
+        args.perfect + args.good + args.miss !==
+        rhythmNoteCount(song, args.difficulty)
+      ) {
+        throw new Error("演奏紀錄對不起來，再打一次試試看吧！");
+      }
+      if (args.maxCombo > args.perfect + args.good) {
+        throw new Error("演奏紀錄對不起來，再打一次試試看吧！");
+      }
+      const fc = args.miss === 0;
+      const ap = fc && args.good === 0;
+      const records = parseRhythmRecords(state.rhythmRecords);
+      // Per-difficulty record (2026-12-18): 困難 keeps the legacy
+      // bare-song-id key, 普通 its own — first-clear reward and
+      // badges are separate, neither re-pays the other.
+      const recordKey = rhythmRecordKey(song.id, args.difficulty);
+      const prev = records[recordKey] ?? {
+        cleared: false, fc: false, ap: false,
+        bestCombo: 0, plays: 0, rewardClaimed: false,
+      };
+      const firstClear = !prev.rewardClaimed;
+      const rewardCoins = firstClear ? RHYTHM_FIRST_CLEAR_COINS : 0;
+      const rewardDiamonds = firstClear ? RHYTHM_FIRST_CLEAR_DIAMONDS : 0;
+      records[recordKey] = {
+        cleared: true,
+        fc: prev.fc || fc,
+        ap: prev.ap || ap,
+        bestCombo: Math.max(prev.bestCombo, args.maxCombo),
+        plays: prev.plays + 1,
+        rewardClaimed: true,
+      };
+      state = { ...state, rhythmRecords: JSON.stringify(records) };
+      if (rewardCoins > 0) [state] = earnCoins(state, rewardCoins);
+      if (rewardDiamonds > 0)
+        state = { ...state, diamonds: state.diamonds + rewardDiamonds };
+      // FC/AP 吉他 bonus (2026-12-15): every qualifying settlement
+      // pays, AP's 15~30 replaces FC's 5~20 (never stacked), and
+      // the gain is trimmed to the 9,999 cap inside the helper.
+      const guitarGain = rhythmGuitarGain(fc, ap, state.guitarStat, STAT_CAP);
+      if (guitarGain > 0)
+        state = { ...state, guitarStat: state.guitarStat + guitarGain };
+      state = bumpTask(state, "rhythm");
+      state = await save(ctx, state);
+      const difficultyLabel = args.difficulty === "normal" ? "普通" : "困難";
+      await addLog(
+        ctx,
+        "rhythm",
+        ap
+          ? `練團室《${song.title}》${difficultyLabel} ALL PERFECT！${args.maxCombo} COMBO，吉他 +${guitarGain}`
+          : fc
+            ? `練團室《${song.title}》${difficultyLabel} FULL COMBO！${args.maxCombo} COMBO，吉他 +${guitarGain}`
+            : `練團室《${song.title}》${difficultyLabel}過關，MAX ${args.maxCombo} COMBO`,
+      );
+      ctx.invalidateQueries();
+      return toRoom(ctx, state, {
+        coinGain: rewardCoins,
+        rhythmResult: {
+          songId: song.id, title: song.title,
+          difficulty: args.difficulty,
+          perfect: args.perfect, good: args.good, miss: args.miss,
+          maxCombo: args.maxCombo, fc, ap, firstClear,
+          rewardCoins, rewardDiamonds, guitarGain,
+        },
+      });
+    },
+  }),
+  startMahjong: defineAction({
+    description:
+      "日麻館開局（刮刮樂右邊的「日麻館」按鈕，四個團員打日本麻將東風戰，四人中選一位操作、其他三人 AI，依日本麻將一般規則：吃碰槓、立直、振聽、寶牌、役種與符點計算、流局聽牌罰符、連莊本場供託都有）：開始一場扣 100 金幣（選人畫面顯示「入場100金幣」），金幣不足不能開局。中途關閉或離開未打完，入場費不退、也不發名次獎勵；再開新場會再扣一次入場費。打完一場東風戰（飛人提前結束或東4結束）依所選角色最終順位結算：第一名 +250 金幣、第二名 +150、第三名 +50、最後一名 +1，只發一次。",
+    request: z.object({
+      character: z.number().int().min(0).max(3),
+    }),
+    response: roomResponse,
+    async handler(ctx, args): Promise<Room> {
+      let state = decayed(await ensureState(ctx), new Date());
+      state = withTodaysVisitor(state);
+      [state] = ensureDaily(state);
+      const matchId =
+        `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+      const started = startMahjongMatch(
+        parseMahjongState(state.mahjongState),
+        state.coins,
+        args.character,
+        matchId,
+        new Date().toISOString(),
+      );
+      if (!started.ok) throw new Error("金幣不足");
+      state = {
+        ...state,
+        coins: started.coins,
+        mahjongState: JSON.stringify(started.state),
+      };
+      state = await save(ctx, state);
+      await addLog(
+        ctx,
+        "mahjong",
+        `日麻館入場 -${MAHJONG_ENTRY_FEE} 金幣（操作${MAHJONG_CHARACTERS[args.character]}）`,
+      );
+      ctx.invalidateQueries();
+      return toRoom(ctx, state, {
+        mahjongStart: {
+          matchId,
+          character: args.character,
+          entryFee: MAHJONG_ENTRY_FEE,
+        },
+      });
+    },
+  }),
+  finishMahjong: defineAction({
+    description:
+      "日麻館東風戰結算：打完整場（飛人提前結束或東4結束）後，依所選角色最終順位發金幣——第一名 +250、第二名 +150、第三名 +50、最後一名 +1，計入房間金幣餘額與今日金幣。只發一次：同一場重複結算（結算畫面重進或重新整理）不會重複入帳。未打完中途離開不結算、入場費不退。",
+    request: z.object({
+      matchId: z.string().min(1).max(64),
+      rank: z.number().int().min(1).max(4),
+    }),
+    response: roomResponse,
+    async handler(ctx, args): Promise<Room> {
+      let state = decayed(await ensureState(ctx), new Date());
+      state = withTodaysVisitor(state);
+      [state] = ensureDaily(state);
+      const done = finishMahjongMatch(
+        parseMahjongState(state.mahjongState),
+        args.matchId,
+        args.rank,
+      );
+      if (done.kind === "unknown") throw new Error("這場對局已經結束了");
+      if (done.kind === "already") {
+        // Repeat finish of an already-paid match: report the
+        // original settlement, credit nothing again.
+        return toRoom(ctx, state, {
+          mahjongResult: {
+            matchId: args.matchId,
+            character: done.character,
+            rank: done.rank,
+            reward: done.reward,
+            alreadySettled: true,
+          },
+        });
+      }
+      state = { ...state, mahjongState: JSON.stringify(done.state) };
+      let coinGain = 0;
+      if (done.reward > 0) [state, coinGain] = earnCoins(state, done.reward);
+      state = await save(ctx, state);
+      await addLog(
+        ctx,
+        "mahjong",
+        `日麻館終局第${done.rank}名（操作${MAHJONG_CHARACTERS[done.character]}），+${done.reward} 金幣`,
+      );
+      ctx.invalidateQueries();
+      return toRoom(ctx, state, {
+        coinGain,
+        mahjongResult: {
+          matchId: args.matchId,
+          character: done.character,
+          rank: done.rank,
+          reward: done.reward,
+          alreadySettled: false,
+        },
+      });
+    },
+  }),
+  dealBlackjack: defineAction({
+    description:
+      "黑傑克開局下注發牌（第二排第一個「黑傑克」按鈕，2027-01-02 新增）：21點，押房間金幣10/20/50/100（金幣不足會提示、輸光不負債），每局新洗一副52張牌（不能算牌）。玩家與莊家各兩張、莊家一張暗牌（暗牌與牌堆只在伺服器，畫面只看得到莊家明牌）；開局玩家黑傑克（A+10/J/Q/K）直接結算賠1.5倍（押100回250），莊家黑傑克玩家輸押注，雙方黑傑克平手退押注。之後用 actBlackjack 要牌/停牌/雙倍下注：莊家17點停牌（軟17也停），雙倍下注限前兩張牌、再押同額只補一張。進行中的一局會保存，離開再回來繼續同一局、不能重抽換牌；已有進行中的局時不能開新局。長期投報為負（模擬：基本策略還原率約99.5%、亂打約94%，無穩賺）；贏了加喜多心情與精神，輸了心情一次隨機扣1~10（結果會顯示數字）。",
+    request: z.object({ bet: z.number().int().min(0).max(100) }),
+    response: roomResponse,
+    async handler(ctx, args): Promise<Room> {
+      let state = decayed(await ensureState(ctx), new Date());
+      state = withTodaysVisitor(state);
+      [state] = ensureDaily(state);
+      const poker = parsePokerState(state.pokerState);
+      if (poker.bj.hand) {
+        throw new Error("上一局黑傑克還沒打完喔，先把這局打完再開新局吧！");
+      }
+      if (!(POKER_BETS as readonly number[]).includes(args.bet)) {
+        throw new Error("下注金額要選 10、20、50 或 100 金幣喔！");
+      }
+      if (state.coins < args.bet) {
+        throw new Error(`金幣不夠啦（目前 ${state.coins} 枚），先和喜多互動賺一點金幣再來玩吧！`);
+      }
+      const { hand, settled } = dealBlackjack(args.bet);
+      poker.bj.hand = hand;
+      state = { ...state, coins: state.coins - args.bet, pokerState: JSON.stringify(poker) };
+      if (settled) {
+        const done = settleBlackjackInto(state, poker, settled);
+        state = await save(ctx, done.state);
+        await addLog(ctx, "blackjack",
+          `黑傑克下注 ${settled.totalBet} 金幣：${settled.outcome === "blackjack" ? "黑傑克！" : settled.outcome === "push" ? "平手" : "莊家黑傑克"}，${settled.net >= 0 ? "+" : ""}${settled.net} 金幣`);
+        ctx.invalidateQueries();
+        return toRoom(ctx, state, { coinGain: done.coinGain, blackjackResult: done.result });
+      }
+      state = say(
+        state,
+        { key: "blackjack_deal", speaker: "喜多郁代", zh: "發牌啦！要牌還是停牌，{name}決定🎵", ja: "" },
+      );
+      state = await save(ctx, state);
+      await addLog(ctx, "blackjack", `黑傑克下注 ${args.bet} 金幣開局`);
+      ctx.invalidateQueries();
+      return toRoom(ctx, state);
+    },
+  }),
+
+  actBlackjack: defineAction({
+    description:
+      "黑傑克進行中的一局操作：hit 要牌（補一張，爆牌輸押注、剛好21點自動停牌結算）、stand 停牌（莊家補牌到17點停、比大小，贏回押注兩倍、平手退押注、輸了押注沒收）、double 雙倍下注（限前兩張牌，再押同額金幣、只補一張就結算，金幣不足不能雙倍）。莊家17點停牌含軟17；玩家黑傑克在發牌時已用賠1.5倍結算、不會走到這裡。結算只發一次（結算後這一局清除），沒有進行中的局會提示先下注開局。",
+    request: z.object({ move: z.enum(["hit", "stand", "double"]) }),
+    response: roomResponse,
+    async handler(ctx, args): Promise<Room> {
+      let state = decayed(await ensureState(ctx), new Date());
+      state = withTodaysVisitor(state);
+      [state] = ensureDaily(state);
+      const poker = parsePokerState(state.pokerState);
+      const hand = poker.bj.hand;
+      if (!hand) {
+        throw new Error("還沒有進行中的黑傑克喔，先下注開一局吧！");
+      }
+      if (args.move === "double") {
+        if (hand.player.length !== 2 || hand.doubled) {
+          throw new Error("只有前兩張牌的時候可以雙倍下注喔！");
+        }
+        if (state.coins < hand.bet) {
+          throw new Error(`金幣不夠雙倍下注啦（目前 ${state.coins} 枚，還需要 ${hand.bet} 枚），要牌或停牌吧！`);
+        }
+        state = { ...state, coins: state.coins - hand.bet };
+      }
+      const { hand: nextHand, settled } = actBlackjack(hand, args.move);
+      poker.bj.hand = nextHand;
+      state = { ...state, pokerState: JSON.stringify(poker) };
+      if (!settled) {
+        state = await save(ctx, state);
+        ctx.invalidateQueries();
+        return toRoom(ctx, state);
+      }
+      const done = settleBlackjackInto(state, poker, settled);
+      state = await save(ctx, done.state);
+      const outcomeText = settled.outcome === "bust"
+        ? `爆牌（${settled.playerTotal}點）`
+        : settled.outcome === "dealerBust"
+          ? `莊家爆牌（${settled.dealerTotal}點）`
+          : settled.outcome === "push"
+            ? `平手（${settled.playerTotal}點）`
+            : settled.net > 0
+              ? `贏了（${settled.playerTotal}對${settled.dealerTotal}點）`
+              : `輸了（${settled.playerTotal}對${settled.dealerTotal}點）`;
+      await addLog(ctx, "blackjack",
+        `黑傑克${settled.doubled ? "雙倍下注" : ""}押 ${settled.totalBet} 金幣：${outcomeText}，${settled.net >= 0 ? "+" : ""}${settled.net} 金幣，心情 ${done.result.moodDelta >= 0 ? "+" : ""}${done.result.moodDelta}`);
+      ctx.invalidateQueries();
+      return toRoom(ctx, state, { coinGain: done.coinGain, blackjackResult: done.result });
+    },
+  }),
+
+  startRedPoint: defineAction({
+    description:
+      "撿紅點開局（第二排第二個「撿紅點」按鈕）：台灣規則，對手每場隨機是結束樂團四人之一（喜多郁代／後藤一里／伊地知虹夏／山田涼，畫面顯示名字與頭像）。不押注、入場不扣金幣。52張牌雙方各12張手牌、桌面4張明牌、牌堆24張，玩家先出。用 playRedPoint 出牌：手牌跟桌面一張湊成10（A=1…9）或10/J/Q/K配同樣的牌就能把兩張撿走，湊不到就把牌放到桌面；出完牌再翻牌堆一張，能配就自動撿走紅點最高的那張、不能配就放到桌面，然後換對手出牌翻牌。紅點計分：紅A 20分、紅K/Q/J/10各10分、紅9~2依點數、黑牌0分。結算：紅點比對手多算贏、金幣+50；輸或平手金幣不加不減。每打完一場不管輸贏都加對手好感度5點、贏了加15點（封頂LV99，結果顯示實際增加量）。進行中的一局會保存（含對手是誰），離開再回來繼續；已有進行中的局時不能開新局。對手手牌與牌堆只在伺服器，畫面只看得到張數。",
+    request: z.object({}),
+    response: roomResponse,
+    async handler(ctx): Promise<Room> {
+      let state = decayed(await ensureState(ctx), new Date());
+      state = withTodaysVisitor(state);
+      [state] = ensureDaily(state);
+      const poker = parsePokerState(state.pokerState);
+      if (poker.rp.game) {
+        throw new Error("上一局撿紅點還沒打完喔，先把這局打完再開新局吧！");
+      }
+      const game = dealRedPoint();
+      poker.rp.game = game;
+      const oppName = RP_OPPONENT_NAMES[game.opponent];
+      state = say(
+        { ...state, pokerState: JSON.stringify(poker) },
+        {
+          key: "redpoint_start",
+          speaker: oppName,
+          zh: `${RP_OPPONENT_SHORT[game.opponent]}來當對手！撿紅點開始，紅A有20分，{name}先出牌🎵`,
+          ja: "",
+        },
+      );
+      state = await save(ctx, state);
+      await addLog(ctx, "redpoint", `撿紅點開局（對手：${oppName}，不押注）`);
+      ctx.invalidateQueries();
+      return toRoom(ctx, state);
+    },
+  }),
+
+  playRedPoint: defineAction({
+    description:
+      "撿紅點出牌：card 是手牌的牌 id（0~51），target 是要撿的桌面牌 id（點數相加等於10，或10/J/Q/K配同樣的牌），湊不到或想保留時 target 傳 null 把牌放到桌面。出牌後自動翻牌堆一張（能配自動撿紅點最高的那張），接著對手AI（結束樂團四人隨機一位）出牌翻牌，redpointEvents 回傳這一輪雙方動作。雙方手牌打完結算：紅點比對手多算贏、金幣+50，輸或平手金幣不加不減；不管輸贏都加對手好感度（贏+15點、輸或平手+5點，封頂LV99），結算只發一次。牌不在手牌、桌面沒這張或湊不起來會提示且不扣任何東西。",
+    request: z.object({
+      card: z.number().int().min(0).max(51),
+      target: z.number().int().min(0).max(51).nullable(),
+    }),
+    response: roomResponse,
+    async handler(ctx, args): Promise<Room> {
+      let state = decayed(await ensureState(ctx), new Date());
+      state = withTodaysVisitor(state);
+      [state] = ensureDaily(state);
+      const poker = parsePokerState(state.pokerState);
+      const game = poker.rp.game;
+      if (!game) {
+        throw new Error("還沒有進行中的撿紅點喔，先開一局吧！");
+      }
+      const { game: nextGame, events, settled } = playRedPoint(game, args.card, args.target);
+      poker.rp.game = nextGame;
+      state = { ...state, pokerState: JSON.stringify(poker) };
+      if (!settled) {
+        state = await save(ctx, state);
+        ctx.invalidateQueries();
+        return toRoom(ctx, state, { redpointEvents: events });
+      }
+      const done = settleRedPointInto(state, poker, settled);
+      let newAchievements: string[] = [];
+      [state, newAchievements] = checkAchievements(done.state);
+      state = await save(ctx, state);
+      const outcomeText = settled.outcome === "win"
+        ? "贏了" : settled.outcome === "draw" ? "平手" : "輸了";
+      await addLog(ctx, "redpoint",
+        `撿紅點對${done.result.opponentName}：紅點 ${settled.playerPoints} 對 ${settled.aiPoints}，${outcomeText}，金幣 +${settled.coinReward}${settled.legacyRefund > 0 ? `（舊局押注退回 ${settled.legacyRefund}）` : ""}，${done.result.opponentName}好感 +${done.result.affectionGain}點`);
+      ctx.invalidateQueries();
+      return toRoom(ctx, state, {
+        coinGain: done.coinGain,
+        newAchievements,
+        redpointEvents: events,
+        redpointResult: done.result,
       });
     },
   }),
