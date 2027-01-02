@@ -2,7 +2,8 @@
 //
 // One pet_state row holds her 精神/心情/肚子, the current dialogue line
 // (Traditional Chinese), today's
-// visiting bandmate, a cached Taichung weather reading, interaction
+// visiting bandmate, the player display name （右上角名字徽章，
+// 2027-01-02 取代地區天氣徽章；天氣顯示功能已刪除）, interaction
 // cooldown timestamps, and any pending random event. Stats drift down
 // gently with elapsed time (精神 very slowly, 心情/肚子 faster;
 // kind floors — she never gets miserable). Random events (1879 in the
@@ -21,11 +22,7 @@
 // entering the room,
 // after interactions, on the client's periodic refresh, or manually;
 // recent event ids are remembered so they don't repeat back to back.
-// Weather comes from ctx.tool.weather and is cached for ~3 hours
-// (2026-12-12): entering the room shows the cached reading at once
-// and refreshes in the background only when the cache is stale, so
-// nobody waits seconds on a weather fetch.
-// refreshRoom (daily cron + manual) refetches it and rotates the visitor.
+// refreshRoom rotates the visitor and settles drift.
 
 import { defineAction, z, desc, eq, lt, type ActionsModule, type Ctx } from "./sdkShim";
 import { getMeta } from "../../client/src/localSave";
@@ -107,6 +104,7 @@ const FRIENDS = ["後藤一里", "伊地知虹夏", "山田涼"] as const;
 type Friend = (typeof FRIENDS)[number];
 
 const HOUR = 3_600_000;
+const RENAME_COST = 100; // 改名費用 100 鑽石（2027-01-02）
 // 2026-12-12: 餵食/陪練/休息/聊天/散步統一冷卻 1 小時
 // （聊天原本無冷卻，依使用者要求也改 1 小時）。樂團對戰原本也
 // 是 1 小時冷卻，2026-12-13 改為累積次數（先每 30 分鐘 1 次、
@@ -160,13 +158,12 @@ const roomResponse = z.object({
   // representative fallbacks). Null on very old rows.
   voiceKey: z.string().nullable(),
   visitor: z.string().nullable(),
-  weather: z
-    .object({ temp: z.number(), desc: z.string(), at: z.string() })
-    .nullable(),
-  weatherStale: z.boolean(),
-  // Public version: label of the place the weather belongs to
-  // （臺中市 by default, or the player's own region).
-  weatherPlace: z.string(),
+  // 使用者名字 (2027-01-02): shown in the header badge where the
+  // weather used to be (weather display removed); tapping it opens
+  // the rename dialog, which costs renameCost diamonds. Public
+  // version defaults to the player's nickname （主人 if unset).
+  userName: z.string(),
+  renameCost: z.number(),
   counts: z.object({
     feed: z.number(),
     guitar: z.number(),
@@ -436,7 +433,7 @@ const roomResponse = z.object({
   coinsToday: z.number(),
   gachaCost: z.number(),
   // 鑽石＋抽卡收藏 (2026-12-13): diamonds from battle wins (1~5),
-  // 10 per draw; 330 cards (22 characters × R1/SR2/SSR3/UR4/LR5,
+  // 10 per draw; 440 cards (22 characters × R2/SR3/SSR4/UR5/LR6,
   // 孤獨搖滾 7 + MyGO!!!!! 5 + Ave Mujica 5 since 2026-12-17),
   // duplicates convert to 保底碎片 and 1,000 fragments guarantee
   // UR/LR on the next draw. Pure collection, no effects. The
@@ -457,7 +454,7 @@ const roomResponse = z.object({
     owned: z.record(z.string(), z.number()),
     characters: z.array(z.object({
       id: z.string(), name: z.string(), short: z.string(), color: z.string(),
-      work: z.string(),
+      work: z.string(), works: z.array(z.string()),
     })),
     rarities: z.array(z.object({
       id: z.enum(["R", "SR", "SSR", "UR", "LR"]),
@@ -465,7 +462,7 @@ const roomResponse = z.object({
     })),
     catalog: z.array(z.object({
       id: z.string(), characterId: z.string(), character: z.string(),
-      work: z.string(),
+      work: z.string(), works: z.array(z.string()),
       rarity: z.enum(["R", "SR", "SSR", "UR", "LR"]),
       name: z.string(), flavor: z.string(),
     })),
@@ -510,6 +507,12 @@ const roomResponse = z.object({
   }),
   achievements: z.array(z.object({ id: z.string(), name: z.string(), desc: z.string(), unlocked: z.boolean() })),
   tasks: z.array(z.object({ id: z.string(), label: z.string(), target: z.number(), progress: z.number(), reward: z.number(), claimed: z.boolean() })),
+  // 每日任務 (2027-01-02): 10 random tasks queued per day, only
+  // the first 3 unclaimed are sent/shown; claiming one lets the
+  // next in the queue appear. tasksTotal/tasksDone drive the
+  // "今日任務 x/10" line. tasks is empty once all 10 are claimed.
+  tasksTotal: z.number(),
+  tasksDone: z.number(),
   signinStreak: z.number(),
   postcards: z.array(z.object({ id: z.string(), title: z.string(), image: z.string(), date: z.string(), text: z.string() })),
   fans: z.number(),
@@ -863,7 +866,7 @@ const roomResponse = z.object({
       dmg: z.number().nullable(), crit: z.boolean(), miss: z.boolean(),
       heal: z.number().nullable(),
     })),
-    // 每行動一句的戰鬥紀錄總結 (2026-12-21 玄音指示)，entries
+    // 每行動一句的戰鬥紀錄總結 (2026-12-21 {name}指示)，entries
     // 逐擊保留給特效演出、logLines 給紀錄區顯示。
     logLines: z.array(z.object({
       side: z.enum(["player", "opp", "sys"]), text: z.string(),
@@ -1471,19 +1474,35 @@ function earnCoins(state: State, amount: number): [State, number] {
   const gain = Math.max(0, amount);
   return [{ ...state, coins: state.coins + gain, coinsToday: today + gain, coinsDay: day }, gain];
 }
+// 每日任務佇列 (2027-01-02)：每天從 TASK_POOL 隨機排 10 個
+// （原本只挑 3 個），一次只出現 3 個，完成並領取獎勵後下一個
+// 才補進來。排序以 day+taskId 的穩定雜湊決定，同一天重新整理
+// 不會換順序、隔天重新洗牌。獎勵維持隨機 10~99 金幣，同樣以
+// day+taskId 播種，介面顯示的金額就是領到的金額。
+const DAILY_TASK_TOTAL = 10;
+const DAILY_TASK_VISIBLE = 3;
 function todaysTasks(day: string) {
-  let h = 0; for (const ch of day) h = (h * 31 + ch.charCodeAt(0)) % 997;
-  const pool = [...TASK_POOL]; const out = [];
-  for (let i = 0; i < 3 && pool.length; i++) out.push(pool.splice((h + i * 3) % pool.length, 1)[0]!);
-  // Random 10~99 coin reward per task (2026-12-13, was flat +3/+2),
-  // seeded by day + task id so it is stable within the day: the
-  // amount shown in the UI is exactly what claiming pays, and it
-  // re-rolls tomorrow.
-  return out.map((t) => {
-    let x = 2166136261;
-    for (const ch of `${day}:${t.id}`) { x ^= ch.charCodeAt(0); x = Math.imul(x, 16777619); }
-    return { ...t, reward: 10 + ((x >>> 0) % 90) };
-  });
+  const queue = [...TASK_POOL]
+    .sort((a, b) => hashStr(`${day}:queue:${a.id}`) - hashStr(`${day}:queue:${b.id}`))
+    .slice(0, DAILY_TASK_TOTAL);
+  return queue.map((t) => ({
+    ...t,
+    reward: 10 + (hashStr(`${day}:${t.id}`) % 90),
+  }));
+}
+type DailyTask = ReturnType<typeof todaysTasks>[number];
+// 目前看得到的任務：佇列中前 3 個還沒領取的。領掉一個，
+// 後面的自動遞補上來（toRoom 只送這 3 個給介面）。
+function visibleTasks(day: string, claimed: string[]): DailyTask[] {
+  return todaysTasks(day)
+    .filter((t) => !claimed.includes(t.id))
+    .slice(0, DAILY_TASK_VISIBLE);
+}
+// 任務進度以 taskId 為鍵存 tasks_progress。舊版以 kind 為鍵，
+// 讀取時 fallback 到 kind，讓改版當天已累積的進度不歸零；
+// 之後寫入都用 taskId。
+function taskProgress(prog: Record<string, number>, task: DailyTask): number {
+  return prog[task.id] ?? prog[task.kind] ?? 0;
 }
 // Daily ability weakening (2026-12-13, replacing the old flat 0~3
 // slip): on the first entry of each Taipei day, 樂團/唱功/吉他 are
@@ -1602,7 +1621,17 @@ function ensureDaily(
 function bumpTask(state: State, kind: string): State {
   const day = taipeiDay();
   const base = state.tasksDay === day ? state : { ...state, tasksDay: day, tasksProgress: "{}", tasksClaimed: "[]" };
-  const prog = parseObj(base.tasksProgress); prog[kind] = (prog[kind] ?? 0) + 1;
+  // 只有目前顯示中的任務累積進度 (2027-01-02)：還沒輪到的
+  // 任務不會先被做完，補進畫面時從 0 開始算。
+  const claimed = parseList(base.tasksClaimed);
+  const prog = parseObj(base.tasksProgress);
+  let changed = false;
+  for (const task of visibleTasks(day, claimed)) {
+    if (task.kind !== kind) continue;
+    prog[task.id] = taskProgress(prog, task) + 1;
+    changed = true;
+  }
+  if (!changed) return base;
   return { ...base, tasksProgress: JSON.stringify(prog) };
 }
 function addAffection(state: State, who: string, rawAmt: number): State {
@@ -1915,7 +1944,7 @@ function applyGiftReward(
   return { state: next, rewardText: parts.join("、"), coinGain, growth };
 }
 
-// 節日限定事件一次限定 (2026-12-24 玄音指示)：免費限時事件只能
+// 節日限定事件一次限定 (2026-12-24 {name}指示)：免費限時事件只能
 // 點一次看，看完（選完選項）橫幅就消失、同一個節日不再出現，
 // 隔年同一節日才再來。完成紀錄存 festivalEventDone
 // （"<festivalId>:<台北年份>"），chooseEvent 完成節日事件時寫入；
@@ -2197,7 +2226,6 @@ async function toRoom(
     .orderBy(desc(schema.interactionLog.id))
     .limit(12);
   const match = matchInfo(state, await recentBattleResults(ctx));
-  const weatherAt = state.weatherAt;
   const def = state.pendingEvent ? findEvent(state.pendingEvent) : undefined;
   const ids = collectedIds(state);
   const cats = (Object.keys(CATEGORY_LABEL) as Category[]).map((c) => ({
@@ -2216,17 +2244,11 @@ async function toRoom(
     speaker: state.speaker,
     voiceKey: state.voiceKey ?? null,
     visitor: state.visitor,
-    weather:
-      state.weatherTemp != null && state.weatherDesc && weatherAt
-        ? {
-            temp: state.weatherTemp,
-            desc: state.weatherDesc,
-            at: weatherAt.toISOString(),
-          }
-        : null,
-    weatherStale:
-      !weatherAt || Date.now() - weatherAt.getTime() > WEATHER_CACHE_MS,
-    weatherPlace: getMeta().weatherPlace.label,
+    userName:
+      state.userName && state.userName !== "主人"
+        ? state.userName
+        : getMeta().playerName?.trim() || state.userName || "主人",
+    renameCost: RENAME_COST,
     counts: {
       feed: state.feedCount,
       guitar: state.guitarCount,
@@ -2319,13 +2341,13 @@ async function toRoom(
         collectedCount: Object.keys(owned).length,
         total: CARDS.length,
         owned,
-        characters: CARD_CHARACTERS.map((c) => ({ ...c })),
+        characters: CARD_CHARACTERS.map((c) => ({ ...c, works: c.works ?? [c.work] })),
         rarities: CARD_RARITIES.map((r) => ({
           id: r.id, rate: r.rate, fragments: r.fragments,
         })),
         catalog: CARDS.map((c) => ({
           id: c.id, characterId: c.characterId, character: c.character,
-          work: c.work,
+          work: c.work, works: c.works,
           rarity: c.rarity, name: c.name, flavor: c.flavor,
         })),
       };
@@ -2341,7 +2363,9 @@ async function toRoom(
       items: ALL_EVENTS.filter((e) => ids.includes(e.id)).map((e) => ({ id: e.id, title: e.title, image: e.image, category: categoryOf(e) })),
     },
     achievements: ACHIEVEMENTS.map((a) => ({ ...a, unlocked: parseList(state.achievements).includes(a.id) })),
-    tasks: todaysTasks(taipeiDay()).map((t) => ({ id: t.id, label: t.label, target: t.target, progress: Math.min(t.target, prog[t.kind] ?? 0), reward: t.reward, claimed: claimed.includes(t.id) })),
+    tasks: visibleTasks(taipeiDay(), claimed).map((t) => ({ id: t.id, label: t.label, target: t.target, progress: Math.min(t.target, taskProgress(prog, t)), reward: t.reward, claimed: false })),
+    tasksTotal: todaysTasks(taipeiDay()).length,
+    tasksDone: todaysTasks(taipeiDay()).filter((t) => claimed.includes(t.id)).length,
     signinStreak: state.signinStreak,
     postcards: parsePostcards(state.postcards),
     fans: state.fans,
@@ -2389,62 +2413,6 @@ async function toRoom(
       created_at: r.createdAt.toISOString(),
     })),
   };
-}
-
-const WEATHER_ZH: [string, string][] = [
-  ["thunderstorm", "雷雨"],
-  ["rain shower", "陣雨"],
-  ["scattered shower", "陣雨"],
-  ["shower", "陣雨"],
-  ["light rain", "小雨"],
-  ["drizzle", "毛毛雨"],
-  ["rain", "下雨"],
-  ["partly cloudy", "晴時多雲"],
-  ["mostly sunny", "晴時多雲"],
-  ["mostly cloudy", "多雲"],
-  ["cloudy", "多雲"],
-  ["overcast", "陰天"],
-  ["clear", "晴天"],
-  ["sunny", "晴天"],
-  ["fog", "起霧"],
-  ["mist", "起霧"],
-  ["haze", "有霾"],
-  ["smoke", "有霾"],
-  ["snow", "下雪"],
-  ["wind", "風有點大"],
-  ["breezy", "風有點大"],
-];
-
-function weatherZh(desc: string): string {
-  const lower = desc.toLowerCase();
-  for (const [en, zh] of WEATHER_ZH) {
-    if (lower.includes(en)) return zh;
-  }
-  return desc;
-}
-
-const WEATHER_CACHE_MS = 3 * 60 * 60 * 1000;
-function weatherStale(state: State): boolean {
-  return !state.weatherAt ||
-    Date.now() - state.weatherAt.getTime() > WEATHER_CACHE_MS;
-}
-async function fetchWeather(ctx: Ctx, state: State): Promise<State> {
-  try {
-    const result = await ctx.tool.weather("weather in Taichung today", {
-      timeout_secs: 30,
-    });
-    const { temperature, unit, description } = result.content.conditions;
-    if (temperature == null) return state;
-    const tempC = unit === "F" ? ((temperature - 32) * 5) / 9 : temperature;
-    return {
-      ...state,
-      weatherTemp: Math.round(tempC * 10) / 10,
-      weatherDesc: weatherZh(description),
-      weatherAt: new Date(),
-    };
-  } catch {
-    return state; // keep the cached reading; never invent one
-  }
 }
 
 export const Actions = {
@@ -2846,7 +2814,7 @@ export const Actions = {
   }),
 
   claimTask: defineAction({
-    description: "領取今日已完成的每日任務金幣獎勵（每日隨機3個任務，每個完成隨機+10~99金幣，介面顯示的金額就是領到的金額，金幣每日獲得無上限）。",
+    description: "領取今日已完成的每日任務金幣獎勵（每天隨機排10個任務、一次只出現3個，完成並領取後下一個才補進來；每個完成隨機+10~99金幣，介面顯示的金額就是領到的金額，金幣每日獲得無上限）。",
     request: z.object({ taskId: z.string() }),
     response: roomResponse,
     async handler(ctx, args): Promise<Room> {
@@ -2854,7 +2822,7 @@ export const Actions = {
       [state] = ensureDaily(state);
       const task = todaysTasks(taipeiDay()).find((t) => t.id === args.taskId);
       if (!task) throw new Error("這個任務不是今天的喔！");
-      const prog = parseObj(state.tasksProgress)[task.kind] ?? 0;
+      const prog = taskProgress(parseObj(state.tasksProgress), task);
       const claimed = parseList(state.tasksClaimed);
       if (claimed.includes(task.id)) throw new Error("這個任務的獎勵已經領過了！");
       if (prog < task.target) throw new Error(`任務還沒完成：${task.label}（${prog}/${task.target}）`);
@@ -2864,6 +2832,32 @@ export const Actions = {
       state = await save(ctx, state);
       ctx.invalidateQueries();
       return toRoom(ctx, state, { coinGain });
+    },
+  }),
+
+  renameUser: defineAction({
+    description: "改名：花 100 鑽石更改房間右上角顯示的使用者名字（點名字徽章開啟；原本的地區天氣徽章已刪除）。名字 1~12 個字、不能和現在一樣；鑽石不足或名字不合規定時不扣鑽石。改名後留言板與台詞稱呼同步新名字。",
+    request: z.object({
+      name: z.string().trim().min(1, "先輸入新名字喔！").max(12, "名字最多 12 個字喔！"),
+    }),
+    response: roomResponse,
+    async handler(ctx, args): Promise<Room> {
+      let state = decayed(await ensureState(ctx), new Date());
+      [state] = ensureDaily(state);
+      const name = args.name.trim();
+      if (!name) throw new Error("先輸入新名字喔！");
+      if (name === (state.userName && state.userName !== "主人" ? state.userName : getMeta().playerName?.trim() || "主人")) throw new Error("這就是現在的名字喔，換一個吧！");
+      if (state.diamonds < RENAME_COST) {
+        throw new Error(`鑽石不夠啦（目前 ${state.diamonds} 顆），改名要 ${RENAME_COST} 顆鑽石。`);
+      }
+      state = say(
+        { ...state, userName: name, diamonds: state.diamonds - RENAME_COST },
+        { key: "rename_user", speaker: "喜多郁代", zh: `改名成功！從今天起叫你「${name}」喔，閃閃發亮的新名字！`, ja: "" },
+      );
+      state = await save(ctx, state);
+      await addLog(ctx, "rename", `改名為「${name}」（-${RENAME_COST} 鑽石）`);
+      ctx.invalidateQueries();
+      return toRoom(ctx, state);
     },
   }),
 
@@ -3529,7 +3523,7 @@ export const Actions = {
 
   drawCard: defineAction({
     description:
-      "抽卡收藏：花費10顆鑽石抽一張收藏卡片，或100顆鑽石十連抽一次抽十張（count=10，2026-12-17新增；十連就是十次單抽依序結算，機率、重複碎片與保底都逐抽判定，保底可在十連中途觸發；鑽石由樂團對戰勝利隨機獲得1~5顆）。卡池共330張：孤獨搖滾7位角色（喜多郁代、後藤一里、伊地知虹夏、山田涼、伊地知星歌、廣井菊里、後藤二里）、MyGO!!!!! 5位角色（高松燈、千早愛音、要樂奈、長崎爽世、椎名立希）、Ave Mujica 5位角色（豐川祥子、三角初華、若葉睦、八幡海鈴、祐天寺若麥）與Girls Band Cry 5位角色（井芹仁菜、河原木桃香、安和昴、海老塚智、魯帕）各15張，稀有度R每角色1種卡面、SR2種、SSR3種、UR4種、LR5種，越稀有卡面與卡框越華麗。機率R70%、SR25%、SSR4%、UR0.9%、LR0.1%（稀有度內每張卡等機率）。抽到重複卡會另外獲得保底碎片（基礎值R1個、SR2個、SSR10個、UR25個、LR100個，卡片本身照樣保留累積持有數；同一張卡持有數量每滿100張，之後重複獲得的碎片就再+100%：持有100張時以200%結算、200張時300%，依此類推無上限，例如R卡持有100張時重複+2個、200張時+3個，各稀有度都以自己的基礎值乘上倍率）；保底碎片集滿1000個時，下一次抽卡必出UR或LR（UR90%/LR10%）並扣除1000個碎片。十連抽的演出只有新卡會跳出來顯示，抽到舊卡只顯示獲得的碎片數量。卡片純收藏、沒有能力或效果，在原直播分頁改成的「卡片」收藏頁觀看（依作品（孤獨搖滾/MyGO!!!!!/Ave Mujica/Girls Band Cry）/稀有度篩選、未收集剪影、點開大圖）。鑽石不足會提示先去對戰獲勝賺鑽石。",
+      "抽卡收藏：花費10顆鑽石抽一張收藏卡片，或100顆鑽石十連抽一次抽十張（count=10，2026-12-17新增；十連就是十次單抽依序結算，機率、重複碎片與保底都逐抽判定，保底可在十連中途觸發；鑽石由樂團對戰勝利隨機獲得1~5顆）。卡池共440張（2027-01-02新增新年參拜卡：22位角色各稀有度再加一張、日本新年參拜主題）：孤獨搖滾7位角色（喜多郁代、後藤一里、伊地知虹夏、山田涼、伊地知星歌、廣井菊里、後藤二里）、MyGO!!!!! 5位角色（高松燈、千早愛音、要樂奈、長崎爽世、椎名立希）、Ave Mujica 5位角色（豐川祥子、三角初華、若葉睦、八幡海鈴、祐天寺若麥）與Girls Band Cry 5位角色（井芹仁菜、河原木桃香、安和昴、海老塚智、魯帕）各20張，稀有度R每角色2種卡面、SR3種、SSR4種、UR5種、LR6種，越稀有卡面與卡框越華麗。機率R70%、SR25%、SSR4%、UR0.9%、LR0.1%（稀有度內每張卡等機率）。抽到重複卡會另外獲得保底碎片（基礎值R1個、SR2個、SSR10個、UR25個、LR100個，卡片本身照樣保留累積持有數；同一張卡持有數量每滿100張，之後重複獲得的碎片就再+100%：持有100張時以200%結算、200張時300%，依此類推無上限，例如R卡持有100張時重複+2個、200張時+3個，各稀有度都以自己的基礎值乘上倍率）；保底碎片集滿1000個時，下一次抽卡必出UR或LR（UR90%/LR10%）並扣除1000個碎片。十連抽的演出只有新卡會跳出來顯示，抽到舊卡只顯示獲得的碎片數量。卡片純收藏、沒有能力或效果，在原直播分頁改成的「卡片」收藏頁觀看（依作品（孤獨搖滾/MyGO!!!!!/Ave Mujica/Girls Band Cry）/稀有度篩選、未收集剪影、點開大圖）。鑽石不足會提示先去對戰獲勝賺鑽石。",
     request: z.object({
       count: z.union([z.literal(1), z.literal(10)]).optional(),
     }),
@@ -3667,6 +3661,7 @@ export const Actions = {
       state = { ...state, dialogue: `${state.dialogue}\n♪ 使用「${item.name}」：${effectText}` };
       let newAchievements: string[] = [];
       [state, newAchievements] = checkAchievements(state);
+      state = bumpTask(state, "shop");
       state = await save(ctx, state);
       await addLog(ctx, "shop", `商店購買「${item.name}」（現價 ${entry.price} 金幣，原價 ${entry.basePrice}，今日${entry.pricePct > 0 ? `漲 ${entry.pricePct}%` : entry.pricePct < 0 ? `跌 ${-entry.pricePct}%` : "與原價相同"}）：${effectText}`);
       ctx.invalidateQueries();
@@ -3827,6 +3822,7 @@ export const Actions = {
       );
       let coinGain = 0;
       if (outcome.win > 0) [state, coinGain] = earnCoins(state, outcome.win);
+      state = bumpTask(state, "slot");
       state = await save(ctx, state);
       await addLog(ctx, "slot",
         `老虎機${free ? "免費旋轉" : `下注 ${bet} 金幣`}：${outcome.jackpot777 ? "777 大獎！" : outcome.win > 0 ? `中獎 +${outcome.win} 金幣` : "未中獎"}${freeSpinsWon > 0 ? `，免費旋轉 +${freeSpinsWon}` : ""}，心情 ${delta.mood >= 0 ? "+" : ""}${delta.mood}`);
@@ -3884,6 +3880,7 @@ export const Actions = {
           ja: "",
         },
       );
+      state = bumpTask(state, "scratch");
       state = await save(ctx, state);
       await addLog(ctx, "scratch", `買了一張「${themeName}」刮刮樂（${SCRATCH_PRICE} 金幣）`);
       ctx.invalidateQueries();
@@ -4016,6 +4013,7 @@ export const Actions = {
       const guitarGain = rhythmGuitarGain(fc, ap, state.guitarStat, STAT_CAP);
       if (guitarGain > 0)
         state = { ...state, guitarStat: state.guitarStat + guitarGain };
+      state = bumpTask(state, "rhythm");
       state = await save(ctx, state);
       const difficultyLabel = args.difficulty === "normal" ? "普通" : "困難";
       await addLog(
@@ -4484,6 +4482,7 @@ export const Actions = {
       );
       let coinGain = 0;
       if (done.reward > 0) [state, coinGain] = earnCoins(state, done.reward);
+      state = bumpTask(state, "match3");
       state = await save(ctx, state);
       await addLog(ctx, "match3",
         `消消樂一場 ${args.score.toLocaleString()}分${done.newBest ? "（新紀錄）" : ""}${done.reward > 0 ? `，+${done.reward} 金幣` : done.rewardNote === "cooldown" ? "，獎勵冷卻中未發幣" : "，太快未發幣"}`);
@@ -4877,16 +4876,13 @@ export const Actions = {
   }),
   refreshRoom: defineAction({
     description:
-      "刷新房間：臺中市天氣快取約 3 小時，進房先顯示上次快取、背景更新（快取未過期時不重抓、直接回傳快取，不等待讀取）；force=true 為手動強制更新。另輪替今日串門團員、套用時間狀態變化，窗外景色依天氣同步變化。",
+      "刷新房間：輪替今日串門團員、套用時間狀態變化。地區天氣顯示已於 2027-01-02 刪除，force 參數保留相容、不再抓天氣。",
     request: z.object({ force: z.boolean().optional() }),
     response: roomResponse,
-    async handler(ctx, args): Promise<Room> {
+    async handler(ctx): Promise<Room> {
       let state = decayed(await ensureState(ctx), new Date());
       state = withTodaysVisitor(state);
-      // ~3h cache: only hit the weather tool when stale (or forced
-      // manually); otherwise return the cached reading immediately.
-      if (args.force || weatherStale(state))
-        state = await fetchWeather(ctx, state);
+      [state] = ensureDaily(state);
       state = await save(ctx, state);
       ctx.invalidateQueries();
       return toRoom(ctx, state);

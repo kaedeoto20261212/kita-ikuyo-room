@@ -244,6 +244,12 @@ async function decryptToStore(text: string): Promise<Store> {
       break;
     }
   }
+  // 2027-01-02 name badge replaces the weather badge: old saves
+  // have no petState.userName — backfill from the chosen nickname
+  // （主人 if never named) so the badge shows their name at once.
+  if (s.petState && typeof s.petState.userName !== "string") {
+    s.petState.userName = s.meta.playerName?.trim() || "主人";
+  }
   return s;
 }
 

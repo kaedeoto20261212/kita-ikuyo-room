@@ -1,13 +1,16 @@
 // 抽卡收藏 UI (2026-12-13; 十連抽 added 2026-12-17): diamond
 // card draws (single 10 / ten 100) + the 卡片 collection
-// tab that replaced 直播. 330 cards, 22 characters （孤獨搖滾 7 +
+// tab that replaced 直播. 440 cards, 22 characters （孤獨搖滾 7 +
 // MyGO!!!!! 5 + Ave Mujica 5 + Girls Band Cry 5, added
-// 2026-12-17; filter groups
-// by work) × R1/SR2/SSR3/
-// UR4/LR5; rarity frames and glow escalate with rarity (R plain
-// silver → LR animated prismatic + holo shine), matching the art
-// escalation baked into each illustration. Cards are pure
-// collection — no stats, no effects.
+// 2026-12-17; the HOLOLIVE 35 characters added 2026-12-19 were
+// removed the same day at the user's request; filter groups
+// by work) × R2/SR3/SSR4/UR5/LR6 (the +1 per rarity is the
+// 2027-01-02 新年參拜 card, previewed then shipped at the
+// user's confirmation; the preview dialog is gone); rarity frames and glow
+// escalate with rarity (R plain silver → LR animated
+// prismatic + holo shine), matching the art escalation baked
+// into each illustration. Cards are pure collection — no
+// stats, no effects.
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { FastForward, Gem, Lock, Sparkles, Star, X } from "lucide-react";
 import type { api, ApiResponse } from "./api";
@@ -988,7 +991,7 @@ export function CardCollection({
 
   const visible = cards.catalog.filter(
     (c) =>
-      (workFilter === "all" || c.work === workFilter) &&
+      (workFilter === "all" || c.works.includes(workFilter)) &&
       (rarityFilter === "all" || c.rarity === rarityFilter) &&
       (!onlyOwned || (cards.owned[c.id] ?? 0) > 0),
   );
@@ -1013,11 +1016,14 @@ export function CardCollection({
           保底碎片 {cards.fragments.toLocaleString("zh-TW")}/{cards.pityThreshold.toLocaleString("zh-TW")}
           {cards.pityReady ? "・必出UR/LR！" : ""}
         </span>
+        <span className="ml-auto flex items-center gap-1 rounded-full bg-gradient-to-b from-[#e5484d] to-[#b02a30] px-3.5 py-1.5 text-xs font-black text-white shadow">
+          <Sparkles size={13} aria-hidden /> 新年參拜卡已加入卡池
+        </span>
         <button
           type="button"
           onClick={onOpenDraw}
           aria-label={`抽卡，花費 ${cards.drawCost} 顆鑽石`}
-          className="ml-auto flex items-center gap-1 rounded-full bg-gradient-to-b from-[#38b6d9] to-[#2e7dd9] px-3.5 py-1.5 text-xs font-black text-white shadow transition-transform active:scale-95"
+          className="flex items-center gap-1 rounded-full bg-gradient-to-b from-[#38b6d9] to-[#2e7dd9] px-3.5 py-1.5 text-xs font-black text-white shadow transition-transform active:scale-95"
         >
           <Gem size={13} aria-hidden /> 抽卡（{cards.drawCost}鑽石）
         </button>
@@ -1033,8 +1039,11 @@ export function CardCollection({
         <button type="button" className={chip(workFilter === "all")} aria-label="全部作品" onClick={() => setWorkFilter("all")}>
           全部
         </button>
-        {[...new Set(cards.characters.map((ch) => ch.work))].map((work) => {
-          const mine = cards.catalog.filter((c) => c.work === work);
+        {[...new Set([
+          ...cards.characters.map((ch) => ch.work),
+          ...cards.characters.flatMap((ch) => ch.works),
+        ])].map((work) => {
+          const mine = cards.catalog.filter((c) => c.works.includes(work));
           const got = mine.filter((c) => (cards.owned[c.id] ?? 0) > 0).length;
           return (
             <button

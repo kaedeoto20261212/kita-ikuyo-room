@@ -482,7 +482,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: "card_ssr", name: "SSR入手", desc: "抽到一張 SSR 卡片" },
   { id: "card_ur", name: "UR入手", desc: "抽到一張 UR 卡片" },
   { id: "card_lr", name: "傳說入手", desc: "抽到一張 LR 卡片" },
-  { id: "card_all105", name: "全卡制霸", desc: "集齊全部 330 張卡片" },
+  { id: "card_all105", name: "全卡制霸", desc: "集齊全部 440 張卡片" },
 ];
 
 export interface TaskDef {
@@ -491,10 +491,15 @@ export interface TaskDef {
   kind: string;
   target: number;
 }
-// Daily task coin reward (2026-12-13): each of the day's 3 random
-// tasks pays a random 10~99 coins (was a flat +3/+2), rolled per
-// day + task in todaysTasks (server/src/actions.ts) so the amount
-// shown in the UI is exactly what claiming pays.
+// Daily task coin reward (2026-12-13): each task pays a random
+// 10~99 coins (was a flat +3/+2), rolled per day + task in
+// todaysTasks (server/src/actions.ts) so the amount shown in the
+// UI is exactly what claiming pays.
+// 2027-01-02 每日任務增加到隨機 10 個（原本 3 個），一次只
+// 出現 3 個，完成並領取後才補下一個進來。任務池同步擴充
+// （休息／老虎機／刮刮樂／商店購物／練團室／消消樂），每天
+// 從池中隨機排 10 個成佇列，種類天天不同。池中不放一天只能
+// 做一次的玩法（如塔羅），免得先做了、任務後出現卻整天卡住。
 export const TASK_POOL: TaskDef[] = [
   { id: "t_feed", label: "餵食或料理 1 次", kind: "feed", target: 1 },
   { id: "t_gacha", label: "轉蛋 1 次", kind: "gacha", target: 1 },
@@ -506,6 +511,12 @@ export const TASK_POOL: TaskDef[] = [
   { id: "t_group", label: "在團員群組聊天回覆 1 次", kind: "group", target: 1 },
   { id: "t_card", label: "抽卡 1 次", kind: "card", target: 1 },
   { id: "t_battle", label: "樂團對戰 1 次", kind: "battle", target: 1 },
+  { id: "t_rest", label: "讓喜多休息 1 次", kind: "rest", target: 1 },
+  { id: "t_slot", label: "老虎機轉 1 次", kind: "slot", target: 1 },
+  { id: "t_scratch", label: "刮刮樂刮完 1 張", kind: "scratch", target: 1 },
+  { id: "t_shop", label: "在商店買 1 件道具", kind: "shop", target: 1 },
+  { id: "t_rhythm", label: "練團室演奏完 1 首歌", kind: "rhythm", target: 1 },
+  { id: "t_match3", label: "消消樂打完 1 場", kind: "match3", target: 1 },
 ];
 
 // Group chat scripts (200 topics since 2026-12-16) live in

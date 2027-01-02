@@ -5,10 +5,14 @@
 // 廣井菊里 + 後藤二里), MyGO!!!!! five （高松燈、千早愛音、
 // 要樂奈、長崎爽世、椎名立希）, Ave Mujica five （豐川祥子、
 // 三角初華、若葉睦、八幡海鈴、祐天寺若麥） and Girls Band Cry
-// five （井芹仁菜、河原木桃香、安和昴、海老塚智、魯帕）, the
-// latter fifteen added 2026-12-17, 15 cards each = 330 cards: R×1, SR×2,
-// SSR×3, UR×4,
-// LR×5 per character. Rates R 70% / SR 25% / SSR 4% / UR 0.9% /
+// five （井芹仁菜、河原木桃香、安和昴、海老塚智、魯帕）,
+// 20 cards each = 440 cards: R×2, SR×3, SSR×4, UR×5,
+// LR×6 per character (the extra one per rarity is the
+// 2027-01-02 新年參拜 card, appended last in each rarity). (HOLOLIVE 35 characters / 525 cards were
+// added 2026-12-19 and removed the same day at the user's
+// request — 畫風怪怪的，回復上一版； see parseOwnedCards for how
+// any already-drawn removed cards are settled: no diamond or
+// fragment clawback.) Rates R 70% / SR 25% / SSR 4% / UR 0.9% /
 // LR 0.1% (uniform within the rarity pool). A duplicate converts to
 // 保底碎片 (base R1/SR2/SSR10/UR25/LR100, scaled by how many copies
 // of that same card are already held: 100+ copies pays 200% of base,
@@ -60,6 +64,9 @@ export interface CardCharacter {
   // Work the character belongs to; the collection filter groups
   // by work （孤獨搖滾 / MyGO!!!!!), not by character (2026-12-17).
   work: string;
+  // All works the character appears under in the collection
+  // filter. Defaults to [work] when absent.
+  works?: string[];
 }
 export const CARD_CHARACTERS: CardCharacter[] = [
   { id: "kita", name: "喜多郁代", short: "喜多", color: "#e5484d", work: "孤獨搖滾" },
@@ -681,11 +688,58 @@ const SEEDS: Record<string, Record<Rarity, CardSeed[]>> = {
   },
 };
 
+// 新年參拜卡 (2027-01-02 {name}確認全都實裝): each of the 22
+// characters gains one 日本新年參拜/過年 card per rarity,
+// appended after the existing seeds so every old card id is
+// unchanged (new ids: <char>_r_2 / _sr_3 / _ssr_4 / _ur_5 /
+// _lr_6). Pool 330 -> 440, 20 cards per character
+// (R2/SR3/SSR4/UR5/LR6); rates and fragment rules unchanged,
+// old saves read through untouched. Art was previewed first
+// (照現有卡面特徵、立希/海鈴/喜多照{name}提供的官方參考圖
+// 重畫), white slicing bands cropped off 37 of the 110 and
+// the full set re-scanned clean before shipping.
+const NEWYEAR_WISH: Record<string, [wish: string, item: string]> = {
+  kita: ["今年也要閃閃發亮", "御神籤"],
+  bocchi: ["勇敢站上更大的舞台", "繪馬"],
+  nijika: ["結束樂團大紅大紫", "破魔矢"],
+  ryo: ["遇見命運的貝斯", "御守"],
+  seika: ["STARRY生意興隆", "熊手"],
+  kikuri: ["自由自在地搖滾下去", "甘酒"],
+  futari: ["姊姊的樂團大紅大紫", "御神籤"],
+  tomori: ["把心裡的話唱給大家聽", "石頭繪馬"],
+  anon: ["閃亮日常被更多人看見", "御守"],
+  rana: ["抹茶甜點吃到飽", "抹茶御守"],
+  soyo: ["大家一直和和氣氣", "御守"],
+  taki: ["寫出讓人感動的歌", "鼓棒繪馬"],
+  sakiko: ["奇蹟降臨在舞台上", "藍薔薇繪馬"],
+  uika: ["歌聲傳到更遠的地方", "金色御守"],
+  mutsumi: ["把心裡話說出口", "人偶繪馬"],
+  umiri: ["每一場演出都完美無缺", "貝斯御守"],
+  nyamu: ["粉絲數衝上新高", "御守"],
+  nina: ["永遠不低頭", "繪馬"],
+  momoka: ["像風一樣自由地彈下去", "吉他御守"],
+  subaru: ["站上舞台當主角", "繪馬"],
+  tomo: ["編出傳說級的曲子", "鍵盤御守"],
+  rupa: ["大家都幸福平安", "繪馬"],
+};
+for (const ch of CARD_CHARACTERS) {
+  const seeds = SEEDS[ch.id];
+  const entry = NEWYEAR_WISH[ch.id];
+  if (!seeds || !entry) continue;
+  const [wish, item] = entry;
+  seeds.R.push([`新年參拜・${ch.short}的初詣`, `新年第一次參拜，${ch.short}雙手合十許願：「${wish}！」`, `神社參道，日常和服，手持${item}，簡單粉彩背景`]);
+  seeds.SR.push([`新年參拜・${ch.short}的繪馬心願`, `把心願寫在繪馬上掛好，${ch.short}相信今年一定會實現。`, `神社繪馬牆前掛繪馬，和服，梅花與燈籠`]);
+  seeds.SSR.push([`新年參拜・${ch.short}的振袖鳥居`, `振袖配上朱紅鳥居，新年的${ch.short}比平常更耀眼。`, `朱紅鳥居下振袖和服，華麗髮飾，參道人潮與梅花`]);
+  seeds.UR.push([`新年參拜・${ch.short}與初日出`, `除夕鐘聲過後迎接初日出，${ch.short}的新年從光芒開始。`, `神社高台迎初日出，豪華振袖，金色晨光與鐘樓`]);
+  seeds.LR.push([`新年參拜・傳說的${ch.short}初詣`, `傳說中的初詣——${ch.short}的願望「${wish}」，連神明都聽見了。`, `傳說級神社大殿前，極致華麗振袖，放射金光、花瓣與星塵`]);
+}
+
 export interface CardDef {
   id: string;
   characterId: string;
   character: string;
   work: string;
+  works: string[];
   rarity: Rarity;
   name: string;
   flavor: string;
@@ -699,6 +753,7 @@ export const CARDS: CardDef[] = CARD_CHARACTERS.flatMap((ch) =>
       characterId: ch.id,
       character: ch.name,
       work: ch.work,
+      works: ch.works ?? [ch.work],
       rarity,
       name,
       flavor,
@@ -783,6 +838,14 @@ export function settleCardDraw(
   };
 }
 
+// Owned-card map from storage. Entries whose card id is no
+// longer in the catalog (e.g. the HOLOLIVE cards removed
+// 2026-12-19 at the user's request) are dropped here so counts
+// and the collection only ever show current cards; the next
+// draw persists the pruned map. Diamonds and 保底碎片 already
+// settled from those draws are never clawed back, and
+// achievements already unlocked stay unlocked.
+const CARD_IDS = new Set(CARDS.map((c) => c.id));
 export function parseOwnedCards(raw: string | null): Record<string, number> {
   if (!raw) return {};
   try {
@@ -790,7 +853,9 @@ export function parseOwnedCards(raw: string | null): Record<string, number> {
     if (!v || typeof v !== "object" || Array.isArray(v)) return {};
     const out: Record<string, number> = {};
     for (const [k, n] of Object.entries(v as Record<string, unknown>)) {
-      if (typeof n === "number" && n > 0) out[k] = Math.floor(n);
+      if (typeof n === "number" && n > 0 && CARD_IDS.has(k)) {
+        out[k] = Math.floor(n);
+      }
     }
     return out;
   } catch {
